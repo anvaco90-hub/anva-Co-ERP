@@ -40,6 +40,7 @@ import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { localYmd } from '../../lib/dates'
+import Select from '../../components/common/Select'
 
 export const PAYMENT_TYPES = [
   { value: 'credit_30', label: 'เครดิตเทอม 30 วัน (วางบิล-จ่ายเช็ค/โอน)' },
@@ -1006,10 +1007,10 @@ export default function POForm() {
                     <label htmlFor="po-budget-category" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       หมวดงบประมาณ
                     </label>
-                    <select id="po-budget-category" className="input text-sm" value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)}>
+                    <Select id="po-budget-category" className="input text-sm" value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)}>
                       <option value="">{BUDGET_CATEGORIES[0]} (ค่าเริ่มต้น)</option>
                       {BUDGET_CATEGORIES.slice(1).map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    </Select>
                   </div>
                 )}
               </div>
@@ -1616,7 +1617,7 @@ export default function POForm() {
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     ประเภทภาษีมูลค่าเพิ่ม (VAT) *
                   </label>
-                  <select
+                  <Select
                     className="input text-sm bg-white dark:bg-slate-900"
                     value={taxType}
                     onChange={(e) => setTaxType(e.target.value)}
@@ -1625,7 +1626,7 @@ export default function POForm() {
                     <option value="vat_excluded">ราคาแยกภาษีมูลค่าเพิ่ม +7% (VAT Excluded)</option>
                     <option value="vat_included">ราคารวมภาษีมูลค่าเพิ่ม 7% แล้ว (VAT Included)</option>
                     <option value="vat_exempt">ไม่มีภาษี / ยกเว้นภาษี (VAT Exempt 0%)</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div>

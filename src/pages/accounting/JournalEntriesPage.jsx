@@ -11,7 +11,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import {
   BookOpen, Plus, CheckCircle2, Lock, AlertCircle, ChevronDown, ChevronRight, Search,
-  Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2, Eye,
+  Filter, RefreshCw, FileText, Check, Trash2, Building2, Eye,
   X, Calculator, MessageSquare, Layers, Scale, Receipt, RotateCcw,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -20,6 +20,8 @@ import { promptDialog } from '../../lib/confirmDialog'
 import { rpcErrorText } from '../../lib/rpcErrors'
 import { approveJournalEntry, canReverseJournal, reversedJournalIds } from '../../lib/journalGuards'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
+import StatusBadge from '../../components/common/StatusBadge'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
@@ -31,6 +33,7 @@ import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { journalCancelBlock } from '../../lib/journal'
 import { nextJournalNo } from '../../lib/journalNo'
 import RowActionMenu from '../../components/common/RowActionMenu'
+import Select from '../../components/common/Select'
 
 // การ์ดสรุปเป็นตัวกรองสถานะในตัว (กดเพื่อกรอง)
 const STATUS_CARDS = [
@@ -365,18 +368,11 @@ export default function JournalEntriesPage() {
                   const isExpanded = expandedId === entry.id
                   const isApproved = entry.accounting_status === 'อนุมัติแล้ว'
                   const isCancelled = entry.accounting_status === 'ยกเลิก'
-                  const statusBadge = isApproved ? (
-                    <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                      <Lock className="h-3 w-3" /> อนุมัติแล้ว
-                    </span>
-                  ) : isCancelled ? (
-                    <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                      ยกเลิก
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                      <AlertCircle className="h-3 w-3" /> รอดำเนินการ
-                    </span>
+                  const statusBadge = (
+                    <StatusBadge
+                      group={isApproved ? 'success' : isCancelled ? 'danger' : 'warning'}
+                      label={isApproved ? 'อนุมัติแล้ว' : isCancelled ? 'ยกเลิก' : 'รอดำเนินการ'}
+                    />
                   )
                   const projectLink = entry.projects?.project_code ? (
                     <Link
@@ -581,149 +577,38 @@ export default function JournalEntriesPage() {
         const isCancelled = entry.accounting_status === 'ยกเลิก'
 
         return (
-          <Modal onClose={() => setSelectedEntryDetail(null)} size="md" className="overflow-hidden p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-              {/* Header */}
-              <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                    <BookOpen className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                        ใบสำคัญรายวันทั่วไป (Journal Voucher)
-                      </h3>
-                      <span className="font-mono text-sm font-semibold text-sky-800 dark:text-sky-300">
-                        {entry.entry_no}
-                      </span>
-                      <span className="font-mono text-sm font-semibold text-slate-700 dark:text-slate-300">
-                        {entry.reference_type}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
-                      <Calendar className="h-3 w-3 text-slate-400 dark:text-slate-500" />
-                      <span>วันที่เอกสาร: {formatThaiDate(entry.entry_date)}</span>
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedEntryDetail(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer dark:text-slate-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* 2x2 Layout Meta Info according to modern-erp-design */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm">
-                {/* Box 1: Document Info */}
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
-                  <span className="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-sky-600" />
-                    <span>ข้อมูลเอกสาร (Document Info)</span>
-                  </span>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500 dark:text-slate-400">เลขที่เอกสาร:</span>
-                    <span className="font-mono font-bold text-sky-800 dark:text-sky-400">{entry.entry_no}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">วันที่ผ่านรายการ:</span>
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{formatThaiDate(entry.entry_date)}</span>
-                  </div>
-                </div>
-
-                {/* Box 2: Type & Status */}
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
-                  <span className="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-sky-600" />
-                    <span>ประเภท &amp; สถานะ (Type &amp; Status)</span>
-                  </span>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500 dark:text-slate-400">ประเภทสมุดรายวัน:</span>
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-xs">
-                      {entry.reference_type || 'MANUAL'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">สถานะการลงบัญชี:</span>
-                    <div>
-                      {isApproved ? (
-                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold border border-emerald-300">
-                          <Lock className="h-3 w-3" /> อนุมัติแล้ว
-                        </span>
-                      ) : isCancelled ? (
-                        <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-md font-bold border border-rose-300">
-                          ยกเลิก
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-md font-bold border border-amber-300">
-                          <AlertCircle className="h-3 w-3" /> รอดำเนินการ
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Box 3: Cost Center & Entity */}
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
-                  <span className="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-sky-600" />
-                    <span>โครงการ &amp; ศูนย์ต้นทุน (Cost Center)</span>
-                  </span>
-                  <div className="pt-1">
-                    {entry.projects ? (
-                      <Link
-                        to={`/projects/${entry.project_id || entry.projects.id}`}
-                        className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
-                      >
-                        <Building2 className="h-3.5 w-3.5 text-sky-600 shrink-0" />
-                        <span>[{entry.projects.project_code}] {entry.projects.project_name}</span>
-                      </Link>
-                    ) : (
-                      <span className="text-slate-600 dark:text-slate-300 font-semibold">ส่วนกลางบริษัท (Overhead)</span>
-                    )}
-                  </div>
-                  <div className="text-xs text-slate-400 dark:text-slate-500">
-                    แหล่งที่มา: <span className="font-mono">{entry.source_module || 'manual'}</span>
-                  </div>
-                </div>
-
-                {/* Box 4: Balance & Audit */}
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
-                  <span className="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Scale className="w-3.5 h-3.5 text-sky-600" />
-                    <span>ดุลบัญชีแยกประเภท (Double-Entry Balance)</span>
-                  </span>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500 dark:text-slate-400">ยอดรวมเดบิต / เครดิต:</span>
-                    <div className="text-right">
-                      <span className="font-sans tabular-nums font-bold text-slate-900 dark:text-white block">{formatBaht(totalDr)}</span>
-                      {totalDr > 0 && (
-                        <span className="text-xs text-sky-700 dark:text-sky-400 font-bold block">
-                          {getThaiDigitScale(totalDr).scaleName}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">สถานะความสมดุล:</span>
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded ${isBalanced ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
-                      {isBalanced ? '✓ Dr = Cr สมดุล' : '✗ ไม่สมดุล'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Narration Box */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3.5 text-sm">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">
-                  คำอธิบายรายการ (Description / Narration):
-                </span>
-                <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
-                  {entry.description || '-'}
-                </div>
-              </div>
+          <Modal onClose={() => setSelectedEntryDetail(null)} size="md" className="p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+              <DetailHeader
+                icon={BookOpen}
+                title="ใบสำคัญรายวันทั่วไป (Journal Voucher)"
+                no={entry.entry_no}
+                sub={`วันที่เอกสาร: ${formatThaiDate(entry.entry_date)}`}
+                onClose={() => setSelectedEntryDetail(null)}
+                badges={
+                  <StatusBadge
+                    status={isApproved ? 'approved' : isCancelled ? 'cancelled' : 'warning'}
+                    label={isApproved ? 'อนุมัติแล้ว' : isCancelled ? 'ยกเลิก' : 'รอดำเนินการ'}
+                  />
+                }
+              />
+              <DetailSplit
+                info={[
+                  ['คำอธิบาย', entry.description || '-'],
+                  ['ประเภทสมุด', <span className="font-mono">{entry.reference_type || 'MANUAL'}</span>],
+                  ['โครงการ', entry.projects ? (
+                    <Link to={`/projects/${entry.project_id || entry.projects.id}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                      <Building2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>[{entry.projects.project_code}] {entry.projects.project_name}</span>
+                    </Link>
+                  ) : 'ส่วนกลางบริษัท (Overhead)'],
+                  ['แหล่งที่มา', <span className="font-mono">{entry.source_module || 'manual'}</span>],
+                ]}
+                amounts={[
+                  { label: 'รวมเดบิต', value: formatBaht(totalDr) },
+                  { label: 'รวมเครดิต', value: formatBaht(totalCr) },
+                  { label: 'ความสมดุล', value: isBalanced ? '✓ สมดุล' : '✗ ไม่สมดุล', rule: true, tone: isBalanced ? '!text-emerald-700 dark:!text-emerald-400' : '!text-rose-600 dark:!text-rose-400' },
+                ]}
+              />
 
               {/* Source Document Items Breakdown */}
               <SourceItemsBreakdown
@@ -1118,7 +1003,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     ประเภทสมุดรายวัน
                   </label>
-                  <select
+                  <Select
                     value={referenceType}
                     onChange={(e) => {
                       setReferenceType(e.target.value)
@@ -1130,7 +1015,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                     <option value="RV">RV - สมุดรายวันรับ (Receipt)</option>
                     <option value="AP">AP - สมุดรายวันซื้อ/เจ้าหนี้</option>
                     <option value="AR">AR - สมุดรายวันขาย/ลูกหนี้</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">

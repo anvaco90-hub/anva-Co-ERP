@@ -22,6 +22,7 @@ import CurrencyInput from '../../components/CurrencyInput'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
 import { localToday } from '../../lib/dates'
+import Select from '../../components/common/Select'
 
 const BASE = '/accounting/expenses'
 const MAX_FILES = 10
@@ -485,11 +486,11 @@ export default function ExpenseFormPage() {
           </div>
           <div className="lg:col-span-3">
           <Field id="taxtype" title="ประเภทราคา">
-            <select id="taxtype" value={form.taxType} disabled={locked} onChange={(e) => set({ taxType: e.target.value })} className={input}>
+            <Select id="taxtype" value={form.taxType} disabled={locked} onChange={(e) => set({ taxType: e.target.value })} className={input}>
               <option value="vat_excluded">ราคาแยก VAT +7%</option>
               <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
               <option value="vat_exempt">ไม่มี VAT</option>
-            </select>
+            </Select>
           </Field>
           </div>
           <div className="sm:col-span-2 lg:col-span-6 lg:self-end">
@@ -540,11 +541,11 @@ export default function ExpenseFormPage() {
               </Field>
               {whtParsed.rate > 0 && (
                 <Field id="whtform" title="แบบ ภ.ง.ด. *" error={errors.whtForm}>
-                  <select id="whtform" value={form.whtForm} onChange={(e) => set({ whtForm: e.target.value })} className={fieldErrorClass(errors.whtForm, input)}>
+                  <Select id="whtform" value={form.whtForm} onChange={(e) => set({ whtForm: e.target.value })} className={fieldErrorClass(errors.whtForm, input)}>
                     <option value="">เลือกแบบ</option>
                     <option value="WHT_3">ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
                     <option value="WHT_53">ภ.ง.ด. 53 (นิติบุคคล)</option>
-                  </select>
+                  </Select>
                 </Field>
               )}
             </div>

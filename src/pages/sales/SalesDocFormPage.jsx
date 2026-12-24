@@ -36,6 +36,7 @@ import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
 import { RADIO, RADIO_LABEL } from '../../lib/formChoices'
 import { localToday, localYmd } from '../../lib/dates'
+import Select from '../../components/common/Select'
 
 const today = () => localToday()
 const addDays = (d, n) => {
@@ -504,10 +505,10 @@ export default function SalesDocFormPage({ docType }) {
               </fieldset>
               {docType === 'BL' && (
                 <Field id="vatpoint" title="จุดรับรู้ภาษีขาย">
-                  <select id="vatpoint" value={form.vatPoint} onChange={(e) => set({ vatPoint: e.target.value })} className={input}>
+                  <Select id="vatpoint" value={form.vatPoint} onChange={(e) => set({ vatPoint: e.target.value })} className={input}>
                     <option value="inv">ตอนออกใบเสร็จ (ใบแจ้งหนี้/ใบวางบิล)</option>
                     <option value="bl">ตอนวางบิล (ใบแจ้งหนี้/ใบกำกับภาษี)</option>
-                  </select>
+                  </Select>
                 </Field>
               )}
             </div>
@@ -589,11 +590,11 @@ export default function SalesDocFormPage({ docType }) {
                 )}
                 {unreferenced && (
                   <Field id="taxtype" title="ภาษีมูลค่าเพิ่ม (VAT) *">
-                    <select id="taxtype" value={form.taxType} onChange={(e) => set({ taxType: e.target.value })} className={input}>
+                    <Select id="taxtype" value={form.taxType} onChange={(e) => set({ taxType: e.target.value })} className={input}>
                       <option value="vat_excluded">ราคาแยก VAT +7%</option>
                       <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
                       <option value="vat_exempt">ไม่มี VAT</option>
-                    </select>
+                    </Select>
                   </Field>
                 )}
                 {(unreferenced || docType === 'INV') && (
@@ -702,14 +703,14 @@ export default function SalesDocFormPage({ docType }) {
               {!payAccounts.loading && !payAccounts.all.length ? (
                 <p className="text-sm text-rose-600">{NO_PAYMENT_ACCOUNTS_MSG}</p>
               ) : (
-                <select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
+                <Select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
                   <optgroup label="ธนาคาร">
                     {payAccounts.banks.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
                   </optgroup>
                   <optgroup label="เงินสด">
                     {payAccounts.cash.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
                   </optgroup>
-                </select>
+                </Select>
               )}
             </Field>
             <Field id="slips" title="สลิปการโอน * (อย่างน้อย 1 ไฟล์)" error={errors.slipKeys}>

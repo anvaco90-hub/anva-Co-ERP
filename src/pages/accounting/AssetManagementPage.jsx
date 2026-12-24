@@ -69,6 +69,7 @@ import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
+import Select from '../../components/common/Select'
 
 const ASSET_STATUS_META = {
   in_use: { ...ASSET_STATUS.in_use, Icon: CheckCircle2 },
@@ -1551,13 +1552,13 @@ export default function AssetManagementPage() {
                     <span>บัญชีสินทรัพย์:</span>
                     <Info className="h-3.5 w-3.5 text-[#00AEEF]" />
                   </label>
-                  <select
+                  <Select
                     value={catAssetAcc}
                     onChange={(e) => setCatAssetAcc(e.target.value)}
                     className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
                     {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="grid grid-cols-12 items-center gap-3">
@@ -1565,13 +1566,13 @@ export default function AssetManagementPage() {
                     <span>บัญชีค่าเสื่อมราคา:</span>
                     <Info className="h-3.5 w-3.5 text-[#00AEEF]" />
                   </label>
-                  <select
+                  <Select
                     value={catDeprAcc}
                     onChange={(e) => setCatDeprAcc(e.target.value)}
                     className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
                     {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="grid grid-cols-12 items-center gap-3">
@@ -1579,13 +1580,13 @@ export default function AssetManagementPage() {
                     <span>บัญชีค่าเสื่อมราคาสะสม:</span>
                     <Info className="h-3.5 w-3.5 text-[#00AEEF]" />
                   </label>
-                  <select
+                  <Select
                     value={catAccumAcc}
                     onChange={(e) => setCatAccumAcc(e.target.value)}
                     className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
                     {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
             </div>

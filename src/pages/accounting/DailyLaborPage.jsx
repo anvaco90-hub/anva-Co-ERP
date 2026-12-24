@@ -16,7 +16,8 @@ import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import Modal from '../../components/common/Modal'
-import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
+import DetailModal from '../../components/common/DetailModal'
+import { DetailSplit } from '../../components/common/DetailSplit'
 import CurrencyInput from '../../components/CurrencyInput'
 import WhtRateRadio from '../../components/WhtRateRadio'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
@@ -30,6 +31,7 @@ import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJour
 import { localToday } from '../../lib/dates'
 import { formatThaiDate } from '../../lib/accounting'
 import InlineNote from '../../components/common/InlineNote'
+import Select from '../../components/common/Select'
 
 const inputCls = 'erp-field'
 const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
@@ -146,9 +148,9 @@ export default function DailyLaborPage() {
         actions={
           <>
             <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300"><Landmark className="h-4 w-4 text-slate-400" />จ่ายจากบัญชี
-              <select className="erp-field w-auto min-w-[14rem]" value={payCode} onChange={(e) => setPayCode(e.target.value)}>
+              <Select className="erp-field w-auto min-w-[14rem]" value={payCode} onChange={(e) => setPayCode(e.target.value)}>
                 {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-              </select>
+              </Select>
             </label>
             <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>สร้างรายการค่าแรง</Button>
           </>
@@ -231,13 +233,21 @@ export default function DailyLaborPage() {
         return (
           <DetailModal icon={HardHat} kind="ค่าแรงรายวัน" no={s.title} status={<StatusBadge status={s.status} />} onClose={() => setViewing(null)}
             actions={<Button onClick={() => { setViewing(null); openEdit(s) }}>แก้ไข</Button>}>
-            <DetailSection title="ข้อมูลรายการ" columns={2}>
-              <DetailRow stacked label="หัวหน้าช่าง">{s.lead_name || '-'}</DetailRow>
-              <DetailRow stacked label="จำนวนคน">{new Set(lines.map((l) => l.worker_name)).size} คน</DetailRow>
-              <DetailRow stacked label="วันที่จ่าย">{thDate(s.paid_date)}</DetailRow>
-              {s.lead_bank_name ? <DetailRow stacked label="บัญชีหัวหน้าช่าง">{s.lead_bank_name} {s.lead_bank_account_no || ''}</DetailRow> : <DetailRow stacked label="บัญชีหัวหน้าช่าง">-</DetailRow>}
-              {s.notes && <DetailRow stacked label="หมายเหตุ" span="sm:col-span-2"><span className="block whitespace-pre-line font-normal">{s.notes}</span></DetailRow>}
-            </DetailSection>
+            <DetailSplit
+              info={[
+                ['หัวหน้าช่าง', s.lead_name || '-'],
+                ['จำนวนคน', `${new Set(lines.map((l) => l.worker_name)).size} คน`],
+                ['วันที่จ่าย', thDate(s.paid_date)],
+                ['บัญชีหัวหน้าช่าง', s.lead_bank_name ? `${s.lead_bank_name} ${s.lead_bank_account_no || ''}` : '-'],
+                s.notes && ['หมายเหตุ', <span className="block whitespace-pre-line font-normal">{s.notes}</span>],
+              ]}
+              amounts={[
+                { label: 'ค่าแรงรวม', value: baht(t.total || 0) },
+                t.viaLead > 0 && { label: 'โอนผ่านหัวหน้าช่าง', value: baht(w.leadNet || 0) },
+                rate > 0 && { label: `หัก ณ ที่จ่าย (${rate}%)`, value: baht(w.wht || 0) },
+                { label: 'ยอดโอนสุทธิ', value: baht(w.net || 0), total: true },
+              ]}
+            />
             <section>
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">รายชื่อคนงาน ({lines.length} แถว)</h4>
               <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
@@ -258,12 +268,6 @@ export default function DailyLaborPage() {
                 </table>
               </div>
             </section>
-            <DetailSection title="สรุปยอดเงิน" className="sm:ml-auto sm:w-full sm:max-w-xs">
-              <DetailRow label="ค่าแรงรวม">{money(t.total)}</DetailRow>
-              {t.viaLead > 0 && <DetailRow label="โอนผ่านหัวหน้าช่าง">{money(w.leadNet)}</DetailRow>}
-              {rate > 0 && <DetailRow label={`หัก ณ ที่จ่าย (${rate}%)`}>{money(w.wht)}</DetailRow>}
-              <DetailRow label="ยอดโอนสุทธิ" strong>{money(w.net)}</DetailRow>
-            </DetailSection>
           </DetailModal>
         )
       })()}

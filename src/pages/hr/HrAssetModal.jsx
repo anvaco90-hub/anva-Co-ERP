@@ -8,6 +8,7 @@ import R2Image from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
 import { localToday } from '../../lib/dates'
 import { HR_ASSET_CATEGORIES, nextHrAssetCode } from '../../lib/hrUtils'
+import Select from '../../components/common/Select'
 
 const DEFAULT_CATEGORY = 'คอมพิวเตอร์และไอที'
 
@@ -134,14 +135,14 @@ export default function HrAssetModal({ asset, assets = [], employees = [], onClo
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">หมวดหมู่</label>
-              <select
+              <Select
                 value={form.category}
                 onChange={(e) => changeCategory(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
               >
                 {!HR_ASSET_CATEGORIES.some((c) => c.name === form.category) && <option value={form.category}>{form.category}</option>}
                 {HR_ASSET_CATEGORIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">รหัสทรัพย์สิน *</label>

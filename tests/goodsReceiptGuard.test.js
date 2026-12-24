@@ -39,11 +39,20 @@ test('a quantity within the remaining reaches the RPC', async () => {
   assert.deepEqual(c.rpcCalls, ['confirm_goods_receipt'])
 })
 
-test('buildReceivePayloadItems skips a fully received line and caps at the remaining', () => {
+test('a typed quantity over the remaining is refused, never cut down silently', async () => {
+  const poItems = [{ id: 'i1', item_name: 'สายไฟ', quantity: 2, qty_received: 0, unit_price: 100 }]
+  const receiveItems = buildReceivePayloadItems({ po, poItems, receiveQtyMap: { i1: '3' } })
+  const c = fakeClient({ items: poItems })
+  await assert.rejects(executePoGoodsReceipt({ po, receiveItems, client: c }), /เกินจำนวนคงเหลือ/)
+  assert.deepEqual(c.rpcCalls, [])
+})
+
+test('buildReceivePayloadItems keeps what was typed and skips empty and zero lines', () => {
   const poItems = [
     { id: 'a', quantity: 5, qty_received: 5, unit_price: 100 },
     { id: 'b', quantity: 5, qty_received: 3, unit_price: 100 },
+    { id: 'c', quantity: 5, qty_received: 0, unit_price: 100 },
   ]
-  const out = buildReceivePayloadItems({ po: { tax_type: 'vat_excluded' }, poItems, receiveQtyMap: { a: 2, b: 9 } })
-  assert.deepEqual(out.map((r) => [r.po_item_id, r.qty_received]), [['b', 2]])
+  const out = buildReceivePayloadItems({ po: { tax_type: 'vat_excluded' }, poItems, receiveQtyMap: { a: '0', b: 9, c: '' } })
+  assert.deepEqual(out.map((r) => [r.po_item_id, r.qty_received]), [['b', 9]])
 })

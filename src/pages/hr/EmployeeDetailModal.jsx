@@ -16,10 +16,13 @@ import { normalizeTaxId } from '../../lib/companyProfile'
 import { isValidTaxId } from '../../lib/whtPayee'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
+import { Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
+import { DetailHeader } from '../../components/common/DetailSplit'
 import { localToday } from '../../lib/dates'
+import Select from '../../components/common/Select'
+import StatusBadge from '../../components/common/StatusBadge'
 
 let employeeHistoryTableUnavailable = false
 
@@ -223,20 +226,13 @@ export default function EmployeeDetailModal({
 
   return (
     <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-[#1E88E5]" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              {isNew ? 'เพิ่มข้อมูลพนักงานใหม่' : `ประวัติพนักงาน: ${employee.full_name}`}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div className="px-4 pt-4">
+          <DetailHeader
+            icon={UserCheck}
+            title={isNew ? 'เพิ่มข้อมูลพนักงานใหม่' : 'ประวัติพนักงาน'}
+            no={isNew ? null : employee.full_name}
+            onClose={onClose}
+          />
         </div>
 
         <form onSubmit={handleSave} className="p-4 space-y-3 text-sm">
@@ -379,7 +375,7 @@ export default function EmployeeDetailModal({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">สถานะ</label>
-                <select
+                <Select
                   disabled={!canEdit}
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -387,7 +383,7 @@ export default function EmployeeDetailModal({
                 >
                   <option value="active">ปฏิบัติงาน (Active)</option>
                   <option value="inactive">พ้นสภาพ (Inactive)</option>
-                </select>
+                </Select>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์</label>
@@ -686,24 +682,7 @@ export default function EmployeeDetailModal({
                                     ดูรูปแนบ
                                   </FileLink>
                                 )}
-                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
-                                  st.tone === 'emerald'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : st.tone === 'sky'
-                                      ? 'bg-sky-100 text-sky-800'
-                                      : st.tone === 'rose'
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-amber-100 text-amber-800'
-                                }`}>
-                                  {st.tone === 'emerald' ? (
-                                    <CheckCircle2 className="h-3 w-3" />
-                                  ) : st.tone === 'rose' ? (
-                                    <XCircle className="h-3 w-3" />
-                                  ) : (
-                                    <Clock className="h-3 w-3" />
-                                  )}
-                                  <span>{st.label}</span>
-                                </span>
+                                <StatusBadge group={{ emerald: 'success', sky: 'progress', rose: 'danger' }[st.tone] || 'warning'} label={st.label} />
                               </div>
                             </div>
                           )
@@ -768,7 +747,7 @@ export default function EmployeeDetailModal({
 
               {canEdit && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
                     value={docType}
                     onChange={(e) => setDocType(e.target.value)}
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
@@ -776,7 +755,7 @@ export default function EmployeeDetailModal({
                     {DOC_TYPES.map((dt) => (
                       <option key={dt.value} value={dt.value}>{dt.label}</option>
                     ))}
-                  </select>
+                  </Select>
                   <input
                     type="text"
                     value={docName}

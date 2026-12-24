@@ -7,6 +7,7 @@ import SearchableSelect from '../SearchableSelect'
 import Modal from '../common/Modal'
 import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 import { localYmd } from '../../lib/dates'
+import Select from '../common/Select'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -321,14 +322,14 @@ export default function GoodsReceiptReportModal({
               </>
             )}
             {periodType === 'monthly' && (
-              <select aria-label="เดือน" className={PRINT_FIELD} value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
+              <Select aria-label="เดือน" className={PRINT_FIELD} value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
                 {THAI_MONTHS.map((m, idx) => <option key={m} value={idx}>{m}</option>)}
-              </select>
+              </Select>
             )}
             {(periodType === 'monthly' || periodType === 'yearly') && (
-              <select aria-label="ปี" className={PRINT_FIELD} value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+              <Select aria-label="ปี" className={PRINT_FIELD} value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
                 {[currentCEYear - 3, currentCEYear - 2, currentCEYear - 1, currentCEYear, currentCEYear + 1].map((y) => <option key={y} value={y}>พ.ศ. {y + 543}</option>)}
-              </select>
+              </Select>
             )}
             {periodType === 'custom' && (
               <>

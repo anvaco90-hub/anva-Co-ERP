@@ -42,6 +42,7 @@ export async function issueAfterReceipt(quotationId, actor, {
       alreadyIssuedQtyByItemId: buildIssuedQtyByItemId(docs.issues || []),
       actor,
     })
+    if (res?.reason === 'already_delivered') return ` (${res.message})`
     return res?.ok ? ` และ${res.message}` : notIssued(res?.message || 'ไม่ทราบสาเหตุ')
   } catch (err) {
     return notIssued(err.message)

@@ -11,6 +11,7 @@ import Modal from '../common/Modal'
 import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 import { printElement } from '../../lib/printElement'
 import { localYmd } from '../../lib/dates'
+import Select from '../common/Select'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -313,14 +314,14 @@ export default function InventoryReportModal({
           <PrintOptionRow label="ช่วงเวลา">
             <PrintModeSwitch value={periodType} onChange={setPeriodType} options={[{ value: 'current', label: 'ณ วันนี้' }, { value: 'monthly', label: 'รายเดือน' }, { value: 'yearly', label: 'รายปี' }, { value: 'custom', label: 'กำหนดเอง' }]} />
             {periodType === 'monthly' && (
-              <select aria-label="เดือน" className={PRINT_FIELD} value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
+              <Select aria-label="เดือน" className={PRINT_FIELD} value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
                 {THAI_MONTHS.map((m, idx) => <option key={m} value={idx}>{m}</option>)}
-              </select>
+              </Select>
             )}
             {(periodType === 'monthly' || periodType === 'yearly') && (
-              <select aria-label="ปี" className={PRINT_FIELD} value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+              <Select aria-label="ปี" className={PRINT_FIELD} value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
                 {[currentCEYear - 2, currentCEYear - 1, currentCEYear, currentCEYear + 1, currentCEYear + 2].map((y) => <option key={y} value={y}>พ.ศ. {y + 543}</option>)}
-              </select>
+              </Select>
             )}
             {periodType === 'custom' && (
               <>
@@ -331,19 +332,19 @@ export default function InventoryReportModal({
             )}
           </PrintOptionRow>
           <PrintOptionRow label="ตัวกรอง">
-            <select aria-label="หมวดหมู่" className={PRINT_FIELD} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+            <Select aria-label="หมวดหมู่" className={PRINT_FIELD} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
               <option value="">ทุกหมวดหมู่ ({rawItems?.length || 0})</option>
               {categories.map((c) => {
                 const countInCat = (rawItems || []).filter((i) => i.category_id === c.id).length
                 return <option key={c.id} value={c.id}>{c.name} {countInCat > 0 ? `(${countInCat})` : ''}</option>
               })}
-            </select>
-            <select aria-label="สถานะคงเหลือ" className={PRINT_FIELD} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            </Select>
+            <Select aria-label="สถานะคงเหลือ" className={PRINT_FIELD} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">ทุกสถานะคงเหลือ</option>
               <option value="in_stock">มีของในสโตร์</option>
               <option value="low">ใกล้หมด ถึงจุดสั่งซื้อ</option>
               <option value="out">หมดสต็อก</option>
-            </select>
+            </Select>
             <input type="search" aria-label="ค้นหาวัสดุ" placeholder="ค้นหารหัส หรือชื่อวัสดุ..." className={`${PRINT_FIELD} min-w-48 flex-1`} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
             {(catFilter || statusFilter !== 'all' || searchQuery) && (
               <PrintTextAction onClick={() => { setCatFilter(''); setStatusFilter('all'); setSearchQuery('') }}>ล้างตัวกรอง</PrintTextAction>

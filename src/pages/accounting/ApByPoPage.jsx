@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/common/StatusBadge'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { rowClick } from '../../lib/rowClick'
 import { Link, useOutletContext, useNavigate } from 'react-router-dom'
@@ -146,7 +147,7 @@ export default function ApByPoPage() {
                 <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(openRow(g))}>
                   <td className="py-1.5 px-3 font-semibold">
                     {g.po_id ? <Link to={`/purchasing/po/${g.po_id}`} className="hover:underline">{g.label}</Link> : g.label}
-                    {g.awaiting && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" title="ตั้งหนี้ตามใบสั่งซื้อแล้ว แต่ยังไม่ได้รับของ: ไม่นับในยอดรวม">ยังไม่รับของ</span>}
+                    {g.awaiting && <span title="ตั้งหนี้ตามใบสั่งซื้อแล้ว แต่ยังไม่ได้รับของ: ไม่นับในยอดรวม"><StatusBadge group="warning" className="ml-2" label="ยังไม่รับของ" /></span>}
                   </td>
                   {by === 'po' && <td className="py-1.5 px-3">{g.vendor}</td>}
                   {by === 'po' && <td className="py-1.5 px-3">{g.project}</td>}

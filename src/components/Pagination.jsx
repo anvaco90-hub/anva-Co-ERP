@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import Select from './common/Select'
 
 /**
  * Universal ERP Pagination Component
@@ -87,7 +88,7 @@ export default function Pagination({
         {onPageSizeChange && (
           <div className="flex items-center gap-1.5 pl-2 sm:border-l sm:border-slate-200 dark:sm:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">หน้าละ:</span>
-            <select
+            <Select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
               className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-semibold text-slate-800 dark:text-slate-200 shadow-2xs focus:border-emerald-500 dark:focus:border-emerald-500 focus:outline-none transition cursor-pointer hover:border-slate-400"
@@ -97,7 +98,7 @@ export default function Pagination({
                   {opt} รายการ
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
       </div>

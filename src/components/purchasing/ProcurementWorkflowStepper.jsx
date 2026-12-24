@@ -1,4 +1,5 @@
-import { Check, XCircle, ArrowRight } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
+import { Check, ArrowRight } from 'lucide-react'
 import { computeProcurementFlow } from '../../lib/purchasingFlow'
 
 export { computeProcurementFlow }
@@ -10,10 +11,7 @@ export function CompactProcurementSteps({ flow }) {
   if (!flow) return null
   if (flow.isCancelled) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-800">
-        <XCircle className="h-3 w-3 shrink-0" />
-        <span>ยกเลิกเอกสาร</span>
-      </span>
+      <StatusBadge group="danger" label="ยกเลิกเอกสาร" />
     )
   }
 
@@ -58,15 +56,10 @@ export function CompactProcurementSteps({ flow }) {
   )
 }
 
-const STAGE_TONE = {
-  cancelled: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
-  done: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-  po: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  receive: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
-}
+const STAGE_GROUP = { cancelled: 'danger', done: 'success', po: 'warning', receive: 'progress' }
 const SEGMENT = {
-  done: 'bg-emerald-500',
-  active: 'bg-amber-400',
+  done: 'bg-anva-primary',
+  active: 'bg-anva-warning',
   pending: 'bg-slate-200 dark:bg-slate-700',
 }
 
@@ -80,10 +73,7 @@ export function FlowStatusCell({ flow }) {
   const label = String(flow.currentStepLabel || '').replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, '')
   return (
     <div className="inline-flex flex-col items-center gap-1" title={flow.currentStepLabel}>
-      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STAGE_TONE[tone]}`}>
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-        {label}
-      </span>
+      <StatusBadge group={STAGE_GROUP[tone]} label={label} />
       {!flow.isCancelled && (
         <span className="flex items-center gap-1.5" aria-label={`ขั้นที่ ${flow.currentStep} จาก 4`}>
           <span className="flex gap-0.5" aria-hidden="true">

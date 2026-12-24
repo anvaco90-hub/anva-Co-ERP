@@ -10,6 +10,7 @@ import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import Modal from '../../components/common/Modal'
 import Button from '../../components/common/Button'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
+import Select from '../../components/common/Select'
 
 const SECTION = 'grid grid-cols-1 gap-x-4 gap-y-3 py-4 sm:grid-cols-12'
 const SECTION_TITLE = 'text-sm font-bold text-slate-900 dark:text-slate-100 sm:col-span-12'
@@ -357,7 +358,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
             <div className="min-w-0 sm:col-span-6 lg:col-span-3">
               <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">สำนักงาน / สาขา</span>
               <div className="flex gap-2">
-                <select
+                <Select
                   aria-label="สำนักงาน / สาขา"
                   value={form.branch_type}
                   onChange={(e) => {
@@ -368,7 +369,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 >
                   <option value="head_office">สำนักงานใหญ่</option>
                   <option value="branch">สาขา</option>
-                </select>
+                </Select>
                 {form.branch_type === 'branch' && (
                   <input {...digitProps('branch_code', 5)} aria-label="รหัสสาขา" className="input !w-20 shrink-0 tabular-nums" />
                 )}

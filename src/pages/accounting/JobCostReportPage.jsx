@@ -24,6 +24,7 @@ import {
   Calendar,
   Building2,
 } from 'lucide-react'
+import FilterSelect from '../../components/common/FilterSelect'
 
 const THAI_MONTHS_FULL = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -273,25 +274,20 @@ export default function JobCostReportPage() {
           <Calendar className="h-4 w-4 text-slate-400" />
           ช่วงเวลา
         </span>
-        <select
+        <FilterSelect
           value={selectedYear}
-          onChange={(e) => setSelectedYear(Number(e.target.value))}
-          className="erp-field w-auto"
-        >
-          {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
-            <option key={y} value={y}>ปี พ.ศ. {y + 543}</option>
-          ))}
-        </select>
-        <select
+          ariaLabel="ปี"
+          onChange={setSelectedYear}
+          options={[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => ({ value: y, label: `ปี พ.ศ. ${y + 543}` }))}
+          className="w-44"
+        />
+        <FilterSelect
           value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-          className="erp-field w-auto"
-        >
-          <option value="ALL">ทั้งปี</option>
-          {THAI_MONTHS_FULL.map((m, idx) => (
-            <option key={m} value={idx + 1}>{m}</option>
-          ))}
-        </select>
+          ariaLabel="เดือน"
+          onChange={setSelectedMonth}
+          options={[{ value: 'ALL', label: 'ทั้งปี' }, ...THAI_MONTHS_FULL.map((m, idx) => ({ value: idx + 1, label: m }))]}
+          className="w-44"
+        />
         <div className="w-full sm:ml-auto sm:w-80">
           <SearchableSelect
             size="sm"

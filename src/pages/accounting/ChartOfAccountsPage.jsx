@@ -9,6 +9,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
@@ -23,6 +24,7 @@ import { toast } from '../../lib/toast'
 import { accountNameCodeMismatch, budgetCategoryByCode } from '../../lib/projectFinancials'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { BUDGET_CATEGORIES } from '../../lib/projects'
+import Select from '../../components/common/Select'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -259,29 +261,19 @@ export default function ChartOfAccountsPage() {
       {/* Account Detail Modal */}
       {selectedAccount && (
         <Modal onClose={() => setSelectedAccount(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:bg-slate-800/60 dark:border-slate-700">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                รายละเอียดผังบัญชี: {selectedAccount.account_code}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedAccount(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer dark:text-slate-500"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <div className="px-4 pt-4">
+              <DetailHeader icon={BookOpen} title="รายละเอียดผังบัญชี" no={selectedAccount.account_code} onClose={() => setSelectedAccount(null)} />
             </div>
-            <div className="p-5 space-y-3 text-sm">
-              <div><span className="text-slate-400 block dark:text-slate-500">รหัสบัญชี</span><span className="font-mono font-bold text-sky-800 text-sm">{selectedAccount.account_code}</span></div>
-              <div><span className="text-slate-400 block dark:text-slate-500">ชื่อบัญชี</span><span className="font-semibold text-slate-900 dark:text-slate-100">{selectedAccount.account_name_th}</span></div>
-              <div><span className="text-slate-400 block dark:text-slate-500">ชื่อภาษาอังกฤษ</span><span className="font-mono text-slate-700 dark:text-slate-300">{selectedAccount.account_name_en || '-'}</span></div>
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div><span className="text-slate-400 block dark:text-slate-500">หมวดบัญชี</span><span className="font-semibold text-slate-800 dark:text-slate-200">{selectedAccount.account_category || '-'}</span></div>
-                <div><span className="text-slate-400 block dark:text-slate-500">สถานะ</span><span className={`font-semibold ${selectedAccount.is_active ? 'text-slate-800 dark:text-slate-200' : 'text-rose-700 dark:text-rose-400'}`}>{selectedAccount.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></div>
-              </div>
-              {selectedAccount.description && (
-                <div><span className="text-slate-400 block dark:text-slate-500">หมายเหตุ</span><span className="text-slate-700 dark:text-slate-300">{selectedAccount.description}</span></div>
-              )}
+            <div className="p-4 text-sm">
+              <DetailSplit
+                info={[
+                  ['ชื่อบัญชี', selectedAccount.account_name_th],
+                  ['ชื่อภาษาอังกฤษ', <span className="font-mono">{selectedAccount.account_name_en || '-'}</span>],
+                  ['หมวดบัญชี', selectedAccount.account_category || '-'],
+                  ['สถานะ', <span className={selectedAccount.is_active ? '' : 'text-rose-700 dark:text-rose-400'}>{selectedAccount.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'}</span>],
+                  selectedAccount.description && ['หมายเหตุ', selectedAccount.description],
+                ]}
+              />
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:bg-slate-800/60 dark:border-slate-700">
               <button
@@ -592,7 +584,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-sm">
           <div>
             <label className="erp-label">หมวดบัญชี *</label>
-            <select
+            <Select
               value={accountCategory}
               onChange={(e) => setAccountCategory(e.target.value)}
               className="erp-field"
@@ -602,7 +594,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>

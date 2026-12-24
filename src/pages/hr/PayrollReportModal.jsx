@@ -10,6 +10,7 @@ import { localToday } from '../../lib/dates'
 import { printElement } from '../../lib/printElement'
 import Modal from '../../components/common/Modal'
 import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintToggleChip } from '../../components/reports/PrintModalHeader'
+import Select from '../../components/common/Select'
 
 const MONEY_COLS = [
   ['base', 'เงินเดือน'], ['ot', 'ค่าล่วงเวลา'], ['bonus', 'เบี้ยขยัน'], ['commission', 'คอมมิชชั่น'], ['gross', 'รวมรายได้'],
@@ -84,14 +85,14 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
         <PrintOptionRow label="ช่วงเวลา">
           <PrintModeSwitch value={mode} onChange={setMode} options={[{ value: 'month', label: 'รายเดือน' }, { value: 'year', label: 'รายปี' }, { value: 'range', label: 'กำหนดเอง' }]} />
           {mode === 'month' && (
-            <select aria-label="เดือน" className={PRINT_FIELD} value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+            <Select aria-label="เดือน" className={PRINT_FIELD} value={month} onChange={(e) => setMonth(Number(e.target.value))}>
               {THAI_MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-            </select>
+            </Select>
           )}
           {mode !== 'range' && (
-            <select aria-label="ปี" className={PRINT_FIELD} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            <Select aria-label="ปี" className={PRINT_FIELD} value={year} onChange={(e) => setYear(Number(e.target.value))}>
               {Array.from({ length: 8 }, (_, i) => thisYear - i).map((y) => <option key={y} value={y}>พ.ศ. {y + 543}</option>)}
-            </select>
+            </Select>
           )}
           {mode === 'range' && (
             <>
@@ -103,10 +104,10 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
         </PrintOptionRow>
         <PrintOptionRow label="แบบรายงาน">
           <PrintModeSwitch value={by} onChange={setBy} options={[{ value: 'entry', label: 'ทุกรายการจ่าย' }, { value: 'employee', label: 'สรุปรายคน' }]} />
-          <select aria-label="แผนก" className={PRINT_FIELD} value={activeDept} onChange={(e) => setDepartment(e.target.value)}>
+          <Select aria-label="แผนก" className={PRINT_FIELD} value={activeDept} onChange={(e) => setDepartment(e.target.value)}>
             <option value="">ทุกแผนก</option>
             {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </Select>
           <PrintToggleChip checked={signatures} onChange={setSignatures}>ช่องลงนาม</PrintToggleChip>
         </PrintOptionRow>
       </div>

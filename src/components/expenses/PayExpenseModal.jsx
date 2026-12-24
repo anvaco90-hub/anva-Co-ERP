@@ -8,6 +8,7 @@ import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import Modal from '../common/Modal'
 import InlineNote from '../common/InlineNote'
+import Select from '../common/Select'
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-800'
@@ -114,20 +115,20 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
             <CurrencyInput value={amount} onChange={setAmount} showScaleHelper={false} className="mt-1 h-[38px]" />
           </label>
           <label>วิธีจ่าย
-            <select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}>
+            <Select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}>
               {METHODS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-            </select>
+            </Select>
           </label>
           {kind ? (
             <label>บัญชีจ่ายเงิน
-              <select value={account} onChange={(e) => setAccountId(e.target.value)} className={inputCls}>
+              <Select value={account} onChange={(e) => setAccountId(e.target.value)} className={inputCls}>
                 {options.length === 0 && <option value="">— ไม่มีบัญชี{kind === 'cash' ? 'เงินสด' : 'ธนาคาร'} —</option>}
                 {options.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.display_name}{a.account_no ? ` (${a.account_no})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : (
             <label>ชื่อผู้สำรองจ่าย

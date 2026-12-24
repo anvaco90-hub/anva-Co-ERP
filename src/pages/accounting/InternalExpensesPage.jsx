@@ -44,6 +44,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -654,55 +655,27 @@ export default function InternalExpensesPage() {
 
       {/* Detail Modal */}
       {selectedDetail && (
-        <Modal onClose={() => setSelectedDetail(null)} size="sm" label={`รายละเอียด ${selectedDetail.expense_no}`} className="overflow-hidden text-sm">
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {selectedDetail.expense_no}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {getCategoryLabel(selectedDetail.categoryKey)} · วันที่ {formatThaiDate(selectedDetail.expense_date)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetail(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-5 space-y-3">
-              <div className="grid grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                <div>
-                  <span className="text-slate-500 block">ผู้รับเงิน / ร้านค้า</span>
-                  <strong className="text-slate-900 dark:text-white">{selectedDetail.vendorName}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">ช่องทางชำระเงิน</span>
-                  <strong className="text-slate-900 dark:text-white">{selectedDetail.payment_method || '-'}</strong>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-slate-500 block">รายละเอียด</span>
-                  <strong className="text-slate-900 dark:text-white">{selectedDetail.description || '-'}</strong>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-500 block">ก่อน VAT</span>
-                  <strong className="font-sans tabular-nums text-sm">฿{baht(selectedDetail.subtotal || 0)}</strong>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-500 block">VAT 7%</span>
-                  <strong className="font-sans tabular-nums text-sm">฿{baht(selectedDetail.vat_amount || 0)}</strong>
-                </div>
-                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                  <span className="text-xs text-emerald-700 dark:text-emerald-300 block">รวมสุทธิ</span>
-                  <strong className="font-sans tabular-nums text-sm text-emerald-800 dark:text-emerald-200">
-                    ฿{baht(selectedDetail.total_amount || 0)}
-                  </strong>
-                </div>
-              </div>
+        <Modal onClose={() => setSelectedDetail(null)} size="md" label={`รายละเอียด ${selectedDetail.expense_no}`} className="overflow-hidden text-sm">
+            <div className="p-4 space-y-3">
+              <DetailHeader
+                icon={Receipt}
+                title="รายละเอียดค่าใช้จ่าย"
+                no={selectedDetail.expense_no}
+                sub={`${getCategoryLabel(selectedDetail.categoryKey)} · วันที่ ${formatThaiDate(selectedDetail.expense_date)}`}
+                onClose={() => setSelectedDetail(null)}
+              />
+              <DetailSplit
+                info={[
+                  ['ผู้รับเงิน / ร้านค้า', selectedDetail.vendorName],
+                  ['ช่องทางชำระเงิน', selectedDetail.payment_method || '-'],
+                  ['รายละเอียด', selectedDetail.description || '-'],
+                ]}
+                amounts={[
+                  { label: 'ก่อน VAT', value: baht(selectedDetail.subtotal || 0) },
+                  { label: 'VAT 7%', value: baht(selectedDetail.vat_amount || 0) },
+                  { label: 'รวมสุทธิ', value: baht(selectedDetail.total_amount || 0), total: true },
+                ]}
+              />
             </div>
             <div className="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
               <Button size="sm" variant="secondary" onClick={() => setSelectedDetail(null)}>ปิด</Button>

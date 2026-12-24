@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/common/StatusBadge'
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -40,6 +41,7 @@ import {
   Edit3,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
@@ -836,13 +838,9 @@ export default function StockList() {
                             {formatIntQty(i.qty_on_hand)}
                           </span>
                           {isItemOut ? (
-                            <span className="ml-1 rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-300">
-                              หมด
-                            </span>
+                            <StatusBadge group="danger" className="ml-1" label="หมด" />
                           ) : isItemLow ? (
-                            <span className="ml-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                              ใกล้หมด
-                            </span>
+                            <StatusBadge group="warning" className="ml-1" label="ใกล้หมด" />
                           ) : null}
                         </td>
 
@@ -1000,44 +998,17 @@ export default function StockList() {
       {selectedDetailItem && (
         <Modal onClose={() => !detailEditSaving && closeDetailModal()} size="sm" dismissOnBackdrop className="relative overflow-hidden">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 p-4 bg-[#0f172a] text-white">
-              <div className="flex items-center gap-2 min-w-0">
-                {isEditingDetail ? (
-                  <Edit3 className="h-4 w-4 text-amber-400 shrink-0" />
-                ) : (
-                  <Package className="h-4 w-4 text-emerald-400 shrink-0" />
-                )}
-                <span className="text-sm font-bold text-white truncate">
-                  {isEditingDetail
-                    ? `แก้ไขข้อมูลวัสดุ: ${selectedDetailItem.item_code}`
-                    : `รายละเอียดวัสดุวิศวกรรม: ${selectedDetailItem.item_code}`}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {canManage && !isEditingDetail && (
-                  <button
-                    type="button"
-                    onClick={startEditDetail}
-                    className="inline-flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600 p-1.5 text-sky-300 hover:text-white transition cursor-pointer"
-                    title="แก้ไขข้อมูลวัสดุ"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={closeDetailModal}
-                  disabled={detailEditSaving}
-                  className="rounded-full p-1 text-slate-400 hover:text-white transition cursor-pointer disabled:opacity-50"
-                  title="ปิด"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+            <div className="px-4 pt-4">
+              <DetailHeader
+                icon={isEditingDetail ? Edit3 : Package}
+                title={isEditingDetail ? 'แก้ไขข้อมูลวัสดุ' : 'รายละเอียดวัสดุวิศวกรรม'}
+                no={selectedDetailItem.item_code}
+                onClose={() => !detailEditSaving && closeDetailModal()}
+              />
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            <div className="p-4 space-y-3 max-h-[80vh] overflow-y-auto">
               {detailEditSuccess && (
                 <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -1218,73 +1189,30 @@ export default function StockList() {
                 </form>
               ) : (
                 <>
-                  <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
-                    <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                      {selectedDetailItem.image_url ? (
-                        <R2Image
-                          fileKey={selectedDetailItem.image_url}
-                          alt={selectedDetailItem.item_name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-slate-500">
-                          <Boxes className="h-10 w-10 text-slate-300 dark:text-slate-600" />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5 text-center sm:text-left flex-1">
-                      <div className="flex items-center justify-center sm:justify-start gap-2">
-                        <span className="text-sm font-mono font-semibold text-slate-900 dark:text-amber-400">
-                          {selectedDetailItem.item_code}
-                        </span>
-                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          {selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'}
-                        </span>
+                  <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    {selectedDetailItem.image_url ? (
+                      <R2Image
+                        fileKey={selectedDetailItem.image_url}
+                        alt={selectedDetailItem.item_name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-slate-500">
+                        <Boxes className="h-10 w-10 text-slate-300 dark:text-slate-600" />
                       </div>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                        {selectedDetailItem.item_name}
-                      </h2>
-                      <div className="flex items-baseline justify-center sm:justify-start gap-1 pt-1">
-                        <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">ราคาเฉลี่ย:</span>
-                        <span className="text-lg font-black font-mono text-slate-900 dark:text-white">
-                          {baht(selectedDetailItem.avg_unit_cost)}
-                        </span>
-                        <span className="text-sm text-slate-400 dark:text-slate-400">บาท / {selectedDetailItem.unit}</span>
-                      </div>
-                    </div>
+                    )}
                   </div>
 
-                  {/* Stats Box */}
-                  <div className="grid grid-cols-3 gap-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3.5 border border-slate-100 dark:border-slate-700 text-center">
-                    <div>
-                      <div className="text-xs text-slate-400 dark:text-slate-400">คงเหลือในคลัง</div>
-                      <div className="mt-0.5 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
-                        {formatIntQty(selectedDetailItem.qty_on_hand)}{' '}
-                        <span className="text-sm font-normal text-slate-500 dark:text-slate-400">
-                          {selectedDetailItem.unit}
-                        </span>
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-400 dark:text-slate-400">จุดเตือนสั่งซื้อ</div>
-                      <div className="mt-0.5 font-mono text-lg font-bold text-slate-700 dark:text-slate-200">
-                        {selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0}{' '}
-                        <span className="text-sm font-normal text-slate-400 dark:text-slate-400">
-                          {selectedDetailItem.unit}
-                        </span>
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-400 dark:text-slate-400">มูลค่าคงคลังรวม</div>
-                      <div className="mt-0.5 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
-                        {baht(
-                          Number(selectedDetailItem.qty_on_hand || 0) *
-                          Number(selectedDetailItem.avg_unit_cost || 0)
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                  <DetailSplit
+                    info={[
+                      ['ชื่อวัสดุ', selectedDetailItem.item_name],
+                      ['หมวดหมู่', selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'],
+                      ['คงเหลือในคลัง', `${formatIntQty(selectedDetailItem.qty_on_hand)} ${selectedDetailItem.unit}`],
+                      ['จุดเตือนสั่งซื้อ', `${selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0} ${selectedDetailItem.unit}`],
+                      ['ราคาเฉลี่ย', `${baht(selectedDetailItem.avg_unit_cost)} บาท / ${selectedDetailItem.unit}`],
+                      ['มูลค่าคงคลังรวม', `${baht(Number(selectedDetailItem.qty_on_hand || 0) * Number(selectedDetailItem.avg_unit_cost || 0))} บาท`],
+                    ]}
+                  />
 
                   {/* Actions */}
                   <div className="pt-2 grid grid-cols-2 gap-2">

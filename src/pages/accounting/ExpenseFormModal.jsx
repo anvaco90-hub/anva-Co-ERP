@@ -45,6 +45,7 @@ import {
   resolveExpenseAccount,
 } from '../../lib/expenseFormUtils'
 import InlineNote from '../../components/common/InlineNote'
+import Select from '../../components/common/Select'
 
 const createEmptyItem = (defaultAccount = '5110-01') => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -603,7 +604,7 @@ export default function ExpenseFormModal({
                       onChange={(e) => setNewCatName(e.target.value)}
                       className="flex-1 min-w-[160px] rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
                     />
-                    <select
+                    <Select
                       value={newCatAccount}
                       onChange={(e) => setNewCatAccount(e.target.value)}
                       className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
@@ -611,7 +612,7 @@ export default function ExpenseFormModal({
                       {accounts.map((acc) => (
                         <option key={acc.code} value={acc.code}>{acc.code} - {acc.name}</option>
                       ))}
-                    </select>
+                    </Select>
                     <button
                       type="button"
                       onClick={async () => {
@@ -682,7 +683,7 @@ export default function ExpenseFormModal({
                         />
                       </td>
                       <td className="py-1.5 px-2">
-                        <select
+                        <Select
                           value={isAsset ? '1520-01' : it.account_code}
                           disabled={isAsset}
                           onChange={(e) => updateItem(idx, 'account_code', e.target.value)}
@@ -693,7 +694,7 @@ export default function ExpenseFormModal({
                               {acc.code} - {acc.name}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </td>
                       <td className="py-1.5 px-2">
                         <input
@@ -948,7 +949,7 @@ export default function ExpenseFormModal({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-sm font-semibold text-slate-700 mb-1">วิธีการชำระ</label>
-                        <select
+                        <Select
                           value={paymentMethod}
                           onChange={(e) => setPaymentMethod(e.target.value)}
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -957,20 +958,20 @@ export default function ExpenseFormModal({
                           <option value="เงินสด">เงินสดย่อย</option>
                           <option value="เช็ค">เช็คสั่งจ่าย</option>
                           <option value="บัตรเครดิต">บัตรเครดิตบริษัท</option>
-                        </select>
+                        </Select>
                       </div>
                       <div>
                         <label className="block text-sm font-semibold text-slate-700 mb-1">ตัดบัญชีบริษัท</label>
                         {!payAccounts.loading && !payAccounts.all.length ? (
                           <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
                         ) : (
-                          <select
+                          <Select
                             value={companyBankAccount}
                             onChange={(e) => setCompanyBankAccount(e.target.value)}
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                           >
                             {payAccounts.all.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
-                          </select>
+                          </Select>
                         )}
                       </div>
                       <div>
@@ -991,7 +992,7 @@ export default function ExpenseFormModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">ประเภทการจ่าย (กำหนดการแจ้งเตือน)</label>
-                          <select
+                          <Select
                             value={payReminder}
                             onChange={(e) => setPayReminder(e.target.value)}
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -1001,12 +1002,12 @@ export default function ExpenseFormModal({
                                 {c.label} — เตือนก่อน {c.offsets.map((o) => (o === 0 ? 'วันครบกำหนด' : `${o} วัน`)).join(' และ ')}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
                         {payReminder === 'contractor' && (
                           <div>
                             <label className="block text-sm font-semibold text-slate-700 mb-1">ประเภทผู้รับเหมา *</label>
-                            <select
+                            <Select
                               value={contractorTrade}
                               onChange={(e) => setContractorTrade(e.target.value)}
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -1014,7 +1015,7 @@ export default function ExpenseFormModal({
                               <option value="">-- เลือก --</option>
                               <option value="โยธา">ผู้รับเหมาโยธา</option>
                               <option value="โซล่าเซลล์">ผู้รับเหมาโซล่าเซลล์</option>
-                            </select>
+                            </Select>
                           </div>
                         )}
                         <div>
@@ -1096,14 +1097,14 @@ export default function ExpenseFormModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-sm font-semibold text-slate-700 mb-1">ผู้สำรองจ่าย</label>
-                        <select
+                        <Select
                           value={advancePayerType}
                           onChange={(e) => setAdvancePayerType(e.target.value)}
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                         >
                           <option value="manager">หัวหน้างานโครงการ (Project Manager)</option>
                           <option value="other">ระบุชื่อผู้สำรองจ่ายเอง</option>
-                        </select>
+                        </Select>
                       </div>
                       {advancePayerType === 'other' && (
                         <div>

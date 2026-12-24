@@ -180,6 +180,7 @@ export function computeQuotationWorkflow({
   const issuableCount = hasStockSummary ? Number(stockSummary.issuableCount || 0) : 0
   const totalChecked = hasStockSummary ? Number(stockSummary.totalChecked || 0) : 0
   const hasActiveIssue = activeIssues.length > 0
+  const owedCount = Number(stockSummary?.owedCount || 0)
 
   // Step 4: Purchasing & Store
   let step4State = 'pending'
@@ -192,6 +193,10 @@ export function computeQuotationWorkflow({
         step4State = 'in_progress'
         step4Badge = 'รับ PO ครบ (รอเบิกสโตร์)'
         step4Detail = `รับของจาก PO ${receivedPoCount} ใบครบแล้ว · เหลือเปิดใบเบิกของในสโตร์ ${issuableCount} รายการ`
+      } else if (owedCount > 0) {
+        step4State = 'in_progress'
+        step4Badge = `รับ PO ครบ · ค้างส่ง ${owedCount} รายการ`
+        step4Detail = `รับของจาก PO ${receivedPoCount} ใบครบแล้ว · เบิกสโตร์ ${activeIssues.length} ใบ ยังส่งลูกค้าไม่ครบ ${owedCount} รายการ`
       } else {
         step4State = 'done'
         step4Badge = hasActiveIssue
@@ -223,6 +228,10 @@ export function computeQuotationWorkflow({
       step4State = 'in_progress'
       step4Badge = `เบิกแล้ว (${activeIssues.length}) · ขาด ${shortageCount}`
       step4Detail = `เบิกจากสโตร์แล้ว ${activeIssues.length} ใบ · ยังขาดต้องเปิด PR/PO ${shortageCount} รายการ`
+    } else if (owedCount > 0) {
+      step4State = 'in_progress'
+      step4Badge = `เบิกแล้ว (${activeIssues.length}) · ค้างส่ง ${owedCount}`
+      step4Detail = `เบิกจากสโตร์แล้ว ${activeIssues.length} ใบ ยังส่งลูกค้าไม่ครบ ${owedCount} รายการ`
     } else {
       step4State = 'done'
       step4Badge = `เบิกสโตร์ครบ (${activeIssues.length} ใบ)`

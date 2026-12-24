@@ -2,6 +2,7 @@ import CurrencyInput from '../CurrencyInput'
 import { fieldErrorClass } from '../FieldError'
 import { baht } from '../../lib/projects'
 import { installmentRowsSum, validateInstallmentPlan } from '../../lib/salesDocuments'
+import Select from '../common/Select'
 
 const selectCls = 'erp-field'
 
@@ -57,7 +58,7 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
         </label>
         <label className="flex items-center gap-1.5 sm:ml-auto">
           <span className="font-semibold">ออกใบกำกับภาษีที่:</span>
-          <select
+          <Select
             className={`${selectCls} !w-auto`}
             value={vatPoint}
             disabled={locked}
@@ -65,7 +66,7 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
           >
             <option value="bl">ใบวางบิล</option>
             <option value="inv">ใบเสร็จ</option>
-          </select>
+          </Select>
         </label>
       </div>
 
@@ -80,7 +81,7 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
                 disabled={rowLocked(r)}
                 onChange={(e) => patchRow(i, { label: e.target.value })}
               />
-              <select
+              <Select
                 className={selectCls}
                 value={r.amount_type}
                 disabled={rowLocked(r)}
@@ -88,7 +89,7 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
               >
                 <option value="percent">%</option>
                 <option value="amount">฿</option>
-              </select>
+              </Select>
               <CurrencyInput className={fieldErrorClass(overPercent(r), "!h-10 !py-2 !text-sm")}
                 value={r.amount_value}
                 disabled={rowLocked(r)}

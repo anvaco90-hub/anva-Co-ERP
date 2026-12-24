@@ -7,6 +7,8 @@ import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationP
 import { qtyText } from '../../lib/deliveryNotice'
 import Button from '../common/Button'
 import CategoryCard from './CategoryCard'
+import StatusBadge from '../common/StatusBadge'
+import { toneFromClass } from '../../lib/statusTone'
 
 const TONES = {
   good: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
@@ -19,9 +21,7 @@ const num = 'px-3 py-2 text-right tabular-nums whitespace-nowrap'
 // ช่องพื้นเทา = ข้อมูลภายใน ไม่ออกในใบที่ส่งลูกค้า
 const internal = 'no-print bg-slate-50/80 dark:bg-slate-800/40'
 
-const Pill = ({ tone, children }) => (
-  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${TONES[tone]}`}>{children}</span>
-)
+const Pill = ({ tone, children }) => <StatusBadge group={toneFromClass(TONES[tone])} label={children} />
 
 function SumLine({ label, value, tone = '', className = '' }) {
   return (

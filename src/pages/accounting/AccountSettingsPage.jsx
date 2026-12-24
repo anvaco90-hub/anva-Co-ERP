@@ -27,6 +27,7 @@ import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import StatusTabs from '../../components/common/StatusTabs'
 import { toast } from '../../lib/toast'
+import Select from '../../components/common/Select'
 
 const accOpt = (a) => ({
   value: a.id,
@@ -352,14 +353,10 @@ export default function AccountSettingsPage() {
                                 แนะนำ: {def.defaultCode}
                               </span>
                               {!isConfigured && (
-                                <span className="inline-flex items-center rounded-md bg-amber-100 text-amber-800 px-2 py-0.5 text-xs font-bold">
-                                  ยังไม่ได้ตั้งค่า
-                                </span>
+                                <StatusBadge group="warning" label="ยังไม่ได้ตั้งค่า" />
                               )}
                               {isDirty && (
-                                <span className="inline-flex items-center rounded-md bg-sky-100 text-sky-800 px-2 py-0.5 text-xs font-bold">
-                                  ยังไม่บันทึก
-                                </span>
+                                <StatusBadge group="progress" label="ยังไม่บันทึก" />
                               )}
                             </div>
                             <p className="text-xs text-slate-500 dark:text-slate-400">{ROLE_HINTS[def.key]}</p>
@@ -416,10 +413,10 @@ export default function AccountSettingsPage() {
             <div className="p-3 border-b border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-800/60 grid grid-cols-1 md:grid-cols-5 gap-3 text-sm items-end">
               <div>
                 <label className="erp-label">ประเภท</label>
-                <select value={payForm.kind} onChange={setPay('kind')} className={inputCls}>
+                <Select value={payForm.kind} onChange={setPay('kind')} className={inputCls}>
                   <option value="bank">ธนาคาร</option>
                   <option value="cash">เงินสด</option>
-                </select>
+                </Select>
               </div>
               <div>
                 <label className="erp-label">ชื่อแสดง *</label>

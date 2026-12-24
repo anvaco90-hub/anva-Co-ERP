@@ -6,6 +6,7 @@ import { fetchAuditLog, describeAuditChange, AUDIT_TABLE_LABEL, AUDIT_ACTION_LAB
 import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
 import Pagination from '../../components/Pagination'
+import FilterSelect from '../../components/common/FilterSelect'
 
 const ACTION_STATUS = { INSERT: 'success', UPDATE: 'pending', DELETE: 'danger', CANCEL: 'cancelled', REVERSE: 'warning' }
 const EMPTY_FILTERS = { from: '', to: '', userId: '', action: '', table: '', docNo: '' }
@@ -98,24 +99,34 @@ export default function AuditLogPage() {
         </label>
         <label className="text-xs">
           <span className="erp-label">ผู้ใช้</span>
-          <select className="erp-field w-auto min-w-[10rem]" value={filters.userId} onChange={(e) => setFilter({ userId: e.target.value })}>
-            <option value="">ทุกคน</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.full_name || u.id}</option>)}
-          </select>
+          <FilterSelect
+            value={filters.userId}
+            ariaLabel="ผู้ใช้"
+            fallback="person"
+            onChange={(v) => setFilter({ userId: v })}
+            options={[{ value: '', label: 'ทุกคน' }, ...users.map((u) => ({ value: u.id, label: u.full_name || u.id }))]}
+            className="w-52"
+          />
         </label>
         <label className="text-xs">
           <span className="erp-label">การกระทำ</span>
-          <select className="erp-field w-auto" value={filters.action} onChange={(e) => setFilter({ action: e.target.value })}>
-            <option value="">ทั้งหมด</option>
-            {Object.entries(AUDIT_ACTION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          <FilterSelect
+            value={filters.action}
+            ariaLabel="การกระทำ"
+            onChange={(v) => setFilter({ action: v })}
+            options={[{ value: '', label: 'ทั้งหมด' }, ...Object.entries(AUDIT_ACTION_LABEL).map(([value, label]) => ({ value, label }))]}
+            className="w-44"
+          />
         </label>
         <label className="text-xs">
           <span className="erp-label">ประเภทเอกสาร</span>
-          <select className="erp-field w-auto min-w-[10rem]" value={filters.table} onChange={(e) => setFilter({ table: e.target.value })}>
-            <option value="">ทั้งหมด</option>
-            {Object.entries(AUDIT_TABLE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          <FilterSelect
+            value={filters.table}
+            ariaLabel="ประเภทเอกสาร"
+            onChange={(v) => setFilter({ table: v })}
+            options={[{ value: '', label: 'ทั้งหมด' }, ...Object.entries(AUDIT_TABLE_LABEL).map(([value, label]) => ({ value, label }))]}
+            className="w-52"
+          />
         </label>
         <form
           className="text-xs"

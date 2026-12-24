@@ -32,6 +32,8 @@ import StatusBadge from "../../components/common/StatusBadge";
 import StatusTabs from "../../components/common/StatusTabs";
 import ProjectDocuments from "./ProjectDocuments";
 import { AlertCircle, ArrowLeft, Calendar, Check, Download, Edit2, FileText, Layers, MapPin, Plus, Trash2, X } from "lucide-react";
+import FilterSelect from '../../components/common/FilterSelect'
+import Select from '../../components/common/Select'
 
 const FORM_LABEL = "mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300";
 const FORM_FIELD = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
@@ -697,12 +699,12 @@ export default function ProjectDetail() {
         {canChooseContract && (
           <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             ใบเสนอราคาที่ใช้เป็นมูลค่าสัญญา (ยังไม่มีใบอนุมัติ)
-            <select className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            <Select className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               value={choices.some((q) => q.id === costInput.project.contract_quotation_id) ? costInput.project.contract_quotation_id : ""}
               onChange={(e) => chooseContract(e.target.value)}>
               <option value="">ใบล่าสุด ({choices[0].quotation_no})</option>
               {choices.map((q) => <option key={q.id} value={q.id}>{q.quotation_no} · {baht(q.grand_total || q.total_amount)}</option>)}
-            </select>
+            </Select>
           </label>
         )}
       </section>
@@ -732,10 +734,14 @@ export default function ProjectDetail() {
             onChange={(key) => { setItemFilter(null); setViewMode(key); }}
           />
           {viewMode === "itemized" && items.length > 0 && (
-            <select aria-label="กรองตามหมวดงบ" className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-700" value={itemFilter || ""} onChange={(e) => setItemFilter(e.target.value || null)}>
-              <option value="">ทุกหมวด</option>
-              {BUDGET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <FilterSelect
+              value={itemFilter || ""}
+              ariaLabel="กรองตามหมวดงบ"
+              onChange={(v) => setItemFilter(v || null)}
+              options={[{ value: '', label: 'ทุกหมวด' }, ...BUDGET_CATEGORIES.map((c) => ({ value: c, label: c }))]}
+              className="w-64"
+              buttonClassName="erp-field !h-8 !py-0.5"
+            />
           )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {canEdit && !isSimulation && activeBoq && (
@@ -757,9 +763,9 @@ export default function ProjectDetail() {
           >
             <label className="col-span-2 xl:col-span-3">
               <span className={FORM_LABEL}>หมวดงบ *</span>
-              <select className={FORM_FIELD} value={category} onChange={(e) => setCategory(e.target.value)}>
+              <Select className={FORM_FIELD} value={category} onChange={(e) => setCategory(e.target.value)}>
                 {BUDGET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              </Select>
             </label>
             <label className="col-span-2 xl:col-span-3">
               <span className={FORM_LABEL}>ชื่อรายการ *</span>
@@ -932,7 +938,7 @@ export default function ProjectDetail() {
                       <tr key={item.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition ${isRowEditing ? "erp-input-row" : ""}`}>
                         <td className="py-1.5 px-3 font-semibold text-slate-700 dark:text-slate-300 max-w-[160px]" title={item.category}>
                           {isRowEditing ? (
-                            <select
+                            <Select
                               className="w-full rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-700"
                               value={normalizeBudgetCategory(editItem.category)}
                               onChange={(e) => setEditItem({ ...editItem, category: e.target.value })}
@@ -940,7 +946,7 @@ export default function ProjectDetail() {
                               {BUDGET_CATEGORIES.map((c) => (
                                 <option key={c} value={c}>{c}</option>
                               ))}
-                            </select>
+                            </Select>
                           ) : (
                             <span className="truncate block">{item.category}</span>
                           )}

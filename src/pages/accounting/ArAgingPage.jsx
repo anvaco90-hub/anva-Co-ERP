@@ -17,16 +17,19 @@ import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../l
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import {
   Users, Calendar, Filter, Search, Download, Plus, RefreshCw, FileText,
-  AlertCircle, CheckCircle2, ChevronRight, Check, X, Building2, Eye, Printer, ExternalLink, Receipt
+  AlertCircle, CheckCircle2, ChevronRight, Check, Building2, Eye, Printer, ExternalLink, Receipt
 } from 'lucide-react'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import SearchableSelect from '../../components/SearchableSelect'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import { localToday } from '../../lib/dates'
+import FilterSelect from '../../components/common/FilterSelect'
+import StatusBadge from '../../components/common/StatusBadge'
 
 export default function ArAgingPage() {
   const { profile } = useAuth()
@@ -382,10 +385,13 @@ export default function ArAgingPage() {
         </label>
         <label className="flex items-center gap-1.5">
           <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">นับอายุตาม</span>
-          <select value={agingMethod} onChange={(e) => setAgingMethod(e.target.value)} className="erp-field w-auto">
-            <option value="due_date">วันครบกำหนด</option>
-            <option value="doc_date">วันที่เอกสาร</option>
-          </select>
+          <FilterSelect
+            value={agingMethod}
+            ariaLabel="นับอายุตาม"
+            onChange={setAgingMethod}
+            options={[{ value: 'due_date', label: 'วันครบกำหนด' }, { value: 'doc_date', label: 'วันที่เอกสาร' }]}
+            className="w-48"
+          />
         </label>
         <div className="min-w-[240px]">
           <SearchableSelect
@@ -558,19 +564,13 @@ export default function ArAgingPage() {
                           </span>
                         )}
                         {row.hasCn && (
-                          <span className="inline-block text-[11px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-md font-bold">
-                            ออก CN แล้ว{row.cnNo ? ` (${row.cnNo})` : ''}
-                          </span>
+                          <StatusBadge group="danger" label={<>ออก CN แล้ว{row.cnNo ? ` (${row.cnNo})` : ''}</>} />
                         )}
                         {row.status === 'เก็บเงินแล้ว' && (
-                          <span className="inline-block text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded-md font-bold">
-                            เก็บเงินแล้ว
-                          </span>
+                          <StatusBadge group="success" label="เก็บเงินแล้ว" />
                         )}
                         {row.status === 'ยกเลิก' && (
-                          <span className="inline-block text-[11px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded-md font-bold dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700">
-                            ยกเลิก
-                          </span>
+                          <StatusBadge group="danger" label="ยกเลิก" />
                         )}
                       </div>
                     </td>
@@ -924,96 +924,47 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
 
   return (
     <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Modal Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-sky-950 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center dark:bg-slate-900">
-              <FileText className="w-5 h-5 text-sky-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white font-mono">{row.invoice_no}</h3>
-                <span className={`px-2 py-0.5 rounded text-xs font-bold ${
-                  isOverdue ? 'bg-rose-500/30 text-rose-300 border border-rose-400/40' : 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/40'
-                }`}>
-                  {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
-                </span>
+        <div className="px-4 pt-4">
+          <DetailHeader
+            icon={FileText}
+            title="รายละเอียดลูกหนี้"
+            no={row.invoice_no}
+            onClose={onClose}
+            badges={
+              <>
+                <StatusBadge group={isOverdue ? 'danger' : 'success'} label={isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'} />
                 {row.is_opening_balance && (
-                  <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-500/30 text-purple-300 border border-purple-400/40">
-                    ยอดยกมา
-                  </span>
+                  <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">ยอดยกมา</span>
                 )}
-              </div>
-              <p className="text-sm text-slate-300">
-                รายละเอียดลูกหนี้
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition dark:text-slate-500"
-          >
-            <X className="w-5 h-5" />
-          </button>
+              </>
+            }
+          />
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 dark:text-slate-300">
-          {/* Customer & Project Info Card */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50/80 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">ลูกค้า / ผู้ว่าจ้าง</p>
-              <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">{row.customer_name}</p>
-              <p className="text-xs text-slate-500 font-mono mt-0.5 dark:text-slate-400">เลขประจำตัวผู้เสียภาษี: {row.customer_tax_id}</p>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">โครงการ / งานสัญญา</p>
-              {row.project_id ? (
-                <Link
-                  to={`/projects/${row.project_id}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-700 dark:text-sky-400 hover:underline mt-0.5"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+        <div className="p-4 overflow-y-auto space-y-3 text-sm text-slate-700 dark:text-slate-300">
+          <DetailSplit
+            info={[
+              ['ลูกค้า', row.customer_name],
+              ['เลขผู้เสียภาษี', <span className="font-mono">{row.customer_tax_id}</span>],
+              ['โครงการ', row.project_id ? (
+                <Link to={`/projects/${row.project_id}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" />
                   <span>[{row.project_code}]{row.project_name ? ` ${row.project_name}` : ''}</span>
-                  <ExternalLink className="w-3 h-3 text-slate-400 dark:text-slate-500" />
+                  <ExternalLink className="h-3 w-3" />
                 </Link>
-              ) : (
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mt-0.5">{row.project_code}</p>
-              )}
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">วันที่ออกเอกสาร</p>
-              <p className="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">{formatThaiDate(row.issue_date)}</p>
-              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">ประเภท: {row.is_opening_balance ? 'ยอดยกมาต้นงวด' : 'ใบแจ้งหนี้ขายจริง'}</p>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">วันครบกำหนด</p>
-              <p className="text-sm font-mono text-slate-900 dark:text-white mt-0.5">{row.due_date || '-'}</p>
-              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">ช่วงอายุ: {row.bucket}</p>
-            </div>
-          </div>
-
-          {/* Receivable Summary Cards */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl bg-slate-100/70 dark:bg-slate-800 text-center">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block font-bold">ยอดหนี้ทั้งสิ้น</span>
-              <span className="text-sm font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                {formatBaht(row.total_amount || row.outstanding)}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-center border border-emerald-200 dark:border-emerald-800">
-              <span className="text-xs text-emerald-700 dark:text-emerald-400 block font-bold">รับชำระแล้ว</span>
-              <span className="text-sm font-mono font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
-                {formatBaht(row.paid_amount || 0)}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-center border border-rose-200 dark:border-rose-800">
-              <span className="text-xs text-rose-700 dark:text-rose-400 block font-bold">ยอดค้างรับสุทธิ</span>
-              <span className="text-base font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
-                {formatBaht(row.outstanding)}
-              </span>
-            </div>
-          </div>
+              ) : row.project_code],
+              ['ประเภท', row.is_opening_balance ? 'ยอดยกมาต้นงวด' : 'ใบแจ้งหนี้ขายจริง'],
+              ['วันที่ออกเอกสาร', formatThaiDate(row.issue_date)],
+              ['วันครบกำหนด', row.due_date || '-'],
+              ['ช่วงอายุ', row.bucket],
+            ]}
+            amounts={[
+              { label: 'ยอดหนี้ทั้งสิ้น', value: formatBaht(row.total_amount || row.outstanding) },
+              { label: 'รับชำระแล้ว', value: formatBaht(row.paid_amount || 0) },
+              { label: 'ยอดค้างรับสุทธิ', value: formatBaht(row.outstanding), total: true, tone: '!text-rose-700 dark:!text-rose-400' },
+            ]}
+          />
 
           {/* Aging Distribution */}
           <div>

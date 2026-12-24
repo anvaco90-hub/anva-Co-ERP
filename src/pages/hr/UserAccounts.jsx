@@ -10,6 +10,7 @@ import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import { assignableRoles } from '../../../supabase/functions/admin-users/rules.js'
 import { DataTable, th, td, rowCls, surface, fieldLabel, strong, muted, iconButton } from './hrTable'
+import Select from '../../components/common/Select'
 
 const TITLES = { create: 'เพิ่มบัญชีพนักงาน', edit: 'แก้ไขบัญชี', password: 'ตั้งรหัสผ่านชั่วคราวใหม่' }
 const when = (value) => (value ? new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่เคยเข้าระบบ')
@@ -98,10 +99,10 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
                 </label>
                 <label>
                   <span className={fieldLabel}>ฝ่าย *</span>
-                  <select required={form.mode === 'create'} disabled={own && form.mode === 'edit'} value={form.role} onChange={set('role')} className="input">
+                  <Select required={form.mode === 'create'} disabled={own && form.mode === 'edit'} value={form.role} onChange={set('role')} className="input">
                     {!roles.includes(form.role) && <option value={form.role}>{ROLE_LABELS[form.role] || form.role || '-'}</option>}
                     {roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </>
             )}

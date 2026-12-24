@@ -214,6 +214,7 @@ export function summarizeQuotationStock(stockRows = []) {
   let notInInventoryCount = 0
   let serviceCount = 0
   let issuableCount = 0
+  let owedCount = 0
 
   for (const row of rows) {
     if (!row) continue
@@ -224,6 +225,8 @@ export function summarizeQuotationStock(stockRows = []) {
     else if (row.status === 'service') serviceCount += 1
 
     if (Number(row.issueQty) > 0) issuableCount += 1
+    // store-tracked lines the customer is still owed (lines with no store item cannot be judged)
+    if (Number(row.needed) > 0 && row.status !== 'service' && row.status !== 'not_in_inventory') owedCount += 1
   }
 
   return {
@@ -236,6 +239,7 @@ export function summarizeQuotationStock(stockRows = []) {
     serviceCount,
     shortageCount: partialCount + outOfStockCount + notInInventoryCount,
     issuableCount,
+    owedCount,
   }
 }
 
@@ -456,6 +460,10 @@ export async function executeQuotationDirectStockIssue({
 
   const lines = buildIssuableStockLines(quotationItems, inventoryItems, alreadyIssuedQtyByItemId)
   if (!lines || lines.length === 0) {
+    const goods = checkQuotationStock(quotationItems, inventoryItems, alreadyIssuedQtyByItemId).filter((r) => r.status !== 'service')
+    if (goods.length > 0 && goods.every((r) => r.needed <= 0)) {
+      return { ok: false, reason: 'already_delivered', message: 'มีใบเบิกครบตามใบเสนอราคาแล้ว (รวมใบที่รออนุมัติ) ไม่ต้องเบิกเพิ่ม', lineCount: 0, totalQty: 0 }
+    }
     return {
       ok: false,
       reason: 'no_issuable_lines',

@@ -5,7 +5,7 @@ import FloatingMenu from './FloatingMenu'
 /**
  * Shared "..." Row Action Menu used across ERP tables.
  * Uses FloatingMenu so menus are never clipped by overflow-x-auto tables.
- * Action: { label, icon, onClick, hidden, danger, warning, divider (line above), iconClass }.
+ * Action: { label, hint (second line), icon, onClick, hidden, danger, warning, divider (line above), iconClass }.
  */
 export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHorizontal, widthClass = 'w-48' }) {
   const [open, setOpen] = useState(false)
@@ -72,7 +72,7 @@ export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHo
                   setOpen(false)
                   act.onClick?.()
                 }}
-                className={`w-full px-3.5 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer ${
+                className={`w-full px-3.5 py-2 flex items-center gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer ${
                   act.danger
                     ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                     : act.warning
@@ -81,7 +81,10 @@ export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHo
                 }`}
               >
                 {Icon && <Icon className={`h-3.5 w-3.5 shrink-0 ${act.iconClass || ''}`} />}
-                <span>{act.label}</span>
+                <span className="min-w-0">
+                  {act.label}
+                  {act.hint && <span className="block text-xs text-slate-500 dark:text-slate-400">{act.hint}</span>}
+                </span>
               </button>
               </Fragment>
             )

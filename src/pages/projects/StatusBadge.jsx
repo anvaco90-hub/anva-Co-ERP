@@ -1,9 +1,6 @@
-import { STATUS_LABELS, STATUS_STYLES } from '../../lib/projects'
+import { STATUS_LABELS, STATUS_TONE } from '../../lib/projects'
+import Badge from '../../components/common/StatusBadge'
 
 export default function StatusBadge({ status }) {
-  return (
-    <span className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLES[status] ?? ''}`}>
-      {STATUS_LABELS[status] ?? status}
-    </span>
-  )
+  return <Badge group={STATUS_TONE[status]} label={STATUS_LABELS[status] ?? status} />
 }

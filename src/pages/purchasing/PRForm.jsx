@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/common/StatusBadge'
 import { fetchLastPurchasePrices, lastPriceKey } from '../../lib/lastPurchasePrice'
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
@@ -638,9 +639,7 @@ export default function PRForm() {
                   </span>
                 )}
                 {quotationSync.isApproved === false && (
-                  <span className="rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 px-2.5 py-0.5 text-xs font-black text-rose-900 dark:text-rose-300">
-                    ลูกค้ายังไม่อนุมัติ
-                  </span>
+                  <StatusBadge group="danger" label="ลูกค้ายังไม่อนุมัติ" />
                 )}
               </div>
               <div role="group" aria-label="ราคาตั้งต้นของรายการ" className="flex flex-wrap items-center gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-sky-200 dark:border-sky-800">

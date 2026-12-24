@@ -1,6 +1,7 @@
-import { Clock, ExternalLink, MapPin, X } from 'lucide-react'
+import { Clock, ExternalLink, MapPin } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 
 export default function AttendanceDetailModal({ record, allAttendance = [], onClose }) {
   if (!record) return null
@@ -11,48 +12,19 @@ export default function AttendanceDetailModal({ record, allAttendance = [], onCl
 
   return (
     <Modal onClose={onClose} size="sm" className="max-h-[90vh] overflow-y-auto text-sm">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-[#1E88E5]" />
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">รายละเอียดการลงเวลาทำงาน</h3>
-              <p className="text-xs text-slate-500">{record.emp_name} · {record.work_date}</p>
-            </div>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
-            <X className="h-4 w-4" />
-          </button>
+        <div className="px-4 pt-4">
+          <DetailHeader icon={Clock} title="รายละเอียดการลงเวลาทำงาน" sub={`${record.emp_name} · ${record.work_date}`} onClose={onClose} />
         </div>
 
         <div className="p-4 space-y-3">
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-2 gap-3">
-            <div>
-              <div className="text-xs text-slate-500">เวลาเข้างาน (Check-in)</div>
-              <div className="font-mono font-bold text-slate-900 mt-0.5">
-                {record.check_in_at ? new Date(record.check_in_at).toLocaleTimeString('th-TH') : '-'}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">เวลาออกงาน (Check-out)</div>
-              <div className="font-mono font-bold text-slate-900 mt-0.5">
-                {record.check_out_at ? new Date(record.check_out_at).toLocaleTimeString('th-TH') : '-'}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">พิกัด GPS</div>
-              <div className="mt-0.5 flex items-center gap-1 text-slate-800">
-                <MapPin className="h-3.5 w-3.5 text-[#1E88E5] shrink-0" />
-                <span>{record.gps_location || '-'}</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">OT / สถานะ</div>
-              <div className="mt-0.5 font-semibold text-slate-800">
-                {record.status === 'late' ? 'มาสาย' : record.status === 'absent' ? 'ขาดงาน' : 'ตรงเวลา'}
-                {Number(record.ot_hours || 0) > 0 ? ` · OT ${record.ot_hours} ชม.` : ''}
-              </div>
-            </div>
-          </div>
+          <DetailSplit
+            info={[
+              ['เวลาเข้างาน', <span className="font-mono">{record.check_in_at ? new Date(record.check_in_at).toLocaleTimeString('th-TH') : '-'}</span>],
+              ['เวลาออกงาน', <span className="font-mono">{record.check_out_at ? new Date(record.check_out_at).toLocaleTimeString('th-TH') : '-'}</span>],
+              ['พิกัด GPS', <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />{record.gps_location || '-'}</span>],
+              ['สถานะ / OT', `${record.status === 'late' ? 'มาสาย' : record.status === 'absent' ? 'ขาดงาน' : 'ตรงเวลา'}${Number(record.ot_hours || 0) > 0 ? ` · OT ${record.ot_hours} ชม.` : ''}`],
+            ]}
+          />
 
           {record.photo_url && (
             <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">

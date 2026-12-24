@@ -1,3 +1,4 @@
+import StatusBadge from './common/StatusBadge'
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Search, X, ChevronDown, Check, Plus, Trash2 } from 'lucide-react'
@@ -480,10 +481,6 @@ export default function SearchableSelect({
 
 // opt.danger = ข้อความสถานะ เช่น "ระงับใช้งาน" / "ยกเลิก" แสดงเป็นป้ายแดงเตือนผู้ใช้
 function DangerPill({ text }) {
-  return (
-    <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">
-      {text}
-    </span>
-  )
+  return <StatusBadge group="danger" className="shrink-0" label={text} />
 }
 

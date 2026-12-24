@@ -18,11 +18,12 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import {
   FileText, Calendar, Filter, Download, RefreshCw, Building2, Percent, Search,
-  Eye, X, ExternalLink,
+  Eye, ExternalLink,
 } from 'lucide-react'
 
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
@@ -985,25 +986,18 @@ function TaxRecordDetailModal({ row, onClose }) {
   const isWht = String(row.tax_type).startsWith('WHT')
 
   let badgeText = 'ภาษี'
-  let badgeColor = 'bg-sky-500/30 text-sky-300 border-sky-400/40'
   if (row.isCreditNote) {
     badgeText = 'ใบลดหนี้ (Credit Note)'
-    badgeColor = 'bg-rose-500/30 text-rose-200 border-rose-400/40'
   } else if (isOutputVat) {
     badgeText = 'ภาษีขาย (Output VAT - ภ.พ.30)'
-    badgeColor = 'bg-sky-500/30 text-sky-300 border-sky-400/40'
   } else if (isInputVat) {
     badgeText = 'ภาษีซื้อ (Input VAT - ภ.พ.30)'
-    badgeColor = 'bg-emerald-500/30 text-emerald-300 border-emerald-400/40'
   } else if (row.tax_type === 'WHT_3') {
     badgeText = 'ภาษีหัก ณ ที่จ่าย ภ.ง.ด.3 (บุคคลธรรมดา)'
-    badgeColor = 'bg-amber-500/30 text-amber-300 border-amber-400/40'
   } else if (row.tax_type === 'WHT_53') {
     badgeText = 'ภาษีหัก ณ ที่จ่าย ภ.ง.ด.53 (นิติบุคคล)'
-    badgeColor = 'bg-purple-500/30 text-purple-300 border-purple-400/40'
   } else if (isWht) {
     badgeText = `ภาษีหัก ณ ที่จ่าย ${WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type}`
-    badgeColor = 'bg-purple-500/30 text-purple-300 border-purple-400/40'
   }
 
   const taxAmount = Number(isWht ? (row.wht_amount || 0) : (row.vat_amount || 0))
@@ -1012,115 +1006,40 @@ function TaxRecordDetailModal({ row, onClose }) {
 
   return (
     <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center dark:bg-slate-900">
-              <FileText className="w-5 h-5 text-sky-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white font-mono">{row.document_no}</h3>
-                <span className={`px-2 py-0.5 rounded text-xs font-bold border ${badgeColor}`}>
-                  {badgeText}
-                </span>
-              </div>
-              <p className="text-sm text-slate-300">
-                รายละเอียดรายการภาษีและแบบแสดงรายการ (Tax Record Audit)
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition dark:text-slate-500"
-          >
-            <X className="w-5 h-5" />
-          </button>
+        <div className="px-4 pt-4">
+          <DetailHeader
+            icon={FileText}
+            title="รายการภาษี"
+            no={row.document_no}
+            sub={`วันที่เอกสาร: ${formatThaiDate(row.document_date)} · งวดภาษี ${THAI_MONTHS[row.tax_month - 1]} ${Number(row.tax_year) + 543}`}
+            onClose={onClose}
+            badges={<span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">{badgeText}</span>}
+          />
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 dark:text-slate-300">
-          {/* Contact & Document Card */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50/80 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                {isOutputVat ? 'ลูกค้า / ผู้ซื้อสินค้า' : 'ผู้ขาย / ผู้ให้บริการ (คู่ค้า)'}
-              </p>
-              <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-                {row.contacts?.company_name || 'คู่ค้า / ลูกค้า'}
-              </p>
-              <p className="text-xs text-slate-500 font-mono mt-0.5 dark:text-slate-400">
-                เลขประจำตัวผู้เสียภาษี: {row.contacts?.tax_id || '-'}
-              </p>
-              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
-                สาขา: {row.contacts?.branch_code || '00000'} {row.contacts?.address ? `· ${row.contacts.address}` : ''}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">โครงการ / ไซต์งาน</p>
-              {row.projects?.id || row.project_id ? (
-                <Link
-                  to={`/projects/${row.projects?.id || row.project_id}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-700 dark:text-sky-400 hover:underline mt-0.5"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                  <span>
-                    [{row.projects?.project_code || 'โครงการ'}]
-                    {row.projects?.project_name ? ` ${row.projects.project_name}` : ''}
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-slate-400 dark:text-slate-500" />
+        <div className="p-4 overflow-y-auto space-y-3 text-sm text-slate-700 dark:text-slate-300">
+          <DetailSplit
+            info={[
+              [isOutputVat ? 'ลูกค้า / ผู้ซื้อ' : 'ผู้ขาย / คู่ค้า', row.contacts?.company_name || 'คู่ค้า / ลูกค้า'],
+              ['เลขผู้เสียภาษี', <span className="font-mono">{row.contacts?.tax_id || '-'}</span>],
+              ['สาขา', `${row.contacts?.branch_code || '00000'}${row.contacts?.address ? ` · ${row.contacts.address}` : ''}`],
+              ['โครงการ', row.projects?.id || row.project_id ? (
+                <Link to={`/projects/${row.projects?.id || row.project_id}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>[{row.projects?.project_code || 'โครงการ'}]{row.projects?.project_name ? ` ${row.projects.project_name}` : ''}</span>
+                  <ExternalLink className="h-3 w-3" />
                 </Link>
-              ) : (
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
-                  {row.projects?.project_code || 'ส่วนกลางบริษัท'}
-                </p>
-              )}
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">วันที่เอกสาร / วันที่เกิดภาษี</p>
-              <p className="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">
-                {formatThaiDate(row.document_date)}
-              </p>
-              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
-                งวดภาษี: {THAI_MONTHS[row.tax_month - 1]} {Number(row.tax_year) + 543}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">เลขที่ใบกำกับภาษี / อ้างอิง</p>
-              <p className="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">
-                {row.vendor_tax_invoice_no || row.document_no}
-              </p>
-              {row.vendor_tax_invoice_no && (
-                <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">เลขเอกสารภายใน: {row.document_no}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Amounts Summary */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl bg-slate-100/70 dark:bg-slate-800 text-center">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block font-bold">มูลค่าฐานภาษี (Base Amount)</span>
-              <span className="text-base font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                {formatBaht(baseAmount)}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-center border border-sky-200 dark:border-sky-800">
-              <span className="text-xs text-sky-700 dark:text-sky-400 block font-bold">
-                {isWht ? `ภาษีหัก ณ ที่จ่าย (${row.wht_rate || 3}%)` : 'ภาษีมูลค่าเพิ่ม 7%'}
-              </span>
-              <span className="text-base font-mono font-bold text-sky-800 dark:text-sky-300 tabular-nums">
-                {formatBaht(taxAmount)}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-center border border-emerald-200 dark:border-emerald-800">
-              <span className="text-xs text-emerald-700 dark:text-emerald-400 block font-bold">
-                {isWht ? 'ยอดเงินสุทธิที่จ่าย (Net Paid)' : 'มูลค่ารวมทั้งสิ้น (Gross Total)'}
-              </span>
-              <span className="text-base font-sans tabular-nums font-bold text-emerald-800 dark:text-emerald-300">
-                {formatBaht(totalAmount)}
-              </span>
-            </div>
-          </div>
+              ) : row.projects?.project_code || 'ส่วนกลางบริษัท'],
+              ['ใบกำกับ / อ้างอิง', <span className="font-mono">{row.vendor_tax_invoice_no || row.document_no}</span>],
+              row.vendor_tax_invoice_no && ['เลขภายใน', <span className="font-mono">{row.document_no}</span>],
+            ]}
+            amounts={[
+              { label: 'ฐานภาษี', value: formatBaht(baseAmount) },
+              { label: isWht ? `หัก ณ ที่จ่าย ${row.wht_rate || 3}%` : 'ภาษีมูลค่าเพิ่ม 7%', value: formatBaht(taxAmount) },
+              { label: isWht ? 'ยอดสุทธิที่จ่าย' : 'มูลค่ารวม', value: formatBaht(totalAmount), total: true },
+            ]}
+          />
 
           {/* Source Line Items Breakdown */}
           <SourceItemsBreakdown
