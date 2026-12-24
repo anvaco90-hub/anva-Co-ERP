@@ -12,6 +12,7 @@ import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
 import { can, requireWrite, errorMessage } from '../../lib/permissions'
 import { toast } from '../../lib/toast'
+import { promptDialog } from '../../lib/confirmDialog'
 import { callAdminUsers } from '../../lib/userAccounts'
 import UserAccounts from './UserAccounts'
 import R2Image, { FileLink } from '../../components/R2Image'
@@ -21,6 +22,7 @@ import {
   savePayrollRun,
   payrollDeleteBlock,
   fetchPayrollHistory,
+  cancelPayrollRun,
 } from '../../lib/payroll'
 import {
   LEAVE_TYPE_LABELS,
@@ -544,14 +546,11 @@ export default function HRDashboard() {
         reason: leaveForm.reason.trim() || '-',
         status: 'pending',
       }
-      const extRow = leaveForm.attachment_url
+      const row = leaveForm.attachment_url
         ? { ...baseRow, attachment_url: leaveForm.attachment_url }
         : baseRow
 
-      let res = await supabase.from('leave_requests').insert(extRow)
-      if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-        res = await supabase.from('leave_requests').insert(baseRow)
-      }
+      const res = await supabase.from('leave_requests').insert(row)
       if (res.error) throw res.error
       setShowLeaveModal(false)
       setLeaveForm((f) => ({ ...f, emp_id: '', leave_type: '', reason: '', attachment_url: '' }))
@@ -576,10 +575,7 @@ export default function HRDashboard() {
 
     // only a request still waiting can be decided: a stale tab must not overwrite someone else's approve/reject (H9)
     const pendingOnly = (q) => q.eq('id', leave.id).in('status', ['pending', 'manager_approved']).select('id')
-    let res = await pendingOnly(supabase.from('leave_requests').update(extUpd))
-    if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-      res = await pendingOnly(supabase.from('leave_requests').update(baseUpd))
-    }
+    const res = await pendingOnly(supabase.from('leave_requests').update(extUpd))
     if (res.error) toast(errorMessage(res.error), 'error')
     else if (!res.data?.length) {
       toast('คำขอลานี้ถูกดำเนินการไปแล้ว รีเฟรชรายการแล้ว', 'error')
@@ -603,10 +599,7 @@ export default function HRDashboard() {
 
     // only OT still 'pending' can be decided (H9)
     const pendingOnly = (q) => q.eq('id', att.id).eq('ot_status', 'pending').select('id')
-    let res = await pendingOnly(supabase.from('attendance_records').update(extUpd))
-    if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-      res = await pendingOnly(supabase.from('attendance_records').update(baseUpd))
-    }
+    const res = await pendingOnly(supabase.from('attendance_records').update(extUpd))
     if (res.error) toast(errorMessage(res.error), 'error')
     else {
       if (!res.data?.length) toast('OT รายการนี้ถูกดำเนินการไปแล้ว รีเฟรชรายการแล้ว', 'error')
@@ -791,6 +784,21 @@ export default function HRDashboard() {
       payPeriodEnd: payrollForm.payPeriodEnd,
     })
   }, [selectedEmployees, payrollHistory, payrollForm.payPeriodStart, payrollForm.payPeriodEnd])
+
+  async function handleCancelPayrollRun(p) {
+    const count = payrollHistory.filter((x) => x.run_code === p.run_code && x.pay_date === p.pay_date && x.status !== 'cancelled').length
+    const reason = await promptDialog(`ยกเลิกรอบ ${p.run_code} จ่ายวันที่ ${p.pay_date} ทั้งรอบ ${count} คน?`, {
+      title: 'ยกเลิกรอบเงินเดือน', confirmLabel: 'ยกเลิกรอบนี้', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลที่ยกเลิก',
+    })
+    if (reason === null) return
+    try {
+      const done = await cancelPayrollRun({ runCode: p.run_code, payDate: p.pay_date, reason })
+      toast(`ยกเลิกรอบ ${p.run_code} แล้ว ${done} รายการ`)
+      await loadPayrollHistory()
+    } catch (err) {
+      toast(`ยกเลิกไม่สำเร็จ: ${errorMessage(err)}`, 'error')
+    }
+  }
 
   async function handlePostPayroll(e) {
     e.preventDefault()
@@ -1726,9 +1734,9 @@ export default function HRDashboard() {
                     {paginate(filteredPayrollHistory, 'payroll').map((p) => (
                       <tr
                         key={p.id}
-                        {...rowClick(() => setPayslipEntry(p))}
-                        className="hover:bg-slate-50 cursor-pointer transition"
-                        title="คลิกเพื่อดูและพิมพ์สลิปเงินเดือน PDF"
+                        {...(p.status === 'cancelled' ? {} : rowClick(() => setPayslipEntry(p)))}
+                        className={p.status === 'cancelled' ? 'text-slate-400' : 'hover:bg-slate-50 cursor-pointer transition'}
+                        title={p.status === 'cancelled' ? `ยกเลิกแล้ว: ${p.cancel_reason || ''}` : 'คลิกเพื่อดูและพิมพ์สลิปเงินเดือน PDF'}
                       >
                         <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
                         <td className="px-3 py-1.5 font-mono whitespace-nowrap">{p.pay_date}</td>
@@ -1736,6 +1744,7 @@ export default function HRDashboard() {
                         <td className="px-3 py-1.5 text-right tabular-nums font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
                         <td className="px-3 py-1.5 text-center whitespace-nowrap">
+                          {p.status === 'cancelled' ? <StatusBadge group="danger" label="ยกเลิกแล้ว" /> : (<>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1747,6 +1756,19 @@ export default function HRDashboard() {
                             <Printer className="h-3 w-3" />
                             <span>สลิป PDF</span>
                           </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleCancelPayrollRun(p)
+                              }}
+                              className="ml-1.5 inline-flex items-center rounded-lg border border-rose-200 hover:border-rose-500 px-2.5 py-1 text-xs font-semibold text-rose-700 cursor-pointer"
+                            >
+                              ยกเลิกรอบ
+                            </button>
+                          )}
+                          </>)}
                         </td>
                       </tr>
                     ))}

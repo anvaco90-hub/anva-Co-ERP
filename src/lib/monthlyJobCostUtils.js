@@ -1,4 +1,4 @@
-import { poQtyOf, stockRowsOf } from './jobCostSheet.js'
+import { poQtyOf, preVat, siteCostLines, stockRowsOf } from './jobCostSheet.js'
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
@@ -34,6 +34,11 @@ export function buildMonthlyJobCostRows({
   creditNotes = [],
   lotUsage = [],
   stockIns = [],
+  fleet = [],
+  laborLines = [],
+  retentionPayments = [],
+  payrollEntries = [],
+  officeByProject = new Map(),
 }) {
   const map = new Map()
   const ensureRow = (p) => {
@@ -50,6 +55,8 @@ export function buildMonthlyJobCostRows({
         storeReturned: 0,
         storeTransferredOut: 0,
         storeNetCost: 0,
+        laborCost: 0,
+        officeCost: 0,
         totalCost: 0,
         grossProfit: 0,
         marginPct: 0,
@@ -64,7 +71,7 @@ export function buildMonthlyJobCostRows({
     if (!inv?.project_id || isCancelled(inv.status)) continue
     if (!matchesYearMonth(inv.issue_date || inv.created_at, year, month)) continue
     const row = map.get(inv.project_id)
-    if (row) row.revenue = round2(row.revenue + Number(inv.total_amount || 0))
+    if (row) row.revenue = round2(row.revenue + preVat(inv))
   }
 
   // a cash sale is a receipt without a BL; the receipt of a BL only collects revenue counted above
@@ -72,7 +79,7 @@ export function buildMonthlyJobCostRows({
     if (!rc?.project_id || rc.billing_id || isCancelled(rc.status)) continue
     if (!matchesYearMonth(rc.issue_date || rc.created_at, year, month)) continue
     const row = map.get(rc.project_id)
-    if (row) row.revenue = round2(row.revenue + Number(rc.total_amount || 0))
+    if (row) row.revenue = round2(row.revenue + preVat(rc))
   }
 
   // a credit note lowers revenue in the month it is issued, not the month of its invoice.
@@ -81,17 +88,14 @@ export function buildMonthlyJobCostRows({
     if (!cn?.project_id || !(cn.invoice_id || cn.tax_receipt_id) || isCancelled(cn.status)) continue
     if (!matchesYearMonth(cn.issue_date || cn.created_at, year, month)) continue
     const row = map.get(cn.project_id)
-    if (row) row.revenue = round2(row.revenue - Number(cn.total_amount || 0))
+    if (row) row.revenue = round2(row.revenue - preVat(cn))
   }
 
   for (const po of purchaseOrders || []) {
     if (!po?.project_id || isCancelled(po.status)) continue
     if (!matchesYearMonth(po.order_date || po.created_at, year, month)) continue
     const row = map.get(po.project_id)
-    if (row) {
-      const amt = Number(po.grand_total > 0 ? po.grand_total : po.total_amount || 0)
-      row.poCost = round2(row.poCost + amt)
-    }
+    if (row) row.poCost = round2(row.poCost + preVat(po))
   }
 
   // 177: direct stock-in (no PO) with a project is that project's purchase, in the month of its journal
@@ -106,7 +110,7 @@ export function buildMonthlyJobCostRows({
     if (!exp?.project_id || exp?.po_id || isCancelled(exp.status)) continue
     if (!matchesYearMonth(exp.expense_date || exp.created_at, year, month)) continue
     const row = map.get(exp.project_id)
-    if (row) row.expenseCost = round2(row.expenseCost + Number(exp.total_amount || 0))
+    if (row) row.expenseCost = round2(row.expenseCost + preVat(exp))
   }
 
   // Same rule as the project cost sheet (lots first, then the PO quantity), including the credit for own PO lots
@@ -130,11 +134,24 @@ export function buildMonthlyJobCostRows({
     }
   }
 
+  // fleet card, paid daily labour, retention payments and payroll
+  for (const l of siteCostLines({ fleet, laborLines, retentionPayments, payrollEntries })) {
+    const row = map.get(l.project_id)
+    if (row && matchesYearMonth(l.date, year, month)) row.laborCost = round2(row.laborCost + l.amount)
+  }
+
+  // office expenses and salaries shared by site days, per 'YYYY-MM'
+  for (const row of map.values()) {
+    for (const [ym, amount] of Object.entries(officeByProject.get(row.project_id)?.months || {})) {
+      if (matchesYearMonth(`${ym}-01`, year, month)) row.officeCost = round2(row.officeCost + amount)
+    }
+  }
+
   const rows = []
   for (const r of map.values()) {
     // negative in a month that only returned stock issued earlier, or whose PO lots went to another project
     r.storeNetCost = round2(r.storeIssued - r.storeReturned - r.storeTransferredOut)
-    r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost)
+    r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost + r.laborCost + r.officeCost)
     r.grossProfit = round2(r.revenue - r.totalCost)
     r.marginPct = r.revenue > 0 ? round2((r.grossProfit / r.revenue) * 100) : 0
     if (r.revenue !== 0 || r.totalCost !== 0 || r.storeNetCost !== 0) {
@@ -158,6 +175,11 @@ export function buildMonthlyTrendForProject({
   creditNotes = [],
   lotUsage = [],
   stockIns = [],
+  fleet = [],
+  laborLines = [],
+  retentionPayments = [],
+  payrollEntries = [],
+  officeByProject = new Map(),
 }) {
   const targetProjects =
     projectId === 'ALL' ? projects : (projects || []).filter((p) => p.id === projectId)
@@ -177,13 +199,20 @@ export function buildMonthlyTrendForProject({
       creditNotes,
       lotUsage,
       stockIns,
+      fleet,
+      laborLines,
+      retentionPayments,
+      payrollEntries,
+      officeByProject,
     })
 
     const revenue = round2(rows.reduce((s, r) => s + r.revenue, 0))
     const poCost = round2(rows.reduce((s, r) => s + r.poCost, 0))
     const expenseCost = round2(rows.reduce((s, r) => s + r.expenseCost, 0))
     const storeNetCost = round2(rows.reduce((s, r) => s + r.storeNetCost, 0))
-    const totalCost = round2(poCost + expenseCost + storeNetCost)
+    const laborCost = round2(rows.reduce((s, r) => s + r.laborCost, 0))
+    const officeCost = round2(rows.reduce((s, r) => s + r.officeCost, 0))
+    const totalCost = round2(poCost + expenseCost + storeNetCost + laborCost + officeCost)
     const grossProfit = round2(revenue - totalCost)
     const marginPct = revenue > 0 ? round2((grossProfit / revenue) * 100) : 0
 
@@ -194,6 +223,8 @@ export function buildMonthlyTrendForProject({
       poCost,
       expenseCost,
       storeNetCost,
+      laborCost,
+      officeCost,
       totalCost,
       grossProfit,
       marginPct,

@@ -71,6 +71,14 @@ const ROLE_GROUPS = [
     tone: 'emerald',
     keys: ['default_expense', 'office_supplies_expense', 'employee_advance_payable'],
   },
+  {
+    id: 'opening',
+    title: 'ยอดยกมา',
+    desc: 'บัญชีคู่ของยอดยกมาลูกหนี้ เจ้าหนี้ และยอดตั้งต้นวัสดุ',
+    Icon: BookOpen,
+    tone: 'sky',
+    keys: ['opening_balance_equity'],
+  },
 ]
 
 const ROLE_HINTS = {
@@ -90,11 +98,13 @@ const ROLE_HINTS = {
   revenue_legacy: 'รายได้จากใบวางบิลระบบเดิม (ก่อนแยกประเภทโครงการ/สินค้า)',
   revenue_project: 'รายได้จากงานโครงการรับเหมา / ติดตั้งระบบโซลาร์',
   revenue_product: 'รายได้จากการขายสินค้า / อุปกรณ์โดยตรง',
+  opening_balance_equity: 'บัญชีส่วนของเจ้าของที่รับอีกฝั่งของยอดยกมา (ไม่เข้ารายได้)',
 }
 
 const CATEGORY_BADGE = {
   Asset: 'bg-sky-50 text-sky-700 border-sky-200',
   Liability: 'bg-amber-50 text-amber-800 border-amber-200',
+  Equity: 'bg-purple-50 text-purple-800 border-purple-200',
   Revenue: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   Expense: 'bg-rose-50 text-rose-700 border-rose-200',
 }

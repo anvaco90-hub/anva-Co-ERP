@@ -208,7 +208,7 @@ export function computeHrExecutiveKpis({
 
 export function buildPayrollBankCsvRows(payrollRows = [], employees = []) {
   const empMap = new Map((employees || []).map((e) => [e.id, e]))
-  return (payrollRows || []).map((row) => {
+  return (payrollRows || []).filter((row) => row.status !== 'cancelled').map((row) => {
     const emp = empMap.get(row.emp_id) || {}
     return {
       รหัสรอบจ่าย: row.run_code || '',

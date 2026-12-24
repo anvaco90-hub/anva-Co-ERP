@@ -6,7 +6,7 @@ import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { fetchDocumentLinks } from '../../lib/documentLinks'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { supabase, fetchAll } from '../../lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { PO_STATUS } from '../../lib/purchasing'
 import { can } from '../../lib/permissions'
@@ -14,12 +14,8 @@ import { baht } from '../../lib/projects'
 import { computePoTotals } from '../../lib/tax'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
-import {
-  buildIssuedQtyByItemId,
-  executeQuotationDirectStockIssue,
-} from '../../lib/quotationStockCheck'
 import { fetchPoExpense } from '../../lib/expensesApi'
-import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
+import { issueAfterReceipt } from '../../lib/autoIssue'
 import { apByPoPath } from '../../lib/apLinks'
 import StatusBadge from '../../components/common/StatusBadge'
 import LoadError from '../../components/common/LoadError'
@@ -316,37 +312,7 @@ export default function PODetail() {
         actorId: profile?.id || null,
       })
 
-      let deliverMsg = ''
-      if (willAutoDeliver) {
-        try {
-          const [qtRes, qiRes, invRes] = await Promise.all([
-            supabase.from('quotations').select('*').eq('id', originQuotationId).single(),
-            supabase.from('quotation_items').select('*').eq('quotation_id', originQuotationId),
-            fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
-          ])
-          const loadErr = qtRes.error || qiRes.error || invRes.error
-          if (loadErr) throw loadErr
-          if (qtRes.data && qiRes.data) {
-            const linked = await fetchQuotationLinkedDocs(qtRes.data)
-            // an unread issue list looks like "nothing issued yet": issuing now could send the same goods twice
-            if ((linked.loadErrors || []).some((e) => e.table === 'stock_issues')) throw new Error('อ่านรายการเบิกเดิมไม่สำเร็จ จึงยังไม่เบิกซ้ำ')
-            const issuedMap = buildIssuedQtyByItemId(linked.issues || [])
-            const issueRes = await executeQuotationDirectStockIssue({
-              quotation: qtRes.data,
-              quotationItems: qiRes.data,
-              inventoryItems: invRes.data || [],
-              alreadyIssuedQtyByItemId: issuedMap,
-              actor: profile,
-            })
-            if (issueRes?.ok) {
-              deliverMsg = ` และ${issueRes.message}`
-            }
-          }
-        } catch (deliverErr) {
-          console.warn('Auto-deliver after RI warning:', deliverErr)
-          deliverMsg = ` แต่เบิกส่งมอบไม่สำเร็จ: ${deliverErr.message} (ของเข้าสโตร์แล้ว ไม่ต้องรับซ้ำ ให้เบิกจากหน้าเบิกของ)`
-        }
-      }
+      const deliverMsg = willAutoDeliver ? await issueAfterReceipt(originQuotationId, profile) : ''
 
       setDone(
         grRes?.accountingError

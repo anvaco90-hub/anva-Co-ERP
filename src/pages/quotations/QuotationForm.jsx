@@ -20,8 +20,8 @@ import {
   buildQuotationItemsFromBoq,
   matchBoqCustomer,
   syncDraftItemsFromStore,
-  saveQuotationDocument,
 } from '../../lib/boqToQuotation'
+import { saveQuotation } from '../../lib/saveQuotation'
 import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
 import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { categoryName } from '../../lib/boqPresets'
@@ -228,6 +228,7 @@ export default function QuotationForm() {
   const [showCustomerErrors, setShowCustomerErrors] = useState(false)
   const [showItemErrors, setShowItemErrors] = useState(false)
   const fileInputRef = useRef(null)
+  const loadedUpdatedAtRef = useRef(null)
   const savedFilesRef = useRef({}) // file keys as loaded, to delete the replaced ones after a save
   const sigInputRef = useRef(null)
 
@@ -492,6 +493,7 @@ export default function QuotationForm() {
         setSignatureUrl(q.signature_url || '')
         setAttachmentUrl(q.attachment_url || '')
         savedFilesRef.current = { signature: q.signature_url, attachment: q.attachment_url }
+        loadedUpdatedAtRef.current = q.updated_at || null
         setIssuedBy(q.issued_by || '')
         setIssuedByName(q.issued_by_name || '')
         setIssuedAt(q.issued_at || '')
@@ -995,8 +997,8 @@ export default function QuotationForm() {
 
     try {
       const currentId = isUUID(id) ? id : null
-      // บันทึกรายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`)
-      const itemRows = validItems.map((it, idx) => {
+      // รายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`); null = ล็อกแล้ว ไม่แตะรายการ
+      const itemRows = planLocked ? null : validItems.map((it, idx) => {
         const lineCalc = savePricing.lineRows[idx]
         const qty = isProductMode
           ? Math.max(1, parseInt(it.quantity, 10) || 1)
@@ -1004,6 +1006,7 @@ export default function QuotationForm() {
             ? Number(it.quantity)
             : 1
         return {
+          id: isUUID(it.id) ? it.id : null,
           item_id: isUUID(it.item_id) ? it.item_id : null,
           item_code: it.item_code || null,
           item_name: it.item_name.trim(),
@@ -1019,16 +1022,13 @@ export default function QuotationForm() {
           print_hidden: !isProductMode && Boolean(it.print_hidden),
         }
       })
-      const savedHeader = await saveQuotationDocument(supabase, {
-        id: currentId,
-        header: payload,
-        itemRows: planLocked ? null : itemRows,
-        expectedStatus: targetStatus,
-      })
+
+      const savedHeader = await saveQuotation(supabase, { id: currentId, header: payload, items: itemRows, expectedUpdatedAt: loadedUpdatedAtRef.current, expectedStatus: targetStatus })
       const savedId = savedHeader.id
+      loadedUpdatedAtRef.current = savedHeader.updated_at
       discardUnusedFile('quotations', savedFilesRef.current.signature, signatureUrl)
       discardUnusedFile('quotations', savedFilesRef.current.attachment, attachmentUrl)
-      if (savedHeader?.quotation_no) {
+      if (savedHeader.quotation_no) {
         setQuotationNo(savedHeader.quotation_no)
       }
 
@@ -1047,6 +1047,9 @@ export default function QuotationForm() {
         } catch (planErr) {
           // QT already saved: send user to its edit page (avoids duplicate create on re-save)
           toast('บันทึกใบเสนอราคาแล้ว แต่บันทึกแผนงวดไม่สำเร็จ: ' + (planErr.message || ''))
+          // the plan save may have touched the row; the page stays mounted, so read the version again
+          const { data: fresh } = await supabase.from('quotations').select('updated_at').eq('id', savedId).maybeSingle()
+          loadedUpdatedAtRef.current = fresh?.updated_at || null
           navigate(`/quotations/${savedId}/edit`)
           return
         }

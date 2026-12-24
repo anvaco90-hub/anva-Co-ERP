@@ -11,8 +11,8 @@ import {
   buildQuotationPayloadFromBoq,
   findLiveBoqQuotation,
   matchBoqCustomer,
-  saveQuotationDocument,
 } from '../../lib/boqToQuotation'
+import { saveQuotation } from '../../lib/saveQuotation'
 import { categoryName } from '../../lib/boqPresets'
 import { QUOTATION_TYPES, calculateTaxBreakdown, generateTypedQuotationNo } from '../../lib/tax'
 import BOQPrintModal from '../../components/reports/BOQPrintModal'
@@ -245,10 +245,10 @@ export default function BOQDetail() {
         quotationPayload.created_by = profile.id
       }
 
-      // spread ทั้งแถว: เลือกคัดลอกทีละช่องเคยทำให้หมวดและลำดับหาย
-      const qData = await saveQuotationDocument(supabase, {
+      // หัวและรายการเข้าพร้อมกัน ล้มแล้วไม่เหลือใบเปล่า; spread ทั้งแถว: เลือกคัดลอกทีละช่องเคยทำให้หมวดและลำดับหาย
+      const qData = await saveQuotation(supabase, {
         header: quotationPayload,
-        itemRows: itemRows.map((row) => ({ ...row, description: row.description || null })),
+        items: itemRows.map((row) => ({ ...row, description: row.description || null })),
       })
 
       // งวดชำระตั้งต้นตามใบตัวอย่าง พลาดก็ไม่ล้มการแปลง แก้งวดเองในใบเสนอราคาได้

@@ -144,7 +144,7 @@ export default function EmployeeDetailModal({
     setSaving(true)
     setError('')
     try {
-      const basePayload = {
+      const payload = {
         emp_code: form.emp_code.trim(),
         full_name: form.full_name.trim(),
         department: form.department.trim() || 'ทั่วไป',
@@ -153,9 +153,6 @@ export default function EmployeeDetailModal({
         phone: form.phone.trim() || null,
         start_date: form.start_date || localToday(),
         status: form.status || 'active',
-      }
-      const extPayload = {
-        ...basePayload,
         avatar_url: form.avatar_url || null,
         email: form.email.trim() || null,
         bank_name: form.bank_name.trim() || null,
@@ -175,11 +172,7 @@ export default function EmployeeDetailModal({
         return supabase.from('employees').update(payload).eq('id', employee.id).select().single()
       }
 
-      const hasExtendedCols = !isNew && 'annual_leave_quota' in employee
-      let res = await runSave(hasExtendedCols || isNew ? extPayload : basePayload)
-      if (res.error && /column .* does not exist|Could not find the .* column/i.test(res.error.message || '')) {
-        res = await runSave(basePayload)
-      }
+      const res = await runSave(payload)
       if (res.error) throw res.error
 
       // salary / position / department / status history is written by trigger trg_employee_history (migration 191)

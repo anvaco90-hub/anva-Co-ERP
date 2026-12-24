@@ -22,6 +22,7 @@ export const ROLE_DEFS = [
   { key: 'revenue_legacy', label: 'รายได้ใบวางบิลระบบเดิม (legacy)', category: 'Revenue', defaultCode: '4110-01', phase: 2 },
   { key: 'revenue_project', label: 'รายได้งานโครงการ/ติดตั้ง', category: 'Revenue', defaultCode: '4110-02', phase: 2 },
   { key: 'revenue_product', label: 'รายได้จากการขายสินค้า', category: 'Revenue', defaultCode: '4120-01', phase: 2 },
+  { key: 'opening_balance_equity', label: 'บัญชีคู่ของยอดยกมา', category: 'Equity', defaultCode: '3210-01', phase: 3 },
 ]
 
 export function validateRoleAssignment(roleKey, account) {

@@ -58,7 +58,7 @@ export default function HrAssetModal({ asset, assets = [], employees = [], onClo
     setSaving(true)
     setError('')
     try {
-      const basePayload = {
+      const payload = {
         asset_code: form.asset_code.trim(),
         asset_name: form.asset_name.trim(),
         category: form.category,
@@ -67,9 +67,6 @@ export default function HrAssetModal({ asset, assets = [], employees = [], onClo
         purchase_date: form.purchase_date || null,
         purchase_cost: Number(form.purchase_cost || 0),
         status: form.status || 'in_use',
-      }
-      const extPayload = {
-        ...basePayload,
         image_url: form.image_url || null,
       }
 
@@ -78,17 +75,14 @@ export default function HrAssetModal({ asset, assets = [], employees = [], onClo
         return supabase.from('company_assets').update(payload).eq('id', asset.id).select().single()
       }
 
-      let res = await runSave(extPayload)
-      if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-        res = await runSave(basePayload)
-      }
+      let res = await runSave(payload)
       if (res.error?.code === '23505' && autoCode) {
         // someone else took the number after this form opened: read the codes again and take the next one
         const { data, error: codesError } = await supabase.from('company_assets').select('asset_code').ilike('asset_code', 'AST-%')
         if (codesError) throw codesError
         const asset_code = nextHrAssetCode(form.category, data.map((a) => a.asset_code))
         setForm((f) => ({ ...f, asset_code }))
-        res = await runSave({ ...extPayload, asset_code })
+        res = await runSave({ ...payload, asset_code })
       }
       if (res.error?.code === '23505') throw new Error(`รหัสทรัพย์สิน ${form.asset_code.trim()} ถูกใช้แล้ว กรุณาใช้รหัสอื่น`)
       if (res.error) throw res.error

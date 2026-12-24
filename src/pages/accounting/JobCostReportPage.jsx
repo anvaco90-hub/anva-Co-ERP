@@ -14,6 +14,9 @@ import {
   buildMonthlyJobCostRows,
   buildMonthlyTrendForProject,
 } from '../../lib/monthlyJobCostUtils'
+import { loadSiteCosts } from '../../lib/projectCostData'
+import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import {
   BarChart3,
   Download,
@@ -47,14 +50,17 @@ export default function JobCostReportPage() {
   const [creditNotes, setCreditNotes] = useState([])
   const [lotUsage, setLotUsage] = useState([])
   const [stockIns, setStockIns] = useState([])
+  const [siteCosts, setSiteCosts] = useState({})
+  const { profile } = useAuth()
+  const canSeeOffice = can(profile?.role, 'accounting')
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
       const [prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, quantity, goods_receipt_items(stock_lots(item_id)))')),
-        fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status')),
+        fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, subtotal, vat_amount, total_amount, grand_total, status, purchase_order_items(item_id, quantity, goods_receipt_items(stock_lots(item_id)))')),
+        fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, subtotal, vat_amount, total_amount, status')),
         fetchAll(() => supabase
           .from('stock_issues')
           .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(id, item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
@@ -70,15 +76,15 @@ export default function JobCostReportPage() {
           .select('id, source_project_id, item_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')),
         fetchAll(() => supabase
           .from('sales_invoices')
-          .select('id, project_id, issue_date, created_at, total_amount, status')),
+          .select('id, project_id, issue_date, created_at, subtotal, vat_amount, total_amount, status')),
         // cash sales only: receipts without a BL
         fetchAll(() => supabase
           .from('tax_receipts')
-          .select('id, project_id, billing_id, issue_date, created_at, total_amount, status')
+          .select('id, project_id, billing_id, issue_date, created_at, subtotal, vat_amount, total_amount, status')
           .is('billing_id', null)),
         fetchAll(() => supabase
           .from('credit_notes')
-          .select('id, project_id, invoice_id, tax_receipt_id, issue_date, created_at, total_amount, status')),
+          .select('id, project_id, invoice_id, tax_receipt_id, issue_date, created_at, subtotal, vat_amount, total_amount, status')),
         // 175: lots each issue line used (own PO lots are not costed again; other projects' use credits the buyer)
         fetchAll(() => supabase
           .from('stock_issue_lot_usage')
@@ -91,7 +97,9 @@ export default function JobCostReportPage() {
           .not('project_id', 'is', null)),
       ])
 
-      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes))
+      const site = await loadSiteCosts({ canSeeOffice, projectIds: (prjRes.data || []).map((p) => p.id) })
+      setSiteCosts(site)
+      setLoadError(site.warnings.join(' · ') || loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
@@ -105,7 +113,7 @@ export default function JobCostReportPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [canSeeOffice])
 
   useEffect(() => {
     loadData()
@@ -138,6 +146,11 @@ export default function JobCostReportPage() {
       creditNotes,
       lotUsage,
       stockIns,
+      fleet: siteCosts.fleet,
+      laborLines: siteCosts.laborLines,
+      retentionPayments: siteCosts.retentionPayments,
+      payrollEntries: siteCosts.payrollEntries,
+      officeByProject: siteCosts.officeByProject,
     })
   }, [
     selectedYear,
@@ -153,6 +166,7 @@ export default function JobCostReportPage() {
     creditNotes,
     lotUsage,
     stockIns,
+    siteCosts,
   ])
 
   const monthlyTrend = useMemo(
@@ -170,6 +184,11 @@ export default function JobCostReportPage() {
         creditNotes,
         lotUsage,
         stockIns,
+        fleet: siteCosts.fleet,
+        laborLines: siteCosts.laborLines,
+        retentionPayments: siteCosts.retentionPayments,
+        payrollEntries: siteCosts.payrollEntries,
+        officeByProject: siteCosts.officeByProject,
       }),
     [
       selectedYear,
@@ -184,6 +203,7 @@ export default function JobCostReportPage() {
       creditNotes,
       lotUsage,
       stockIns,
+      siteCosts,
     ]
   )
 
@@ -192,10 +212,12 @@ export default function JobCostReportPage() {
     const poCost = projectRows.reduce((s, r) => s + r.poCost, 0)
     const expenseCost = projectRows.reduce((s, r) => s + r.expenseCost, 0)
     const storeNetCost = projectRows.reduce((s, r) => s + r.storeNetCost, 0)
+    const laborCost = projectRows.reduce((s, r) => s + r.laborCost, 0)
+    const officeCost = projectRows.reduce((s, r) => s + r.officeCost, 0)
     const totalCost = projectRows.reduce((s, r) => s + r.totalCost, 0)
     const grossProfit = revenue - totalCost
     const marginPct = revenue > 0 ? Math.round((grossProfit / revenue) * 10000) / 100 : 0
-    return { revenue, poCost, expenseCost, storeNetCost, totalCost, grossProfit, marginPct }
+    return { revenue, poCost, expenseCost, storeNetCost, laborCost, officeCost, totalCost, grossProfit, marginPct }
   }, [projectRows])
 
   const handleExport = () => {
@@ -207,6 +229,8 @@ export default function JobCostReportPage() {
         ต้นทุน_PO: r.poCost,
         ค่าใช้จ่าย_EXP: r.expenseCost,
         เบิกสโตร์สุทธิ: r.storeNetCost,
+        ค่าแรง_ฟลีต_เงินเดือน: r.laborCost,
+        ปันส่วนออฟฟิศ: r.officeCost,
         ต้นทุนรวม: r.totalCost,
         กำไรขั้นต้น: r.grossProfit,
         อัตรากำไร_เปอร์เซ็นต์: r.marginPct,
@@ -219,6 +243,8 @@ export default function JobCostReportPage() {
         ต้นทุน_PO: m.poCost,
         ค่าใช้จ่าย_EXP: m.expenseCost,
         เบิกสโตร์สุทธิ: m.storeNetCost,
+        ค่าแรง_ฟลีต_เงินเดือน: m.laborCost,
+        ปันส่วนออฟฟิศ: m.officeCost,
         ต้นทุนรวม: m.totalCost,
         กำไรขั้นต้น: m.grossProfit,
         อัตรากำไร_เปอร์เซ็นต์: m.marginPct,
@@ -232,7 +258,7 @@ export default function JobCostReportPage() {
       <PageHeader
         icon={BarChart3}
         title="ต้นทุนงานรายเดือน"
-        subtitle="รายได้วางบิลและขายสด (หักใบลดหนี้แล้ว) ต้นทุนซื้อ (PO/ซื้อตรง) ค่าใช้จ่าย และเบิกสโตร์สุทธิของแต่ละโครงการตามช่วงเวลา"
+        subtitle="ยอดก่อน VAT ของแต่ละโครงการ: รายได้วางบิลและขายสด (หักใบลดหนี้) ต้นทุนซื้อ ค่าใช้จ่าย เบิกสโตร์ ค่าแรง ฟลีตการ์ด ค่าประกันงาน เงินเดือน และปันส่วนออฟฟิศ (ตามสิทธิ์ที่เห็น)"
         actions={
           <>
             <Button variant="secondary" icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />} onClick={loadData} disabled={loading}>รีเฟรช</Button>
@@ -317,7 +343,7 @@ export default function JobCostReportPage() {
       {/* Table View */}
       {viewTab === 'projects' ? (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full min-w-[980px] text-left text-sm border-collapse">
+          <table className="w-full min-w-[1180px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-2 px-3">โครงการ</th>
@@ -325,6 +351,8 @@ export default function JobCostReportPage() {
                 <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
                 <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
                 <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ค่าแรง/ฟลีต/เงินเดือน</th>
+                <th className="py-2 px-3 text-right">ปันส่วนออฟฟิศ</th>
                 <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
                 <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
                 <th className="py-2 px-3 text-right">อัตรากำไร</th>
@@ -333,11 +361,11 @@ export default function JobCostReportPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="erp-empty">กำลังโหลดข้อมูล...</td>
+                  <td colSpan={10} className="erp-empty">กำลังโหลดข้อมูล...</td>
                 </tr>
               ) : projectRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="erp-empty">ไม่มีข้อมูลในช่วงเวลาที่เลือก</td>
+                  <td colSpan={10} className="erp-empty">ไม่มีข้อมูลในช่วงเวลาที่เลือก</td>
                 </tr>
               ) : (
                 projectRows.map((r) => (
@@ -356,6 +384,8 @@ export default function JobCostReportPage() {
                     <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
                     <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
                     <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.laborCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.officeCost)}</td>
                     <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
                     <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                       {baht(r.grossProfit)}
@@ -373,6 +403,8 @@ export default function JobCostReportPage() {
                   <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
                   <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
                   <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.laborCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.officeCost)}</td>
                   <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
                   <td className={`py-1.5 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(totals.grossProfit)}
@@ -385,7 +417,7 @@ export default function JobCostReportPage() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full min-w-[920px] text-left text-sm border-collapse">
+          <table className="w-full min-w-[1120px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-2 px-3">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
@@ -393,6 +425,8 @@ export default function JobCostReportPage() {
                 <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
                 <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
                 <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ค่าแรง/ฟลีต/เงินเดือน</th>
+                <th className="py-2 px-3 text-right">ปันส่วนออฟฟิศ</th>
                 <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
                 <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
                 <th className="py-2 px-3 text-right">อัตรากำไร</th>
@@ -406,6 +440,8 @@ export default function JobCostReportPage() {
                   <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
                   <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
                   <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.laborCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.officeCost)}</td>
                   <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
                   <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(m.grossProfit)}

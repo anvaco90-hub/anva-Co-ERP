@@ -22,6 +22,7 @@ import {
   getDashboardPeriodPresets,
   isCostExpense,
 } from '../lib/dashboardUtils'
+import { loadSiteCosts } from '../lib/projectCostData'
 import { getAvailableAccountingYears } from '../lib/accountingDateFilter'
 import {
   SIMULATED_PROJECTS,
@@ -87,6 +88,7 @@ export default function Dashboard() {
   const [projects, setProjects] = useState([])
   const [inventoryItems, setInventoryItems] = useState([])
   const [purchaseOrders, setPurchaseOrders] = useState([])
+  const [siteCosts, setSiteCosts] = useState({})
   const [goodsReceipts, setGoodsReceipts] = useState([])
   const [taxRecords, setTaxRecords] = useState([])
 
@@ -131,6 +133,7 @@ export default function Dashboard() {
     setPaymentTx(SIMULATED_PAYMENT_TRANSACTIONS)
     setProjects(SIMULATED_PROJECTS)
     setInventoryItems(SIMULATED_INVENTORY_ITEMS)
+    setSiteCosts({})
     setPurchaseOrders(SIMULATED_PURCHASE_ORDERS)
     setGoodsReceipts(SIMULATED_GOODS_RECEIPTS)
     setTaxRecords([])
@@ -151,6 +154,7 @@ export default function Dashboard() {
     setProjects(d.projects || [])
     setInventoryItems(d.inventoryItems || [])
     setPurchaseOrders(d.purchaseOrders || [])
+    setSiteCosts(d.siteCosts || {})
     setGoodsReceipts(d.goodsReceipts || [])
     setTaxRecords(d.taxRecords || [])
   }
@@ -277,7 +281,9 @@ export default function Dashboard() {
         }
       })
 
+      const siteCosts = await loadSiteCosts()
       const realData = {
+        siteCosts,
         invoices: enrichedInvoices,
         cashSales: cashRes?.data || [],
         creditNotes: cnRes?.data || [],
@@ -296,7 +302,7 @@ export default function Dashboard() {
 
       // ข้อมูลจำลองแสดงเฉพาะเมื่อผู้ใช้กดเอง: โหลดพลาดหรือฐานว่างต้องไม่กลายเป็นตัวเลขจำลอง
       applyLiveDbData(realData)
-      setLoadError(loadErrorOf(invRes, cashRes, cnRes, qtRes, qtItemsRes, apRes, expRes, payRes, prjRes, invItemsRes, poRes, taxRes, grRes))
+      setLoadError(siteCosts.warnings.join(' · ') || loadErrorOf(invRes, cashRes, cnRes, qtRes, qtItemsRes, apRes, expRes, payRes, prjRes, invItemsRes, poRes, taxRes, grRes))
       setLastRefreshed(new Date())
     } catch (err) {
       console.error('Could not fetch dashboard data:', err)
@@ -358,7 +364,7 @@ export default function Dashboard() {
   }, [invoices, filterYear, filterMonth, customStartDate, customEndDate])
 
   const revenueRows = useMemo(() => dashboardRevenueRows({ invoices, cashSales, creditNotes }), [invoices, cashSales, creditNotes])
-  const costRows = useMemo(() => dashboardCostRows({ expenses, purchaseOrders }), [expenses, purchaseOrders])
+  const costRows = useMemo(() => dashboardCostRows({ expenses, purchaseOrders, ...siteCosts }), [expenses, purchaseOrders, siteCosts])
   const filteredRevenue = useMemo(() => revenueRows.filter((r) => isDateInFilter(r.date)), [revenueRows, filterYear, filterMonth, customStartDate, customEndDate])
   const filteredCosts = useMemo(() => costRows.filter((r) => isDateInFilter(r.date)), [costRows, filterYear, filterMonth, customStartDate, customEndDate])
   const filteredCashSales = useMemo(() => {

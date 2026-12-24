@@ -6,7 +6,7 @@ import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
-import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
+import { fetchUnifiedVendors, buildEntityLookupMap, ensureLegacyVendorId } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
   Building2, Calendar, Filter, Search, Download, RefreshCw, FileText,
@@ -23,6 +23,7 @@ import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import { localToday } from '../../lib/dates'
+import { createApOpening } from '../../lib/openingBalances'
 
 export default function ApAgingPage() {
   const { profile } = useAuth()
@@ -493,20 +494,17 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
     setSaving(true)
     setErr('')
     try {
-      const { error: insErr } = await supabase.from('accounts_payable').insert({
-        ap_no: `AP-OB-${Date.now().toString().slice(-6)}`,
-        vendor_id: selectedVendor?.id || null,
-        vendor_name: resolvedVendorName,
-        invoice_no: docNo.trim() || `OB-AP-${Date.now().toString().slice(-4)}`,
-        invoice_date: invoiceDate,
-        due_date: dueDate,
-        total_debt: numAmt,
-        paid_amount: 0,
-        remaining_amount: numAmt,
-        status: 'pending',
-        credit_days: 30,
+      // the picker can hold a contacts id; accounts_payable.vendor_id references vendors
+      const legacyVendorId = selectedVendor ? await ensureLegacyVendorId(selectedVendor) : null
+      if (selectedVendor && !legacyVendorId) throw new Error('เชื่อมผู้จำหน่ายกับทะเบียนผู้ขายไม่สำเร็จ ยังไม่ได้บันทึก')
+      await createApOpening({
+        vendorId: legacyVendorId,
+        vendorName: resolvedVendorName,
+        invoiceNo: docNo,
+        invoiceDate,
+        dueDate,
+        amount: numAmt,
       })
-      if (insErr) throw insErr
       onSuccess()
     } catch (error) {
       setErr(error.message || 'บันทึกยอดยกมาเจ้าหนี้ไม่สำเร็จ')

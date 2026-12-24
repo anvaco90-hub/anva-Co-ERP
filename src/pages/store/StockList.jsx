@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { costLocked, costPatch } from '../../lib/itemCost'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
@@ -139,7 +140,7 @@ export default function StockList() {
     }
 
     const editCost = Number(detailEditForm.avg_unit_cost)
-    if (detailEditForm.avg_unit_cost === '' || detailEditForm.avg_unit_cost === null || isNaN(editCost) || editCost < 0) {
+    if (!costLocked(selectedDetailItem) && (detailEditForm.avg_unit_cost === '' || detailEditForm.avg_unit_cost === null || isNaN(editCost) || editCost < 0)) {
       setDetailEditError('กรุณาระบุราคา / ต้นทุนให้ถูกต้อง (ไม่ติดลบ)')
       return
     }
@@ -159,8 +160,7 @@ export default function StockList() {
           category_id: detailEditForm.category_id || null,
           unit: detailEditForm.unit?.trim() || 'ชิ้น',
           reorder_point: Math.max(0, toIntQty(detailEditForm.reorder_point)),
-          // sent only when edited: a goods receipt may have moved the average while the form was open
-          ...(editCost !== Number(selectedDetailItem.avg_unit_cost || 0) && { avg_unit_cost: editCost }),
+          ...costPatch(selectedDetailItem, editCost),
           image_url: finalImageUrl || null,
           updated_at: nowIso,
         })
@@ -1144,7 +1144,11 @@ export default function StockList() {
                         showScaleHelper={false}
                         ariaLabel="ราคาเฉลี่ย / ต้นทุน"
                         className="h-9"
+                        disabled={costLocked(selectedDetailItem)}
                       />
+                      {costLocked(selectedDetailItem) && (
+                        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">แก้ไม่ได้เมื่อมีของคงเหลือ เพราะมูลค่าในบัญชีจะไม่ตรง</p>
+                      )}
                     </div>
                   </div>
 

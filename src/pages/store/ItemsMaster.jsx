@@ -17,8 +17,9 @@ import R2Image from '../../components/R2Image'
 import TableSortFilter from '../../components/TableSortFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import { discardFile } from '../../lib/files'
-import { openingLotPayload } from '../../lib/openingLot'
+import { createItemWithOpening } from '../../lib/openingLot'
 import { localToday } from '../../lib/dates'
+import { costLocked, costPatch } from '../../lib/itemCost'
 import { nextItemCode } from '../../lib/nextItemCode'
 import {
   Package,
@@ -277,59 +278,18 @@ export default function ItemsMaster() {
       const initialQty = toIntQty(newItem.qty_on_hand)
       const cost = Number(newItem.avg_unit_cost) || 0
 
-      // ทำการบันทึกแบบ Self-Healing Retry ในกรณีที่รหัสพัสดุชนกับข้อมูลเดิมในตาราง
-      let finalCode = itemCodeToUse
-      let insertSuccess = false
-      let insertErr = null
-      let newItemId = null
-
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const res = await supabase.from('inventory_items').insert({
-          item_code: finalCode,
-          item_name: newItem.item_name.trim(),
-          unit: newItem.unit.trim() || 'ชิ้น',
-          category_id: newItem.category_id,
-          qty_on_hand: initialQty,
-          reorder_point: toIntQty(newItem.reorder_point),
-          avg_unit_cost: cost,
-          image_url: uploadedUrl,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }).select('id').single()
-
-        if (!res.error) {
-          insertSuccess = true
-          newItemId = res.data?.id
-          break
-        }
-
-        insertErr = res.error
-        // ถ้าเกิด code ชนกัน (unique constraint violation บน item_code 409)
-        if (
-          res.error.code === '23505' &&
-          (res.error.message?.includes('item_code') || res.error.details?.includes('item_code'))
-        ) {
-          finalCode = nextItemCode(prefix, [finalCode])
-          continue
-        }
-        break
-      }
-
-      if (!insertSuccess && insertErr) throw insertErr
-
-      // starting qty needs a lot, otherwise the stock exists only as a number on the item
-      if (!newItemId) throw new Error('สร้างวัสดุแล้วแต่ไม่ได้รับรหัสกลับมา กรุณาตรวจสอบรายการวัสดุ')
-      const lot = openingLotPayload(newItemId, initialQty, cost, localToday())
-      if (lot) {
-        const { error: lotErr } = await supabase.from('stock_lots').insert(lot)
-        if (lotErr) {
-          const { error: delErr } = await supabase.from('inventory_items').delete().eq('id', newItemId)
-          if (delErr) {
-            throw new Error(`บันทึกล็อตยอดตั้งต้นไม่สำเร็จ (${lotErr.message}) และลบวัสดุที่สร้างไม่ได้ (${delErr.message}): ${finalCode} ต้องลบเองหรือแก้ยอดให้ตรง`)
-          }
-          throw lotErr
-        }
-      }
+      // วัสดุ ล็อตยอดตั้งต้น และรายการบัญชี บันทึกพร้อมกันใน RPC เดียว (รหัสชนกันจะลองรหัสถัดไปให้เอง)
+      const { itemCode: finalCode } = await createItemWithOpening({
+        item_code: itemCodeToUse,
+        item_name: newItem.item_name.trim(),
+        unit: newItem.unit.trim() || 'ชิ้น',
+        category_id: newItem.category_id,
+        qty: initialQty,
+        unit_cost: cost,
+        reorder_point: toIntQty(newItem.reorder_point),
+        image_url: uploadedUrl,
+        date: localToday(),
+      }, prefix)
 
       toast(
         `เพิ่มวัสดุ "${newItem.item_name}" เรียบร้อยแล้ว (รหัส: ${finalCode}, ยอดตั้งต้น: ${initialQty} ${newItem.unit}, ราคา: ${cost} บาท)`,
@@ -394,7 +354,7 @@ export default function ItemsMaster() {
     }
 
     const editCost = Number(editForm.avg_unit_cost)
-    if (editForm.avg_unit_cost === '' || editForm.avg_unit_cost === null || isNaN(editCost) || editCost <= 0) {
+    if (!costLocked(editingItem) && (editForm.avg_unit_cost === '' || editForm.avg_unit_cost === null || isNaN(editCost) || editCost <= 0)) {
       setError('กรุณาระบุราคา/ต้นทุนของรายการ (ต้องมากกว่า 0 บาท)')
       return
     }
@@ -415,8 +375,7 @@ export default function ItemsMaster() {
           category_id: editForm.category_id || null,
           unit: editForm.unit?.trim() || 'ชิ้น',
           reorder_point: toIntQty(editForm.reorder_point),
-          // sent only when edited: a goods receipt may have moved the average while the form was open
-          ...(editCost !== Number(editingItem.avg_unit_cost || 0) && { avg_unit_cost: editCost }),
+          ...costPatch(editingItem, Number(editForm.avg_unit_cost) || 0),
           image_url: finalImageUrl || null,
           updated_at: nowIso,
         })
@@ -1826,7 +1785,11 @@ export default function ItemsMaster() {
                     showScaleHelper={false}
                     ariaLabel="ต้นทุน/หน่วย"
                     className="h-[38px]"
+                    disabled={costLocked(editingItem)}
                   />
+                  {costLocked(editingItem) && (
+                    <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">แก้ไม่ได้เมื่อมีของคงเหลือ เพราะมูลค่าในบัญชีจะไม่ตรง</p>
+                  )}
                 </div>
               </div>
 

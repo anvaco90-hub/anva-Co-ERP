@@ -36,7 +36,7 @@ const retentionRows = (rows) => rows.flatMap((r) => {
 // office cost and salaries shared by site days: project id -> { office, salary }, over the months each project has.
 // Only those months are read: every project's logs there (the split base) and office expenses dated in them.
 async function officeShares(client, siteMonths, projectIds, warn) {
-  const shares = new Map(projectIds.map((id) => [id, { office: 0, salary: 0 }]))
+  const shares = new Map(projectIds.map((id) => [id, { office: 0, salary: 0, months: {} }]))
   const monthsOf = new Map(projectIds.map((id) => [id, new Set(siteMonths.filter((l) => l.project_id === id).map((l) => l.month))]))
   const months = [...new Set([...monthsOf.values()].flatMap((m) => [...m]))].sort()
   if (!months.length) return shares
@@ -53,11 +53,42 @@ async function officeShares(client, siteMonths, projectIds, warn) {
     const salary = allocateSalaries(Object.fromEntries(sal.filter((x) => x.month === m).map((x) => [x.staff_id, x.amount])), monthLogs)
     for (const [id, share] of shares) {
       if (!monthsOf.get(id).has(m)) continue
-      share.office += office.find((r) => r.key === id)?.amount || 0
-      share.salary += salary.find((r) => r.key === id)?.amount || 0
+      const o = office.find((r) => r.key === id)?.amount || 0
+      const s = salary.find((r) => r.key === id)?.amount || 0
+      share.office += o
+      share.salary += s
+      share.months[m] = o + s
     }
   }
   return shares
+}
+
+/**
+ * Company-wide costs outside PO and expenses, for the monthly report and the dashboard.
+ * Payroll is readable by HR only (090), so other roles get an empty list, as on the project sheet.
+ */
+export async function loadSiteCosts({ client = defaultSupabase, canSeeOffice = false, projectIds = [] } = {}) {
+  const warnings = []
+  const all = (label, [table, select]) => safe(label, () => client.from(table).select(`project_id, ${select}`), warnings)
+  const [fleet, labor, retention, payroll, stockIns, siteMonths] = await Promise.all([
+    all('ฟลีตการ์ด', COST.fleet),
+    all('ค่าแรงรายวัน', COST.labor),
+    all('ค่าประกันงาน', COST.retention),
+    all('เงินเดือน', COST.payroll),
+    safe('รับเข้าสโตร์ตรง', () => client.from(COST.stockIns[0]).select(`project_id, ${COST.stockIns[1]}`).eq('reference_type', 'STK-IN'), warnings),
+    canSeeOffice && projectIds.length ? safe('ลงหน้างาน', () => client.from('staff_site_logs').select('id, project_id, month'), warnings) : [],
+  ])
+  const officeByProject = await officeShares(client, siteMonths, projectIds, warnings)
+  return {
+    warnings,
+    stockIns,
+    fleet,
+    laborLines: laborRows(labor),
+    // retentionRows drops the project, so it is put back for the per-project split
+    retentionPayments: retention.flatMap((r) => retentionRows([r]).map((p) => ({ ...p, project_id: r.project_id }))),
+    payrollEntries: payroll,
+    officeByProject,
+  }
 }
 
 /** Per project, from the same sheet as the project page: actual total cost and credit notes (both pre-VAT). */

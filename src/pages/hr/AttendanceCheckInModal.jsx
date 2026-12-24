@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
+import R2Image from '../../components/R2Image'
 import { getTodayAttendanceStatus } from '../../lib/hrUtils'
 import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import Modal from '../../components/common/Modal'
@@ -139,10 +140,7 @@ export default function AttendanceCheckInModal({
             ot_hours: otVal,
             ot_status: otVal > 0 ? 'pending' : 'none',
           }
-          let res = await supabase.from('attendance_records').update(upd).eq('id', existing.id)
-          if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-            res = await supabase.from('attendance_records').update({ ot_hours: otVal }).eq('id', existing.id)
-          }
+          const res = await supabase.from('attendance_records').update(upd).eq('id', existing.id)
           if (res.error) throw res.error
           onSaved?.()
           onClose?.()
@@ -167,10 +165,7 @@ export default function AttendanceCheckInModal({
         ot_status: otVal > 0 ? 'pending' : 'none',
       }
 
-      let res = await supabase.from('attendance_records').insert(extRow)
-      if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-        res = await supabase.from('attendance_records').insert(baseRow)
-      }
+      const res = await supabase.from('attendance_records').insert(extRow)
       if (res.error) throw res.error
       onSaved?.()
       onClose?.()
@@ -291,7 +286,7 @@ export default function AttendanceCheckInModal({
                 <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoChange} />
               </label>
               {photoUrl && (
-                <img src={photoUrl} alt="Check-in verification" className="h-12 w-12 rounded-lg object-cover border border-slate-200" />
+                <R2Image fileKey={photoUrl} alt="Check-in verification" className="h-12 w-12 rounded-lg object-cover border border-slate-200" />
               )}
             </div>
           </div>
