@@ -32,6 +32,7 @@ import {
   isServiceOrLaborItem,
   executeQuotationDirectStockIssue,
 } from '../../lib/quotationStockCheck'
+import { releaseBoq } from '../../lib/boqStatus'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import QuotationItemsSection from '../../components/quotations/QuotationItemsSection'
@@ -189,7 +190,7 @@ export default function QuotationDetail() {
             alreadyIssuedQtyByItemId: latestIssuedMap,
             actor: profile,
           })
-          issueSummaryMsg = issueRes?.ok ? `\nและ${issueRes.message}` : `\nแต่ยังไม่ได้เบิกส่งมอบ: ${issueRes?.message || 'ไม่ทราบสาเหตุ'}`
+          issueSummaryMsg = issueRes?.reason === 'already_delivered' ? `\n${issueRes.message}` : issueRes?.ok ? `\nและ${issueRes.message}` : `\nแต่ยังไม่ได้เบิกส่งมอบ: ${issueRes?.message || 'ไม่ทราบสาเหตุ'}`
         } catch (issueErr) {
           // the receipt is already committed: reporting this as a failed receipt invites a second one
           issueSummaryMsg = `\nแต่เบิกส่งมอบไม่สำเร็จ: ${issueErr.message} (ของเข้าสโตร์แล้ว ไม่ต้องรับซ้ำ ให้เบิกจากหน้าเบิกของ)`
@@ -418,16 +419,8 @@ export default function QuotationDetail() {
           if (error) throw error
 
           // หากลบใบเสนอราคาที่แปลงมาจาก BOQ ให้คืนสถานะ BOQ เป็น approved หากไม่มีใบเสนอราคาอื่นผูกอยู่
-          if (sourceBoq?.id && sourceBoq.status === 'converted_to_quotation') {
-            const { data: remainingQt } = await supabase
-              .from('quotations')
-              .select('id')
-              .eq('ref_no', sourceBoq.boq_no)
-              .limit(1)
-            if (!remainingQt || remainingQt.length === 0) {
-              await supabase.from('boqs').update({ status: 'approved' }).eq('id', sourceBoq.id)
-            }
-          }
+          const boqWarning = await releaseBoq(supabase, sourceBoq)
+          if (boqWarning) toast(boqWarning, 'error')
         },
         deps: { showBlocked: async (a) => { cancelInstead = await showBlockedByLinks({ ...a, actionLabel: 'ยกเลิกใบเสนอราคาแทน' }) } },
       })

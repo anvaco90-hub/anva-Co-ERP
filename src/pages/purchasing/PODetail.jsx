@@ -314,15 +314,16 @@ export default function PODetail() {
 
       const deliverMsg = willAutoDeliver ? await issueAfterReceipt(originQuotationId, profile) : ''
 
-      setDone(
-        grRes?.accountingError
-          ? `รับของเข้าสโตร์แล้ว แต่ลงบัญชี GL/AP ไม่สำเร็จ: ${grRes.accountingError} — อย่ารับของซ้ำ ให้ตรวจสอบบัญชีของ GRN นี้${deliverMsg}`
-          : `บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`
-      )
+      const msg = grRes?.accountingError
+        ? `รับของเข้าสโตร์แล้ว แต่ลงบัญชี GL/AP ไม่สำเร็จ: ${grRes.accountingError} — อย่ารับของซ้ำ ให้ตรวจสอบบัญชีของ GRN นี้${deliverMsg}`
+        : `บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`
+      setDone(msg)
+      toast(msg, grRes?.accountingError ? 'error' : 'success')
       load()
     } catch (err) {
       console.error('PO goods receipt failed:', err)
       setError(err.message || 'บันทึกรับของไม่สำเร็จ')
+      toast(err.message || 'บันทึกรับของไม่สำเร็จ', 'error')
     } finally {
       setBusy(false)
     }

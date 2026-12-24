@@ -22,6 +22,7 @@ import {
   syncDraftItemsFromStore,
 } from '../../lib/boqToQuotation'
 import { saveQuotation } from '../../lib/saveQuotation'
+import { setBoqStatus } from '../../lib/boqStatus'
 import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
 import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { categoryName } from '../../lib/boqPresets'
@@ -1025,6 +1026,7 @@ export default function QuotationForm() {
 
       const savedHeader = await saveQuotation(supabase, { id: currentId, header: payload, items: itemRows, expectedUpdatedAt: loadedUpdatedAtRef.current, expectedStatus: targetStatus })
       const savedId = savedHeader.id
+      if (savedHeader.warning) toast(savedHeader.warning, 'error')
       loadedUpdatedAtRef.current = savedHeader.updated_at
       discardUnusedFile('quotations', savedFilesRef.current.signature, signatureUrl)
       discardUnusedFile('quotations', savedFilesRef.current.attachment, attachmentUrl)
@@ -1033,7 +1035,8 @@ export default function QuotationForm() {
       }
 
       if (!id && quotationType === QUOTATION_TYPES.PROJECT && isUUID(boqId)) {
-        await supabase.from('boqs').update({ status: 'converted_to_quotation' }).eq('id', boqId)
+        const boqWarning = await setBoqStatus(supabase, boqId, 'converted_to_quotation')
+        if (boqWarning) toast(boqWarning, 'error')
       }
 
       // locked QT: plan save still runs; the API keeps billed rows and only rewrites unbilled ones

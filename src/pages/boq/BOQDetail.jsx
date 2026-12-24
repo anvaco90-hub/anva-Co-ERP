@@ -13,6 +13,7 @@ import {
   matchBoqCustomer,
 } from '../../lib/boqToQuotation'
 import { saveQuotation } from '../../lib/saveQuotation'
+import { setBoqStatus } from '../../lib/boqStatus'
 import { categoryName } from '../../lib/boqPresets'
 import { QUOTATION_TYPES, calculateTaxBreakdown, generateTypedQuotationNo } from '../../lib/tax'
 import BOQPrintModal from '../../components/reports/BOQPrintModal'
@@ -251,6 +252,8 @@ export default function BOQDetail() {
         items: itemRows.map((row) => ({ ...row, description: row.description || null })),
       })
 
+      if (qData.warning) toast(qData.warning, 'error')
+
       // งวดชำระตั้งต้นตามใบตัวอย่าง พลาดก็ไม่ล้มการแปลง แก้งวดเองในใบเสนอราคาได้
       try {
         await saveInstallmentPlan(qData.id, { plan: 'installments', rows: PROJECT_INSTALLMENTS, vatPoint: defaultVatPoint(QUOTATION_TYPES.PROJECT) })
@@ -258,7 +261,8 @@ export default function BOQDetail() {
         toast('สร้างงวดชำระตั้งต้นไม่สำเร็จ แก้ในใบเสนอราคาได้: ' + planErr.message, 'error')
       }
 
-      await supabase.from('boqs').update({ status: 'converted_to_quotation' }).eq('id', boq.id)
+      const boqWarning = await setBoqStatus(supabase, boq.id, 'converted_to_quotation')
+      if (boqWarning) toast(boqWarning, 'error')
 
       setExistingQuotation({ id: qData.id, quotation_no: qData.quotation_no || qNo })
       setShowConvertModal(false)

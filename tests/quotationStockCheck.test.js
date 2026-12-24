@@ -97,6 +97,7 @@ describe('Quotation Stock Check & Shortfall PR Helpers (src/lib/quotationStockCh
       serviceCount: 1,
       shortageCount: 3,
       issuableCount: 2,
+      owedCount: 3,
     })
   })
 
