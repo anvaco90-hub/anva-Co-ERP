@@ -26,8 +26,6 @@ import {
   Building2,
   Eye,
   X,
-  Clock,
-  CheckCircle2,
   FileText,
   Layers,
   Calendar,
@@ -38,6 +36,7 @@ import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
@@ -1524,186 +1523,50 @@ export default function ReceiptsList() {
           : '-'
 
         return (
-          <Modal onClose={() => setSelectedReceiptDetail(null)} size="md" className="overflow-hidden p-6 space-y-5">
-              {/* Header */}
-              <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                    <PackageCheck className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                        รายละเอียดการรับของเข้าสโตร์
-                      </h3>
-                      {grn?.grn_no ? (
-                        <span className="font-mono text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                          {grn.grn_no}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md">
-                          {TYPE[r.lot_type] ?? r.lot_type}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
-                      <Clock className="h-3 w-3 text-slate-400 dark:text-slate-500" />
-                      <span>{dateStr} เวลา {timeStr}</span>
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedReceiptDetail(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer dark:text-slate-500"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* Grid 1: ข้อมูลพัสดุ */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    ข้อมูลพัสดุและวัสดุ
-                  </span>
-                  <Link
-                    to={`/store/items?edit_id=${r.item_id}`}
-                    className="text-sm font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
-                  >
-                    <span>ดูในทะเบียนพัสดุ</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">รหัสพัสดุ:</span>
-                    <div className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5">
-                      {r.inventory_items?.item_code || '-'}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">ชื่อพัสดุ:</span>
-                    <div className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5">
-                      {r.inventory_items?.item_name || '-'}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">หน่วยนับ:</span>
-                    <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                      {r.inventory_items?.unit || 'ชิ้น'}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">ประเภทรายการ:</span>
-                    <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                      {TYPE[r.lot_type] ?? 'รับเข้าสโตร์'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Grid 2: ข้อมูลที่มาและการจัดซื้อ */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-                <span className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  ที่มา / การจัดซื้อ / โครงการ
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">ใบสั่งซื้ออ้างอิง (PO):</span>
-                    <div className="mt-0.5">
-                      {po?.po_no ? (
-                        <Link
-                          to={`/purchasing/po/${po.id}`}
-                          className="font-mono font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
-                        >
-                          <span>{po.po_no}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </Link>
-                      ) : (
-                        <span className="text-slate-400 dark:text-slate-500">รับตรงเข้าสโตร์ (ไม่มี PO)</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">ผู้จำหน่าย / ร้านค้า (Vendor):</span>
-                    <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                      {vendor?.vendor_name || 'ของกลาง / ทั่วไป'}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">โครงการเป้าหมาย:</span>
-                    <div className="mt-0.5">
-                      {r.projects ? (
-                        <Link
-                          to={`/projects/${r.projects.id || ''}`}
-                          className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
-                        >
-                          <Building2 className="h-3.5 w-3.5 text-sky-600 shrink-0" />
-                          <span>[{r.projects.project_code}] {r.projects.project_name}</span>
-                        </Link>
-                      ) : (
-                        <span className="text-slate-700 dark:text-slate-300 font-medium">ของกลางบริษัท</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">สถานะบันทึกบัญชี (GL):</span>
-                    <div className="mt-0.5 flex items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded text-xs font-bold border border-emerald-300 dark:border-emerald-700">
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>ลงสมุดรายวันแล้ว (RI)</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Grid 3: ปริมาณและมูลค่า */}
-              <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-3">
-                <span className="text-sm font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                  จำนวนและมูลค่าในสต็อก (Stock Quantities & Valuation)
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">รับเข้าทั้งหมด</span>
-                    <div className="font-mono font-bold text-base text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
-                      {formatIntQty(r.qty_received)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{r.inventory_items?.unit}</span>
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">คงเหลือในล็อต</span>
-                    <div className="font-mono font-bold text-base text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
-                      {formatIntQty(r.qty_remaining)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{r.inventory_items?.unit}</span>
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">ราคา/ชิ้น</span>
-                    <div className="font-mono font-bold text-base text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
-                      {baht(r.unit_cost)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บ.</span>
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">มูลค่ารับเข้ารวม</span>
-                    <div className="font-mono font-bold text-base text-emerald-800 dark:text-emerald-300 mt-0.5 tabular-nums">
-                      {baht(totalReceivedValue)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บ.</span>
-                    </div>
-                  </div>
-                </div>
-
-                {usedQty > 0 && (
-                  <div className="text-xs text-slate-600 dark:text-slate-300 pt-1 flex items-center justify-between">
-                    <span>ล็อตนี้ถูกเบิกจ่ายไปแล้ว: <b className="font-mono text-amber-700 dark:text-amber-400">{formatIntQty(usedQty)} {r.inventory_items?.unit}</b></span>
-                    <span>มูลค่าคงเหลือในล็อต: <b className="font-mono text-emerald-700 dark:text-emerald-400">{baht(remainingValue)} บ.</b></span>
-                  </div>
-                )}
-              </div>
+          <Modal onClose={() => setSelectedReceiptDetail(null)} size="md" className="p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+              <DetailHeader
+                icon={PackageCheck}
+                title="รายละเอียดการรับของเข้าสโตร์"
+                no={grn?.grn_no || TYPE[r.lot_type] || r.lot_type}
+                sub={`${dateStr} เวลา ${timeStr}`}
+                onClose={() => setSelectedReceiptDetail(null)}
+                badges={<StatusBadge status="approved" label="ลงสมุดรายวันแล้ว (RI)" />}
+              />
+              <DetailSplit
+                info={[
+                  ['ชื่อพัสดุ', r.inventory_items?.item_name || '-'],
+                  ['รหัสพัสดุ', (
+                    <span className="flex flex-wrap items-center gap-x-3">
+                      <span className="font-mono">{r.inventory_items?.item_code || '-'}</span>
+                      <Link to={`/store/items?edit_id=${r.item_id}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                        ดูในทะเบียนพัสดุ <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </span>
+                  )],
+                  ['ประเภทรายการ', TYPE[r.lot_type] ?? 'รับเข้าสโตร์'],
+                  ['ใบสั่งซื้อ (PO)', po?.po_no ? (
+                    <Link to={`/purchasing/po/${po.id}`} className="font-mono text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                      {po.po_no} <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  ) : 'รับตรงเข้าสโตร์ (ไม่มี PO)'],
+                  ['ผู้จำหน่าย', vendor?.vendor_name || 'ของกลาง / ทั่วไป'],
+                  ['โครงการ', r.projects ? (
+                    <Link to={`/projects/${r.projects.id || ''}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                      <Building2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>[{r.projects.project_code}] {r.projects.project_name}</span>
+                    </Link>
+                  ) : 'ของกลางบริษัท'],
+                ]}
+                unit="บาท (จำนวนตามหน่วยนับ)"
+                amounts={[
+                  { label: 'รับเข้าทั้งหมด', value: `${formatIntQty(r.qty_received)} ${r.inventory_items?.unit || 'ชิ้น'}` },
+                  usedQty > 0 && { label: 'เบิกจ่ายไปแล้ว', value: `${formatIntQty(usedQty)} ${r.inventory_items?.unit || 'ชิ้น'}` },
+                  { label: 'คงเหลือในล็อต', value: `${formatIntQty(r.qty_remaining)} ${r.inventory_items?.unit || 'ชิ้น'}` },
+                  { label: 'ราคา/หน่วย', value: baht(r.unit_cost), rule: true },
+                  usedQty > 0 && { label: 'มูลค่าคงเหลือ', value: baht(remainingValue) },
+                  { label: 'มูลค่ารับเข้ารวม', value: baht(totalReceivedValue), total: true },
+                ]}
+              />
 
               {/* Actions */}
               <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-4">

@@ -68,6 +68,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import StatusBadge, { STATUS_TONES } from '../../components/common/StatusBadge'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
@@ -1603,111 +1604,53 @@ export default function ExpensesPage() {
 
         return (
           <Modal onClose={() => setSelectedExpenseDetail(null)} size="md" label={`รายละเอียด ${row.expense_no}`} className="p-4 space-y-3 max-h-[90vh] overflow-y-auto">
-              {/* Header */}
-              <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                    <Receipt className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                        รายละเอียดค่าใช้จ่าย
-                      </h3>
-                      <span className="font-mono text-sm font-semibold text-sky-800 dark:text-sky-300">
-                        {row.expense_no}
-                      </span>
-                      {row.vendor_tax_invoice_no && (
-                        <span className="font-mono text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                          ใบกำกับฯ {row.vendor_tax_invoice_no}
-                        </span>
-                      )}
-                      {isCancelledStatus(row.status) || row.accounting_status === 'ยกเลิก' ? (
-                        <StatusBadge status="cancelled" label="ยกเลิกแล้ว" />
-                      ) : row.accounting_status === 'อนุมัติแล้ว' ? (
-                        <StatusBadge status="approved" label="อนุมัติลงสมุดรายวันแล้ว" />
-                      ) : (
-                        <StatusBadge status="warning" label="รอดำเนินการทางบัญชี" />
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400 mt-0.5 flex items-center gap-2">
-                      <Clock className="h-3 w-3 text-slate-400 dark:text-slate-500" />
-                      <span>วันที่เอกสาร: {formatThaiDate(row.expense_date)}</span>
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedExpenseDetail(null)}
-                  aria-label="ปิด"
-                  className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
+              <DetailHeader
+                icon={Receipt}
+                title="รายละเอียดค่าใช้จ่าย"
+                no={row.expense_no}
+                sub={`วันที่เอกสาร: ${formatThaiDate(row.expense_date)}`}
+                onClose={() => setSelectedExpenseDetail(null)}
+                badges={
+                  <>
+                    {row.vendor_tax_invoice_no && (
+                      <span className="font-mono text-sm font-semibold text-emerald-800 dark:text-emerald-300">ใบกำกับฯ {row.vendor_tax_invoice_no}</span>
+                    )}
+                    {isCancelledStatus(row.status) || row.accounting_status === 'ยกเลิก' ? (
+                      <StatusBadge status="cancelled" label="ยกเลิกแล้ว" />
+                    ) : row.accounting_status === 'อนุมัติแล้ว' ? (
+                      <StatusBadge status="approved" label="อนุมัติลงสมุดรายวันแล้ว" />
+                    ) : (
+                      <StatusBadge status="warning" label="รอดำเนินการทางบัญชี" />
+                    )}
+                  </>
+                }
+              />
 
               {(isCancelledStatus(row.status) || row.accounting_status === 'ยกเลิก') && row.cancel_reason && (
                 <div className="text-sm text-rose-600 dark:text-rose-400">เหตุผลที่ยกเลิก: {row.cancel_reason}</div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_17rem] gap-3 text-sm">
-                {/* ข้อมูลรายการ คู่ค้า และแหล่งเงิน */}
-                <dl className="grid grid-cols-[7.5rem_1fr] content-start gap-x-3 gap-y-2.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-                  <dt className="text-slate-500 dark:text-slate-400">รายการ</dt>
-                  <dd className="font-bold text-slate-900 dark:text-slate-100 break-words">{row.description || '-'}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">คู่ค้า / ผู้รับเงิน</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-slate-100 break-words">{row.vendors?.vendor_name || row.vendor_name || 'คู่ค้าทั่วไป'}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">โครงการ</dt>
-                  <dd>
-                    {row.projects ? (
-                      <Link
-                        to={`/projects/${row.project_id || row.projects.id}`}
-                        className="font-semibold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
-                      >
-                        <Building2 className="h-3.5 w-3.5 shrink-0" />
-                        <span>[{row.projects.project_code}] {row.projects.project_name}</span>
-                      </Link>
-                    ) : (
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">ส่วนกลาง / Overhead</span>
-                    )}
-                  </dd>
-                  <dt className="text-slate-500 dark:text-slate-400">หมวดบัญชี</dt>
-                  <dd className="text-slate-800 dark:text-slate-200">
-                    <span className="font-mono font-semibold">{row.account_code || '-'}</span> {row.expense_category ? `(${row.expense_category})` : ''}
-                  </dd>
-                  <dt className="text-slate-500 dark:text-slate-400">แหล่งเงินจ่าย</dt>
-                  <dd className={`font-semibold ${isAdvance ? 'text-amber-800 dark:text-amber-300' : 'text-slate-900 dark:text-slate-100'}`}>
-                    {isAdvance ? `เงินสำรองจ่าย: ${row.advance_payer_name || 'หัวหน้างาน'}` : row.fundingLabel}
-                  </dd>
-                </dl>
-
-                {/* สรุปยอดเงินและภาษี */}
-                <dl className="content-start space-y-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 tabular-nums">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500 dark:text-slate-400">ยอดก่อนภาษี</dt>
-                    <dd className="font-mono font-semibold text-slate-900 dark:text-slate-100">{baht(subtotal)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500 dark:text-slate-400">ภาษีมูลค่าเพิ่ม 7%</dt>
-                    <dd className="font-mono font-semibold text-slate-900 dark:text-slate-100">{baht(row.vat_amount || 0)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-1.5">
-                    <dt className="font-bold text-slate-900 dark:text-slate-100">ยอดรวมสุทธิ</dt>
-                    <dd className="font-mono font-bold text-lg text-emerald-700 dark:text-emerald-400">{baht(row.total_amount)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500 dark:text-slate-400">หัก ณ ที่จ่าย{Number(row.wht_amount) > 0 ? ` ${row.wht_rate || 3}%` : ' (WHT)'}</dt>
-                    <dd className="font-mono font-semibold text-slate-900 dark:text-slate-100">{baht(row.wht_amount || 0)}</dd>
-                  </div>
-                  {Number(row.wht_amount) > 0 && (
-                    <div className="flex justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-1.5">
-                      <dt className="font-bold text-slate-900 dark:text-slate-100">ยอดจ่ายจริง</dt>
-                      <dd className="font-mono font-bold text-slate-900 dark:text-slate-100">{baht(netAmount)}</dd>
-                    </div>
-                  )}
-                  <div className="text-right text-xs text-slate-400 dark:text-slate-500">หน่วย: บาท</div>
-                </dl>
-              </div>
+              <DetailSplit
+                info={[
+                  ['รายการ', row.description || '-'],
+                  ['คู่ค้า / ผู้รับเงิน', row.vendors?.vendor_name || row.vendor_name || 'คู่ค้าทั่วไป'],
+                  ['โครงการ', row.projects ? (
+                    <Link to={`/projects/${row.project_id || row.projects.id}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                      <Building2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>[{row.projects.project_code}] {row.projects.project_name}</span>
+                    </Link>
+                  ) : 'ส่วนกลาง / Overhead'],
+                  ['หมวดบัญชี', <><span className="font-mono">{row.account_code || '-'}</span> {row.expense_category ? `(${row.expense_category})` : ''}</>],
+                  ['แหล่งเงินจ่าย', isAdvance ? `เงินสำรองจ่าย: ${row.advance_payer_name || 'หัวหน้างาน'}` : row.fundingLabel],
+                ]}
+                amounts={[
+                  { label: 'ยอดก่อนภาษี', value: baht(subtotal) },
+                  { label: 'ภาษีมูลค่าเพิ่ม 7%', value: baht(row.vat_amount || 0) },
+                  { label: 'ยอดรวมสุทธิ', value: baht(row.total_amount), total: true },
+                  { label: `หัก ณ ที่จ่าย${Number(row.wht_amount) > 0 ? ` ${row.wht_rate || 3}%` : ' (WHT)'}`, value: baht(row.wht_amount || 0) },
+                  Number(row.wht_amount) > 0 && { label: 'ยอดจ่ายจริง', value: baht(netAmount), rule: true },
+                ]}
+              />
 
               {/* Grid 4: เอกสารหลักฐานประกอบการเบิกจ่าย (Attachments) */}
               <div className="flex flex-wrap items-center gap-2">
