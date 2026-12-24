@@ -24,6 +24,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import AssetPurchaseExpenseModal from './AssetPurchaseExpenseModal'
 import AssetDisposalModal from './AssetDisposalModal'
 import {
+  ASSET_STATUS,
   DEFAULT_ASSET_CATEGORIES,
   generateAssetCode,
   calcMonthsUsed,
@@ -31,6 +32,8 @@ import {
   computePeriodDepreciation,
   buildDepreciationCsvRows,
   buildDepreciationJournalLines,
+  assetPostings,
+  computeReportFigures,
 } from '../../lib/assetManagementUtils'
 import {
   Landmark,
@@ -70,24 +73,9 @@ import TableState from '../../components/common/TableState'
 import { nextJournalNo } from '../../lib/journalNo'
 
 const ASSET_STATUS_META = {
-  in_use: {
-    value: 'in_use',
-    label: 'ใช้งานอยู่',
-    tone: 'success',
-    Icon: CheckCircle2,
-  },
-  disposed: {
-    value: 'disposed',
-    label: 'จำหน่ายแล้ว',
-    tone: 'warning',
-    Icon: Tag,
-  },
-  inactive: {
-    value: 'inactive',
-    label: 'ชำรุด/ตัดจำหน่าย',
-    tone: 'danger',
-    Icon: Ban,
-  },
+  in_use: { ...ASSET_STATUS.in_use, Icon: CheckCircle2 },
+  disposed: { ...ASSET_STATUS.disposed, Icon: Tag },
+  inactive: { ...ASSET_STATUS.inactive, Icon: Ban },
 }
 
 export default function AssetManagementPage() {
@@ -224,7 +212,9 @@ export default function AssetManagementPage() {
     return [...known, ...saved.map((code) => ({ code, name: `${code} (ไม่มีในผังบัญชี)` }))]
   }, [coaAccounts, catAssetAcc, catDeprAcc, catAccumAcc])
 
-  const hasActivePostings = postings.some((p) => p.status !== 'cancelled')
+  // posted depreciation is worked out from these figures again on disposal, so they are locked (also in the DB, 207)
+  const editingAsset = editingAssetId && assets.find((a) => a.id === editingAssetId)
+  const figuresLocked = Boolean(editingAsset && assetPostings(editingAsset, postings).length)
 
   const resetAssetForm = (mode = 'opening_balance') => {
     setEditingAssetId(null)
@@ -336,9 +326,11 @@ export default function AssetManagementPage() {
         attachments,
         source_type: registerMode,
         source_expense_id: registerMode === 'expense_purchase' ? selectedExpId || null : null,
-        asset_account_code: catObj?.asset_account_code || '1520-01',
-        depreciation_account_code: catObj?.depreciation_account_code || '5240-01',
-        accum_depr_account_code: catObj?.accum_depr_account_code || '1590-01',
+        ...(figuresLocked ? {} : {
+          asset_account_code: catObj?.asset_account_code || '1520-01',
+          depreciation_account_code: catObj?.depreciation_account_code || '5240-01',
+          accum_depr_account_code: catObj?.accum_depr_account_code || '1590-01',
+        }),
         ...(editingAssetId ? {} : { status: 'in_use' }), // an edit must not bring a disposed asset back
       }
 
@@ -1399,7 +1391,7 @@ export default function AssetManagementPage() {
                           onChange={(val) => {
                             setCategoryName(val)
                             const cat = categories.find((c) => c.name === val)
-                            if (cat) {
+                            if (cat && !figuresLocked) {
                               setUsefulLifeYears(String(cat.useful_life_years))
                               setDepreciateEnabled(cat.depreciate_enabled !== false)
                             }
@@ -1431,27 +1423,27 @@ export default function AssetManagementPage() {
                     <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                       <span className="font-bold text-slate-800">วิธีการคำนวณค่าเสื่อมราคาทางบัญชี</span>
                       <label className="flex items-center gap-1.5 font-semibold text-[#1E88E5] cursor-pointer">
-                        <input type="checkbox" checked={depreciateEnabled} onChange={(e) => setDepreciateEnabled(e.target.checked)} className="h-3.5 w-3.5 rounded" />
+                        <input type="checkbox" disabled={figuresLocked} checked={depreciateEnabled} onChange={(e) => setDepreciateEnabled(e.target.checked)} className="h-3.5 w-3.5 rounded" />
                         <span>คิดค่าเสื่อมราคาสินทรัพย์นี้</span>
                       </label>
                     </div>
-                    {editingAssetId && hasActivePostings && (
+                    {figuresLocked && (
                       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-800 flex items-center gap-1.5">
-                        <Lock className="h-3.5 w-3.5 shrink-0" /> ล็อกราคาซื้อและวันที่เริ่มใช้งานเนื่องจากมีงวดค่าเสื่อมราคาที่ลงบัญชีแล้ว
+                        <Lock className="h-3.5 w-3.5 shrink-0" /> ล็อกตัวเลขที่ใช้คิดค่าเสื่อมและบัญชี เพราะลงค่าเสื่อมราคาของสินทรัพย์นี้แล้ว ถ้าต้องแก้ ให้ยกเลิกงวดค่าเสื่อมก่อน
                       </div>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">วันที่เริ่มต้นใช้งาน</label>
-                        <input type="date" disabled={Boolean(editingAssetId && hasActivePostings)} value={startUseDate} onChange={(e) => setStartUseDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 disabled:bg-slate-100" />
+                        <input type="date" disabled={figuresLocked} value={startUseDate} onChange={(e) => setStartUseDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 disabled:bg-slate-100" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">ราคาซื้อ (ก่อน VAT)</label>
-                        <CurrencyInput disabled={Boolean(editingAssetId && hasActivePostings)} value={purchaseCost} onChange={setPurchaseCost} placeholder="0.00" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right font-bold tabular-nums disabled:bg-slate-100" />
+                        <CurrencyInput disabled={figuresLocked} value={purchaseCost} onChange={setPurchaseCost} placeholder="0.00" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right font-bold tabular-nums disabled:bg-slate-100" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">มูลค่าซาก (บาท)</label>
-                        <CurrencyInput disabled={!depreciateEnabled} value={salvageValue} onChange={setSalvageValue} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
+                        <CurrencyInput disabled={!depreciateEnabled || figuresLocked} value={salvageValue} onChange={setSalvageValue} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-500 mb-1">มูลค่าที่คิดค่าเสื่อม (อัตโนมัติ)</label>
@@ -1459,7 +1451,7 @@ export default function AssetManagementPage() {
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">อายุการใช้งานทางบัญชี (ปี)</label>
-                        <input type="number" step="1" min="1" disabled={!depreciateEnabled} value={usefulLifeYears} onChange={(e) => setUsefulLifeYears(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
+                        <input type="number" step="1" min="1" disabled={!depreciateEnabled || figuresLocked} value={usefulLifeYears} onChange={(e) => setUsefulLifeYears(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
@@ -1475,18 +1467,18 @@ export default function AssetManagementPage() {
 
                     <div className="pt-2 border-t border-slate-200 space-y-2">
                       <label className="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-                        <input type="checkbox" disabled={!depreciateEnabled} checked={hasBroughtForward} onChange={(e) => setHasBroughtForward(e.target.checked)} className="h-3.5 w-3.5 rounded" />
+                        <input type="checkbox" disabled={!depreciateEnabled || figuresLocked} checked={hasBroughtForward} onChange={(e) => setHasBroughtForward(e.target.checked)} className="h-3.5 w-3.5 rounded" />
                         <span>สินทรัพย์นี้มีค่าเสื่อมสะสมยกมา</span>
                       </label>
                       {hasBroughtForward && depreciateEnabled && (
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <label className="block font-semibold text-slate-600 mb-1">ยอดค่าเสื่อมสะสมยกมา</label>
-                            <CurrencyInput value={broughtForwardDepr} onChange={setBroughtForwardDepr} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums" />
+                            <CurrencyInput disabled={figuresLocked} value={broughtForwardDepr} onChange={setBroughtForwardDepr} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums" />
                           </div>
                           <div>
                             <label className="block font-semibold text-slate-600 mb-1">วันที่ยกมา</label>
-                            <input type="date" value={broughtForwardDate} onChange={(e) => setBroughtForwardDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5" />
+                            <input type="date" disabled={figuresLocked} value={broughtForwardDate} onChange={(e) => setBroughtForwardDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5" />
                           </div>
                         </div>
                       )}
@@ -1705,9 +1697,9 @@ export default function AssetManagementPage() {
       {/* MODAL: DETAILED ASSET & DEPRECIATION REPORT                          */}
       {/* ==================================================================== */}
       {reportAsset && (() => {
-        const repCalc = computePeriodDepreciation(reportAsset, periodStart, periodEnd)
+        const repCalc = computeReportFigures(reportAsset, periodStart, periodEnd)
         const repStatus = ASSET_STATUS_META[reportAsset.status] || ASSET_STATUS_META.in_use
-        const monthsUsed = calcMonthsUsed(reportAsset.start_use_date || reportAsset.purchase_date, today)
+        const monthsUsed = calcMonthsUsed(reportAsset.start_use_date || reportAsset.purchase_date, reportAsset.disposal_date || today)
         return (
           <Modal onClose={() => setReportAsset(null)} size="lg" label={`รายงานสินทรัพย์ ${reportAsset.asset_code || ''}`} className="overflow-hidden flex flex-col max-h-[93vh] text-sm">
               {/* Report Header */}
@@ -1723,6 +1715,7 @@ export default function AssetManagementPage() {
                     </div>
                     <p className="text-xs text-slate-500 font-mono mt-0.5">
                       รหัสสินทรัพย์: <strong className="text-[#1E88E5]">{reportAsset.asset_code}</strong> · ระยะเวลาใช้งาน {monthsUsed} เดือน
+                      {reportAsset.disposal_date && ` · จำหน่ายเมื่อ ${formatThaiDate(reportAsset.disposal_date)}`}
                     </p>
                   </div>
                 </div>

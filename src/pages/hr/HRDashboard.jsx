@@ -1,3 +1,4 @@
+import { ASSET_STATUS } from '../../lib/assetManagementUtils'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { round2 } from '../../lib/tax'
 import { useEffect, useState, useMemo, useCallback } from 'react'
@@ -1825,7 +1826,7 @@ export default function HRDashboard() {
                     <td className="px-3 py-1.5 font-medium whitespace-nowrap">{ast.assigned_to || '-'}</td>
                     <td className="px-3 py-1.5 text-right font-mono font-semibold tabular-nums whitespace-nowrap">{baht(ast.purchase_cost)}</td>
                     <td className="px-3 py-1.5 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center rounded-md bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-medium">ใช้งานอยู่</span>
+                      <StatusBadge status={(ASSET_STATUS[ast.status] || ASSET_STATUS.in_use).tone} label={(ASSET_STATUS[ast.status] || ASSET_STATUS.in_use).label} />
                     </td>
                     {canEdit && (
                       <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">

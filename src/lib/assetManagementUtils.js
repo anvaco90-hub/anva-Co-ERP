@@ -1,5 +1,13 @@
 import { round2 } from './tax.js'
 import { localToday } from './dates.js'
+
+/** company_assets.status: label and StatusBadge tone, shared by the accounting and HR pages. */
+export const ASSET_STATUS = {
+  in_use: { value: 'in_use', label: 'ใช้งานอยู่', tone: 'success' },
+  disposed: { value: 'disposed', label: 'จำหน่ายแล้ว', tone: 'warning' },
+  inactive: { value: 'inactive', label: 'ชำรุด/ตัดจำหน่าย', tone: 'danger' },
+}
+
 export const DEFAULT_ASSET_CATEGORIES = [
   {
     id: 'cat-vehicle',
@@ -167,21 +175,38 @@ export function computePeriodDepreciation(asset, periodStart, periodEnd) {
   }
 }
 
+/** Active postings this asset was part of: made since it was registered, for a period it was in use. Migration 207 locks its figures by the same rule. */
+export function assetPostings(asset, postings = []) {
+  const start = asset.start_use_date || asset.purchase_date
+  return postings.filter((p) =>
+    p.status !== 'cancelled' &&
+    (!asset.created_at || !p.created_at || new Date(p.created_at) >= new Date(asset.created_at)) &&
+    (!start || String(p.period_end) >= String(start)))
+}
+
+/** Figures of one asset for a period report. A disposed asset counts up to its disposal date, then leaves the books. */
+export function computeReportFigures(asset, periodStart, periodEnd) {
+  const out = asset.status === 'disposed' && asset.disposal_date
+  if (!out) return computePeriodDepreciation(asset, periodStart, periodEnd)
+  const live = { ...asset, status: 'in_use' }
+  if (asset.disposal_date > periodEnd) return computePeriodDepreciation(live, periodStart, periodEnd)
+  if (asset.disposal_date >= periodStart) return { ...computePeriodDepreciation(live, periodStart, asset.disposal_date), netBookValue: 0 }
+  return { ...computePeriodDepreciation(asset, periodStart, periodEnd), activeDays: 0, broughtForward: 0, openingNbv: 0, totalAccumulated: 0 }
+}
+
 /**
  * Amounts of a disposal on `date`. Posted depreciation = the opening amount plus this asset's share of every active posting
  * made since it was registered; the catch-up is what is still missing up to the disposal date. result > 0 is a gain.
  */
 export function computeAssetDisposal(asset, postings = [], date, proceeds = 0) {
   const live = { ...asset, status: 'in_use' }
-  const active = postings.filter((p) => p.status !== 'cancelled')
-  const posted = active
-    .filter((p) => !asset.created_at || !p.created_at || new Date(p.created_at) >= new Date(asset.created_at))
+  const posted = assetPostings(asset, postings)
     .reduce((sum, p) => sum + computePeriodDepreciation(live, p.period_start, p.period_end).periodDepreciation, 0)
   const postedAccumulated = round2(Math.max(0, Number(asset.brought_forward_depreciation) || 0) + posted)
   const { cost, totalAccumulated } = computePeriodDepreciation(live, asset.start_use_date || asset.purchase_date || date, date)
   const catchUp = Math.max(0, round2(totalAccumulated - postedAccumulated))
   const netBookValue = round2(cost - postedAccumulated - catchUp)
-  return { cost, postedAccumulated, catchUp, netBookValue, result: round2(proceeds - netBookValue), postingCount: active.length }
+  return { cost, postedAccumulated, catchUp, netBookValue, result: round2(proceeds - netBookValue), postingCount: postings.filter((p) => p.status !== 'cancelled').length }
 }
 
 /** Journal lines of one posting: one debit per depreciation account, one credit per accumulated account. */

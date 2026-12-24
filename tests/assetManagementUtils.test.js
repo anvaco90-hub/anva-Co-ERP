@@ -8,6 +8,8 @@ import {
   canRepostPeriod,
   buildDepreciationJournalLines,
   computeAssetDisposal,
+  assetPostings,
+  computeReportFigures,
 } from '../src/lib/assetManagementUtils.js'
 
 test('generateAssetCode matches AST-YYYYMM-XXX', () => {
@@ -76,6 +78,25 @@ test('computeAssetDisposal books only the depreciation that is not posted yet', 
   const opening = { ...asset, brought_forward_depreciation: 40000, brought_forward_date: '2025-12-31', created_at: '2026-01-05T00:00:00Z' }
   const o = computeAssetDisposal(opening, postings, '2026-12-31')
   assert.deepEqual([o.postedAccumulated, o.catchUp, o.netBookValue], [40000, 20000, 40001])
+})
+
+test('assetPostings: only active postings made after registration for a period the asset was in use', () => {
+  const asset = { start_use_date: '2025-06-01', created_at: '2025-06-01T00:00:00Z' }
+  const p = (period_end, created_at, status = 'posted') => ({ period_end, created_at, status })
+  assert.equal(assetPostings(asset, [p('2025-12-31', '2026-01-02T00:00:00Z')]).length, 1)
+  assert.equal(assetPostings(asset, [
+    p('2025-12-31', '2026-01-02T00:00:00Z', 'cancelled'),
+    p('2025-12-31', '2025-05-01T00:00:00Z'),
+    p('2025-05-31', '2025-07-01T00:00:00Z'),
+  ]).length, 0)
+})
+
+test('report of a disposed asset stops at the disposal date and keeps its history', () => {
+  const asset = { purchase_cost: 100001, salvage_value: 1, useful_life_years: 5, start_use_date: '2024-01-01', status: 'disposed', disposal_date: '2025-12-31' }
+  const pick = (y) => { const c = computeReportFigures(asset, `${y}-01-01`, `${y}-12-31`); return [c.broughtForward, c.openingNbv, c.periodDepreciation, c.netBookValue] }
+  assert.deepEqual(pick(2024), [0, 100001, 20000, 80001])
+  assert.deepEqual(pick(2025), [20000, 80001, 20000, 0])
+  assert.deepEqual(pick(2026), [0, 0, 0, 0])
 })
 
 test('buildDepreciationJournalLines posts to the accounts of each asset and balances', () => {
