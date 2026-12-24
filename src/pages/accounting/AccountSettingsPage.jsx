@@ -66,10 +66,10 @@ const ROLE_GROUPS = [
   {
     id: 'expense',
     title: 'ค่าใช้จ่ายและเงินสำรองจ่าย',
-    desc: 'บัญชีค่าใช้จ่ายเริ่มต้นเมื่อสร้างบิล EXP และยอดค้างคืนเงินสำรองจ่ายให้พนักงาน',
+    desc: 'บัญชีค่าใช้จ่ายเริ่มต้นเมื่อสร้างบิล EXP, วัสดุที่เบิกใช้สำนักงาน และยอดค้างคืนเงินสำรองจ่ายให้พนักงาน',
     Icon: Receipt,
     tone: 'emerald',
-    keys: ['default_expense', 'employee_advance_payable'],
+    keys: ['default_expense', 'office_supplies_expense', 'employee_advance_payable'],
   },
 ]
 
@@ -82,6 +82,7 @@ const ROLE_HINTS = {
   employee_advance_payable: 'ยอดเงินที่พนักงานสำรองจ่ายไปก่อนและบริษัทรอโอนคืน',
   retention_payable: 'เงินประกันผลงานที่หักไว้ชั่วคราวตามสัญญา',
   default_expense: 'บัญชีค่าใช้จ่ายหลักกรณีรายการ EXP ไม่ได้ระบุผังบัญชีเฉพาะ',
+  office_supplies_expense: 'ใช้ลงบัญชีเมื่ออนุมัติใบเบิกของไปใช้สำนักงาน',
   ar_trade: 'ยอดลูกหนี้ค้างรับเมื่อออกใบวางบิล / ใบแจ้งหนี้ลูกค้า',
   wht_receivable: 'ภาษีที่ลูกค้าหัก ณ ที่จ่ายไว้เมื่อชำระเงินให้บริษัท',
   output_vat: 'VAT ขาย 7% ที่ถึงกำหนดนำส่งเมื่อออกใบกำกับภาษี',

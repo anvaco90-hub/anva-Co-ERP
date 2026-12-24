@@ -22,6 +22,7 @@ import RowActionMenu from '../../components/common/RowActionMenu'
 import StatusPillMenu from '../../components/common/StatusPillMenu'
 import SearchableSelect from '../../components/SearchableSelect'
 import AssetPurchaseExpenseModal from './AssetPurchaseExpenseModal'
+import AssetDisposalModal from './AssetDisposalModal'
 import {
   DEFAULT_ASSET_CATEGORIES,
   generateAssetCode,
@@ -117,6 +118,7 @@ export default function AssetManagementPage() {
   const [pageSize, setPageSize] = useState(20)
   const [openRowMenuId, setOpenRowMenuId] = useState(null)
   const [reportAsset, setReportAsset] = useState(null)
+  const [disposingAsset, setDisposingAsset] = useState(null)
 
   // Register / Detail Form Modal
   const [showRegisterModal, setShowRegisterModal] = useState(false)
@@ -192,9 +194,7 @@ export default function AssetManagementPage() {
           .order('period_end', { ascending: false })),
         fetchUnifiedVendors().catch(() => []),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        // 15xx fixed assets and accumulated depreciation, 52xx expenses
-        supabase.from('chart_of_accounts').select('account_code, account_name_th').eq('is_active', true)
-          .or('account_code.like.15*,account_code.like.52*').order('account_code'),
+        fetchAll(() => supabase.from('chart_of_accounts').select('id, account_code, account_name_th, account_category').eq('is_active', true).order('account_code')),
       ])
 
       setLoadError(loadErrorOf(assetRes, expRes, catRes, postRes, prjRes, coaRes))
@@ -218,7 +218,8 @@ export default function AssetManagementPage() {
 
   // a code saved earlier but missing from the chart stays visible, so it can be seen and replaced
   const coaOptions = useMemo(() => {
-    const known = coaAccounts.map((a) => ({ code: a.account_code, name: `${a.account_code} ${a.account_name_th || ''}`.trim() }))
+    // 15xx fixed assets and accumulated depreciation, 52xx expenses
+    const known = coaAccounts.filter((a) => /^(15|52)/.test(a.account_code)).map((a) => ({ code: a.account_code, name: `${a.account_code} ${a.account_name_th || ''}`.trim() }))
     const saved = [catAssetAcc, catDeprAcc, catAccumAcc].filter((code, i, all) => code && all.indexOf(code) === i && !known.some((k) => k.code === code))
     return [...known, ...saved.map((code) => ({ code, name: `${code} (ไม่มีในผังบัญชี)` }))]
   }, [coaAccounts, catAssetAcc, catDeprAcc, catAccumAcc])
@@ -338,7 +339,7 @@ export default function AssetManagementPage() {
         asset_account_code: catObj?.asset_account_code || '1520-01',
         depreciation_account_code: catObj?.depreciation_account_code || '5240-01',
         accum_depr_account_code: catObj?.accum_depr_account_code || '1590-01',
-        status: 'in_use',
+        ...(editingAssetId ? {} : { status: 'in_use' }), // an edit must not bring a disposed asset back
       }
 
       const { error: saveErr } = editingAssetId
@@ -516,12 +517,20 @@ export default function AssetManagementPage() {
     setPeriodEnd(`${y}-12-31`)
   }
 
-  // shortcut: no disposal date or journal entry is made here; add them once accounting decides the gain/loss accounts
   const setAssetStatus = async (asset, status) => {
     if (!requireWrite(profile?.role, 'accounting')) return
-    if (status === 'disposed' && !(await confirmDialog(
-      `จำหน่าย ${asset.asset_code} ${asset.asset_name}?\nระบบเปลี่ยนเฉพาะสถานะ และหยุดคิดค่าเสื่อมทั้งงวดที่ยังไม่ได้บันทึก\nก่อนกดยืนยัน ให้บันทึกค่าเสื่อมถึงวันจำหน่าย แล้วลงสมุดรายวันตัดราคาทุนและค่าเสื่อมสะสมเอง`
-    ))) return
+    if (status === (asset.status || 'in_use')) return
+    if (status === 'disposed') return setDisposingAsset(asset)
+    if (asset.disposal_journal_entry_id) {
+      const reason = await promptDialog(
+        'ยกเลิกการจำหน่าย {subject}?\nระบบจะกลับรายการสมุดรายวันการจำหน่าย (ลงวันที่วันนี้) แล้วเปลี่ยนสถานะเป็นใช้งานอยู่',
+        { title: 'ยกเลิกการจำหน่าย', confirmLabel: 'ยกเลิกการจำหน่าย', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการยกเลิก (บังคับ)', subject: asset.asset_code }
+      )
+      if (!reason?.trim()) return
+      const { error: cancelErr } = await supabase.rpc('cancel_asset_disposal', { p_asset_id: asset.id, p_reason: reason.trim() })
+      if (cancelErr) return toast(`ยกเลิกการจำหน่ายไม่สำเร็จ: ${rpcErrorText(cancelErr)}`, 'error')
+      return loadData()
+    }
     const { error } = await supabase.from('company_assets').update({ status }).eq('id', asset.id)
     if (error) return toast(`เปลี่ยนสถานะไม่สำเร็จ: ${error.message}`, 'error')
     setAssets((prev) => prev.map((x) => (x.id === asset.id ? { ...x, status } : x)))
@@ -552,6 +561,13 @@ export default function AssetManagementPage() {
       if (!canRepostPeriod(freshPostings || [], { start: periodStart, end: periodEnd })) {
         await loadData()
         throw new Error(`ช่วงเวลา ${periodStart} ถึง ${periodEnd} มีการบันทึกบัญชีค่าเสื่อมราคาไปแล้ว (กรุณายกเลิกงวดเดิมในแท็บประวัติก่อนหากต้องการคำนวณใหม่)`)
+      }
+      const { data: freshAssets, error: assetErr } = await fetchAll(() => supabase.from('company_assets').select('id, status'))
+      if (assetErr) throw assetErr
+      const liveIds = new Set(freshAssets.filter((a) => a.status !== 'disposed').map((a) => a.id))
+      if (depreciationRows.some((r) => !liveIds.has(r.asset.id))) {
+        await loadData()
+        throw new Error('มีสินทรัพย์ถูกจำหน่ายหรือลบไปแล้ว ยังไม่ได้บันทึก กรุณาตรวจยอดใหม่แล้วบันทึกอีกครั้ง')
       }
       const totalDepr = Math.round(deprTotals.periodDepr * 100) / 100
       const jvLines = buildDepreciationJournalLines(depreciationRows)
@@ -1251,6 +1267,19 @@ export default function AssetManagementPage() {
       {/* ==================================================================== */}
       {/* MODAL: BUY NEW ASSET VIA EXPENSE (สร้างค่าใช้จ่าย EXP)              */}
       {/* ==================================================================== */}
+      {disposingAsset && (
+        <AssetDisposalModal
+          asset={disposingAsset}
+          postings={postings}
+          accounts={coaAccounts}
+          onClose={() => setDisposingAsset(null)}
+          onDone={(jvNo) => {
+            setDisposingAsset(null)
+            toast(`จำหน่ายสินทรัพย์แล้ว ลงบัญชีเลขที่ ${jvNo}`, 'success')
+            loadData()
+          }}
+        />
+      )}
       <AssetPurchaseExpenseModal
         isOpen={showBuyAssetExpModal}
         onClose={() => setShowBuyAssetExpModal(false)}

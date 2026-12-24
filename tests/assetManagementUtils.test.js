@@ -7,6 +7,7 @@ import {
   calcMonthsUsed,
   canRepostPeriod,
   buildDepreciationJournalLines,
+  computeAssetDisposal,
 } from '../src/lib/assetManagementUtils.js'
 
 test('generateAssetCode matches AST-YYYYMM-XXX', () => {
@@ -57,6 +58,24 @@ test('an opening asset counts from the day after its opening date, not from firs
   assert.equal(now.netBookValue, 20001)
   assert.equal(computePeriodDepreciation(asset, '2025-01-01', '2025-12-31').periodDepreciation, 0)
   assert.equal(computePeriodDepreciation(asset, '2028-01-01', '2028-12-31').periodDepreciation, 0)
+})
+
+test('computeAssetDisposal books only the depreciation that is not posted yet', () => {
+  const asset = { purchase_cost: 100001, salvage_value: 1, useful_life_years: 5, start_use_date: '2024-01-01', created_at: '2024-01-05T00:00:00Z' }
+  const postings = [
+    { period_start: '2024-01-01', period_end: '2024-12-31', status: 'posted', created_at: '2025-01-02T00:00:00Z' },
+    { period_start: '2025-01-01', period_end: '2025-12-31', status: 'cancelled', created_at: '2026-01-02T00:00:00Z' },
+  ]
+  assert.deepEqual(computeAssetDisposal(asset, postings, '2025-12-31', 70000), {
+    cost: 100001, postedAccumulated: 20000, catchUp: 20000, netBookValue: 60001, result: 9999, postingCount: 1,
+  })
+  assert.equal(computeAssetDisposal(asset, postings, '2025-12-31').result, -60001)
+  // registered after the posting: that posting did not include it
+  assert.equal(computeAssetDisposal({ ...asset, created_at: '2025-06-01T00:00:00Z' }, postings, '2025-12-31').postedAccumulated, 0)
+  // opening amount is already in the ledger
+  const opening = { ...asset, brought_forward_depreciation: 40000, brought_forward_date: '2025-12-31', created_at: '2026-01-05T00:00:00Z' }
+  const o = computeAssetDisposal(opening, postings, '2026-12-31')
+  assert.deepEqual([o.postedAccumulated, o.catchUp, o.netBookValue], [40000, 20000, 40001])
 })
 
 test('buildDepreciationJournalLines posts to the accounts of each asset and balances', () => {

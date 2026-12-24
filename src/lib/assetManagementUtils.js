@@ -139,7 +139,7 @@ export function computePeriodDepreciation(asset, periodStart, periodEnd) {
       openingNbv: round2(Math.max(0, cost - broughtForward)),
       periodDepreciation: 0,
       totalAccumulated: round2(broughtForward),
-      netBookValue: round2(Math.max(0, cost - broughtForward)),
+      netBookValue: asset?.status === 'disposed' ? 0 : round2(Math.max(0, cost - broughtForward)),
     }
   }
 
@@ -165,6 +165,23 @@ export function computePeriodDepreciation(asset, periodStart, periodEnd) {
     totalAccumulated,
     netBookValue,
   }
+}
+
+/**
+ * Amounts of a disposal on `date`. Posted depreciation = the opening amount plus this asset's share of every active posting
+ * made since it was registered; the catch-up is what is still missing up to the disposal date. result > 0 is a gain.
+ */
+export function computeAssetDisposal(asset, postings = [], date, proceeds = 0) {
+  const live = { ...asset, status: 'in_use' }
+  const active = postings.filter((p) => p.status !== 'cancelled')
+  const posted = active
+    .filter((p) => !asset.created_at || !p.created_at || new Date(p.created_at) >= new Date(asset.created_at))
+    .reduce((sum, p) => sum + computePeriodDepreciation(live, p.period_start, p.period_end).periodDepreciation, 0)
+  const postedAccumulated = round2(Math.max(0, Number(asset.brought_forward_depreciation) || 0) + posted)
+  const { cost, totalAccumulated } = computePeriodDepreciation(live, asset.start_use_date || asset.purchase_date || date, date)
+  const catchUp = Math.max(0, round2(totalAccumulated - postedAccumulated))
+  const netBookValue = round2(cost - postedAccumulated - catchUp)
+  return { cost, postedAccumulated, catchUp, netBookValue, result: round2(proceeds - netBookValue), postingCount: active.length }
 }
 
 /** Journal lines of one posting: one debit per depreciation account, one credit per accumulated account. */

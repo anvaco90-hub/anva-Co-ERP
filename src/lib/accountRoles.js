@@ -14,6 +14,7 @@ export const ROLE_DEFS = [
   { key: 'employee_advance_payable', label: 'เงินสำรองจ่ายพนักงานรอคืน', category: 'Liability', defaultCode: '2165-01', phase: 1 },
   { key: 'retention_payable', label: 'เงินประกันผลงานค้างจ่าย', category: 'Liability', defaultCode: '2140-02', phase: 1 },
   { key: 'default_expense', label: 'บัญชีค่าใช้จ่ายเริ่มต้น', category: 'Expense', defaultCode: '5270-01', phase: 1 },
+  { key: 'office_supplies_expense', label: 'วัสดุใช้สำนักงาน (เบิกจากสโตร์)', category: 'Expense', defaultCode: '5270-01', phase: 2 },
   { key: 'ar_trade', label: 'ลูกหนี้การค้า', category: 'Asset', defaultCode: '1130-01', phase: 2 },
   { key: 'wht_receivable', label: 'ภาษีถูกหัก ณ ที่จ่าย', category: 'Asset', defaultCode: '1160-01', phase: 2 },
   { key: 'output_vat', label: 'ภาษีขาย', category: 'Liability', defaultCode: '2130-03', phase: 2 },
