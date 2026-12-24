@@ -1,0 +1,105 @@
+/* transform-origin of an SVG element is 0 0 of its own group, so each moving part is drawn around that point */
+.login-scene { --mx: 0; --my: 0; }
+.login-scene .ls-far,
+.login-scene .ls-mid,
+.login-scene .ls-near { transition: transform 300ms ease-out; }
+.login-scene .ls-far { transform: translate(calc(var(--mx) * -6px), calc(var(--my) * -4px)); }
+.login-scene .ls-mid { transform: translate(calc(var(--mx) * -11px), 0); }
+.login-scene .ls-near { transform: translate(calc(var(--mx) * -17px), 0); }
+
+.ls-hit { cursor: pointer; }
+.ls-hit:hover { filter: brightness(1.06) saturate(1.1); }
+.ls-sun { cursor: grab; touch-action: none; }
+.ls-sun:active { cursor: grabbing; }
+.ls-sky-stop { transition: stop-color 700ms; }
+.ls-stars, .ls-dark { transition: opacity 700ms; }
+.ls-window, .ls-panel { transition: fill 250ms; }
+
+/* always moving */
+.ls-cloud { animation: ls-drift 50s ease-in-out infinite alternate; }
+.ls-star { animation: ls-twinkle 4s ease-in-out infinite; }
+.ls-bulb { animation: ls-twinkle 1.6s ease-in-out infinite; }
+.ls-blades { animation: ls-spin 5s linear infinite; }
+.ls-balloon { animation: ls-balloon 26s ease-in-out infinite alternate; }
+.ls-flame { animation: ls-twinkle 0.5s ease-in-out infinite; }
+.ls-truck { transform: translateX(300px); animation: ls-truck 26s linear infinite; }
+.ls-boat { transform: translateX(560px); animation: ls-boat 34s ease-in-out infinite alternate; }
+.ls-shine { animation: ls-shine 5s ease-in-out infinite alternate; }
+.ls-shine.is-back { animation-direction: alternate-reverse; }
+.ls-power { stroke-dasharray: 3 15; animation: ls-power 1.4s linear infinite; }
+.ls-power.is-fast { animation-duration: 0.45s; }
+.ls-jet { stroke-dasharray: 16 10; animation: ls-jet 0.7s linear infinite; }
+.ls-lantern { animation: ls-lantern 23s linear infinite; }
+.ls-load { transform: translateY(438px); animation: ls-sway 4s ease-in-out infinite alternate; }
+
+/* form moods */
+.ls-cover { transform: translateX(-260px) scale(0.5); opacity: 0; transition: transform 550ms cubic-bezier(0.3, 1.2, 0.6, 1), opacity 350ms; }
+.ls-cover.is-password { transform: none; opacity: 1; }
+.ls-cover.is-peek { transform: translateX(150px); opacity: 1; }
+.ls-load.is-busy { animation: ls-hoist 1.7s ease-in-out infinite; }
+.is-outage .ls-blades { animation-play-state: paused; }
+.ls-outage { animation: ls-flicker 700ms steps(1); }
+
+/* one shot, on click */
+.ls-boost, .ls-balloon-jump, .ls-hop, .ls-boat-spin, .ls-tree, .ls-panel-jump { transform: none; }
+.is-played .ls-boost { animation: ls-boost 5s cubic-bezier(0.1, 0.6, 0.3, 1); }
+.is-played .ls-balloon-jump { animation: ls-balloon-jump 4s ease-in-out; }
+.is-played .ls-hop { animation: ls-hop 600ms ease-out; }
+.is-played .ls-boat-spin { animation: ls-boat-spin 1.3s ease-in-out; }
+.is-played .ls-tree { animation: ls-tree 700ms ease-in-out; }
+.is-played .ls-panel-jump { animation: ls-panel-jump 500ms ease-out backwards; }
+.ls-drop, .ls-bird, .ls-leaf, .ls-honk, .ls-ring, .ls-fish, .ls-spark { opacity: 0; }
+.ls-drop, .ls-bird, .ls-leaf { pointer-events: none; }
+.is-played .ls-drop { animation: ls-drop 800ms linear 5; }
+.is-played .ls-bird { animation: ls-bird 2.4s ease-in; }
+.is-played .ls-leaf { animation: ls-leaf 1.3s ease-in; }
+.is-played .ls-honk { animation: ls-honk 1.4s ease-out; }
+.ls-ring { animation: ls-ring 1s ease-out; }
+.ls-fish { animation: ls-fish 900ms linear; }
+.ls-floor { animation: ls-floor 450ms 750ms cubic-bezier(0.34, 1.5, 0.64, 1) backwards; }
+.ls-load.is-drop { animation: ls-load-drop 1.5s ease-in-out, ls-sway 4s 1.5s ease-in-out infinite alternate; }
+.ls-spark { animation: ls-spark 1.3s ease-out 2; }
+
+.ls-rain { position: absolute; top: -40px; width: 2px; height: 24px; background: #EAF9FB; opacity: 0.5; pointer-events: none; animation: ls-rain 0.8s linear infinite; }
+
+.login-shake { animation: ls-shake 420ms ease-in-out; }
+.login-card-in { animation: ls-card-in 520ms ease-out backwards; }
+
+@keyframes ls-drift { from { transform: translateX(-60px); } to { transform: translateX(110px); } }
+@keyframes ls-twinkle { 50% { opacity: 0.3; } }
+@keyframes ls-spin { to { transform: rotate(360deg); } }
+@keyframes ls-boost { to { transform: rotate(3600deg); } }
+@keyframes ls-balloon { from { transform: translate(-60px, 20px); } 50% { transform: translate(90px, -24px); } to { transform: translate(230px, 14px); } }
+@keyframes ls-balloon-jump { 45% { transform: translate(40px, -190px) rotate(6deg); } }
+@keyframes ls-truck { from { transform: translateX(-120px); } to { transform: translateX(1320px); } }
+@keyframes ls-hop { 30% { transform: translateY(-20px) rotate(-5deg); } 60% { transform: translateY(0); } 78% { transform: translateY(-7px); } }
+@keyframes ls-honk { 15%, 75% { opacity: 1; transform: translateY(-6px); } }
+@keyframes ls-boat { from { transform: translateX(340px) rotate(-2deg); } 50% { transform: translateX(600px) rotate(2deg); } to { transform: translateX(860px) rotate(-2deg); } }
+@keyframes ls-boat-spin { 40% { transform: translateY(-64px) rotate(200deg); } 80% { transform: translateY(6px) rotate(360deg); } 100% { transform: rotate(360deg); } }
+@keyframes ls-shine { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
+@keyframes ls-power { to { stroke-dashoffset: -18; } }
+@keyframes ls-jet { to { stroke-dashoffset: -26; } }
+@keyframes ls-lantern { from { transform: translate(0, 0); opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } to { transform: translate(70px, -720px) scale(0.6); opacity: 0; } }
+@keyframes ls-sway { from { transform: translateY(438px) rotate(-1.5deg); } to { transform: translateY(438px) rotate(1.5deg); } }
+@keyframes ls-hoist { 0% { transform: translateY(626px); opacity: 0; } 12% { opacity: 1; } 85%, 100% { transform: translateY(var(--drop)); } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ls-load-drop { from { transform: translateY(440px); } 50%, 60% { transform: translateY(var(--drop)); } to { transform: translateY(438px) rotate(-1.5deg); } }
+@keyframes ls-floor { from { transform: translateY(-26px); opacity: 0; } }
+@keyframes ls-spark { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-80px) scale(0.3); opacity: 0; } }
+@keyframes ls-tree { 20%, 60% { transform: rotate(-7deg); } 40%, 80% { transform: rotate(7deg); } }
+@keyframes ls-leaf { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(16px, 40px) rotate(180deg); } }
+@keyframes ls-bird { 0% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(150px, -260px) scale(0.6); } }
+@keyframes ls-panel-jump { 40% { transform: translateY(-13px); } }
+@keyframes ls-drop { 0% { opacity: 0.95; transform: none; } 100% { opacity: 0; transform: translateY(230px); } }
+@keyframes ls-ring { from { opacity: 1; transform: scale(0.2); } to { opacity: 0; transform: scale(1.5); } }
+@keyframes ls-fish { 0% { opacity: 1; transform: translate(34px, 0) rotate(60deg); } 50% { opacity: 1; transform: translate(0, -74px) rotate(0); } 98% { opacity: 1; transform: translate(-34px, 0) rotate(-60deg); } }
+@keyframes ls-flicker { 0% { opacity: 0; } 20% { opacity: 0.5; } 35% { opacity: 0.05; } 55% { opacity: 0.5; } 70% { opacity: 0.15; } }
+@keyframes ls-rain { to { transform: translate(-50px, 115vh); } }
+@keyframes ls-shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+@keyframes ls-card-in { from { opacity: 0; transform: translateY(16px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-scene *,
+  .login-shake,
+  .login-card-in { animation: none !important; transition: none !important; }
+  .ls-rain { display: none; }
+}

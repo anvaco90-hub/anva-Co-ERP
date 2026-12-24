@@ -30,6 +30,8 @@ export function buildMonthlyJobCostRows({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  taxReceipts = [],
+  creditNotes = [],
   lotUsage = [],
   stockIns = [],
 }) {
@@ -63,6 +65,23 @@ export function buildMonthlyJobCostRows({
     if (!matchesYearMonth(inv.issue_date || inv.created_at, year, month)) continue
     const row = map.get(inv.project_id)
     if (row) row.revenue = round2(row.revenue + Number(inv.total_amount || 0))
+  }
+
+  // a cash sale is a receipt without a BL; the receipt of a BL only collects revenue counted above
+  for (const rc of taxReceipts || []) {
+    if (!rc?.project_id || rc.billing_id || isCancelled(rc.status)) continue
+    if (!matchesYearMonth(rc.issue_date || rc.created_at, year, month)) continue
+    const row = map.get(rc.project_id)
+    if (row) row.revenue = round2(row.revenue + Number(rc.total_amount || 0))
+  }
+
+  // a credit note lowers revenue in the month it is issued, not the month of its invoice.
+  // It must name a BL (invoice_id) or a cash sale (tax_receipt_id), the two sources of revenue above.
+  for (const cn of creditNotes || []) {
+    if (!cn?.project_id || !(cn.invoice_id || cn.tax_receipt_id) || isCancelled(cn.status)) continue
+    if (!matchesYearMonth(cn.issue_date || cn.created_at, year, month)) continue
+    const row = map.get(cn.project_id)
+    if (row) row.revenue = round2(row.revenue - Number(cn.total_amount || 0))
   }
 
   for (const po of purchaseOrders || []) {
@@ -118,7 +137,7 @@ export function buildMonthlyJobCostRows({
     r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost)
     r.grossProfit = round2(r.revenue - r.totalCost)
     r.marginPct = r.revenue > 0 ? round2((r.grossProfit / r.revenue) * 100) : 0
-    if (r.revenue > 0 || r.totalCost !== 0 || r.storeNetCost !== 0) {
+    if (r.revenue !== 0 || r.totalCost !== 0 || r.storeNetCost !== 0) {
       rows.push(r)
     }
   }
@@ -135,6 +154,8 @@ export function buildMonthlyTrendForProject({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  taxReceipts = [],
+  creditNotes = [],
   lotUsage = [],
   stockIns = [],
 }) {
@@ -152,6 +173,8 @@ export function buildMonthlyTrendForProject({
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      taxReceipts,
+      creditNotes,
       lotUsage,
       stockIns,
     })

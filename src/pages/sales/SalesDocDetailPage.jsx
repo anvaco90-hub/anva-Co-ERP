@@ -13,7 +13,7 @@ import { DOC_META, docNo, docStatus, partyOf, statusGroup } from '../../componen
 import { usePaymentAccounts } from '../../components/usePaymentAccounts'
 import { accountNameByCode } from '../../lib/paymentAccountOptions'
 import { fetchDocChain, fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
-import { docTitles, effectiveVatPoint, printTitle } from '../../lib/salesDocuments'
+import { docTitles, effectiveVatPoint, pickDocJournal, printTitle } from '../../lib/salesDocuments'
 import { inferQuotationTaxType } from '../../lib/tax'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
@@ -105,11 +105,9 @@ export default function SalesDocDetailPage({ docType }) {
         ? supabase.from('journal_entries').select('entry_no, accounting_status').eq('id', data.journal_entry_id).maybeSingle()
         : supabase
             .from('journal_entries')
-            .select('entry_no, accounting_status')
+            .select('entry_no, accounting_status, reference_type, reference_id, description')
             .or(no ? `reference_id.eq.${data.id},description.ilike.%${no}%` : `reference_id.eq.${data.id}`)
             .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle()
       const [c, its, j] = await Promise.all([fetchDocChain(docType, id), fetchDocItems(docType, data), jvQuery])
       const supp = await fetchQuotationSupplementalDetails({
         quotation: c.quotation,
@@ -121,7 +119,7 @@ export default function SalesDocDetailPage({ docType }) {
       setChain(c)
       setItems(its)
       setQtDetails(supp)
-      setJv(j.data || null)
+      setJv(Array.isArray(j.data) ? pickDocJournal(j.data, docType, data.id) : j.data || null)
     } catch (e) {
       setError(e.message)
     }
@@ -194,7 +192,9 @@ export default function SalesDocDetailPage({ docType }) {
       : items
   const displayTaxType = doc.tax_type || (qt ? inferQuotationTaxType(qt) : 'vat_excluded')
   const displaySaleType = doc.sale_type || qt?.type || ''
-  const displayVatPoint = docType === 'INV' && !doc.billing_id ? 'inv' : effectiveVatPoint(blDoc || doc)
+  // a cash sale has no BL: its INV, and a credit note on that INV, carry the VAT at the INV
+  const cashSaleCn = docType === 'CN' && doc.tax_receipt_id && !doc.invoice_id
+  const displayVatPoint = cashSale || cashSaleCn ? 'inv' : effectiveVatPoint(blDoc || doc)
   const fullAddress = [
     party.customer_address,
     qt?.customer_postal_code && !String(party.customer_address || '').includes(qt.customer_postal_code) ? qt.customer_postal_code : '',

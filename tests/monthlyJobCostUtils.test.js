@@ -133,3 +133,48 @@ test('direct stock-in journals add to the project purchase cost', () => {
   assert.equal(p1.poCost, 700)
   assert.equal(p1.totalCost, 700)
 })
+
+test('credit notes reduce revenue in the month they are issued; cancelled ones do not', () => {
+  const data = {
+    ...sampleData,
+    purchaseOrders: [],
+    expenses: [],
+    stockIssues: [],
+    stockAdjustments: [],
+    creditNotes: [
+      { project_id: 'p1', invoice_id: 'bl1', issue_date: '2026-03-20', total_amount: 1070, status: 'ออกแล้ว' },
+      { project_id: 'p1', invoice_id: 'bl1', issue_date: '2026-03-21', total_amount: 500, status: 'ยกเลิก' },
+      { project_id: 'p1', invoice_id: 'bl1', issue_date: '2026-05-02', total_amount: 2000, status: 'ออกแล้ว' },
+      // not linked to any sale: nothing counted to take it off
+      { project_id: 'p1', invoice_id: null, issue_date: '2026-03-22', total_amount: 300, status: 'ออกแล้ว' },
+    ],
+  }
+  assert.equal(buildMonthlyJobCostRows({ ...data, month: 3 })[0].revenue, 98930)
+  // a month with only a credit note still has a row, with negative revenue
+  assert.equal(buildMonthlyJobCostRows({ ...data, month: 5 })[0]?.revenue, -2000)
+
+  const trend = buildMonthlyTrendForProject({ ...data, projectId: 'p1' })
+  assert.equal(trend[2].revenue, 98930)
+  assert.equal(trend[4].grossProfit, -2000)
+  // the 12 months add up to the whole year
+  assert.equal(trend.reduce((s, m) => s + m.revenue, 0), buildMonthlyJobCostRows(data)[0].revenue)
+})
+
+test('a cash sale (receipt without a BL) is revenue in its month, less its credit note', () => {
+  const rows = (month) => buildMonthlyJobCostRows({
+    year: 2026,
+    month,
+    projects: sampleData.projects,
+    salesInvoices: [{ project_id: 'p1', issue_date: '2026-03-15', total_amount: 100000, status: 'เก็บเงินแล้ว' }],
+    taxReceipts: [
+      { project_id: 'p1', billing_id: null, issue_date: '2026-03-16', total_amount: 10700, status: 'ออกแล้ว' },
+      { project_id: 'p1', billing_id: null, issue_date: '2026-03-17', total_amount: 900, status: 'ยกเลิก' },
+      // the receipt of a BL: that revenue is already counted from the BL
+      { project_id: 'p1', billing_id: 'bl1', issue_date: '2026-03-18', total_amount: 100000, status: 'ออกแล้ว' },
+    ],
+    creditNotes: [{ project_id: 'p1', invoice_id: null, tax_receipt_id: 'iv1', issue_date: '2026-04-02', total_amount: 1070, status: 'ออกแล้ว' }],
+  })
+  assert.equal(rows(3)[0].revenue, 110700)
+  assert.equal(rows(4)[0].revenue, -1070)
+  assert.equal(rows('ALL')[0].revenue, 109630)
+})

@@ -17,7 +17,7 @@ const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 const live = (rows = []) => rows.filter((r) => !isCancelledStatus(r?.status))
 const sum = (rows, f) => r2(rows.reduce((s, r) => s + (Number(f(r)) || 0), 0))
 // subtotal defaults to 0 in the DB (POForm never writes it), so 0 means "not filled" and the total less VAT is used
-const preVat = (d) => Number(d?.subtotal) || Number(d?.after_discount) || (Number(d?.grand_total) || Number(d?.total_amount) || 0) - Number(d?.vat_amount || 0)
+export const preVat = (d) => Number(d?.subtotal) || Number(d?.after_discount) || (Number(d?.grand_total) || Number(d?.total_amount) || 0) - Number(d?.vat_amount || 0)
 
 export const COST_BUCKETS = [
   ['materials', 'ค่าของ / วัสดุ'],
@@ -235,10 +235,12 @@ export function buildJobCostSheet({
   // active credit notes cut revenue (GL Dr revenue); only cash/bank refunds take back money already received
   const liveCns = live(creditNotes)
   const refunds = liveCns.filter((c) => c.refund_method === 'cash' || c.refund_method === 'bank')
+  // without a BL (invoice_id) it belongs to a cash sale: not in the contract, so only its refund counts
+  const billCns = liveCns.filter((c) => c.invoice_id)
   const credited = {
-    count: liveCns.length,
-    subtotal: sum(liveCns, (c) => c.subtotal),
-    total: sum(liveCns, (c) => c.total_amount),
+    count: billCns.length,
+    subtotal: sum(billCns, (c) => c.subtotal),
+    total: sum(billCns, (c) => c.total_amount),
     refunded: sum(refunds, (c) => c.subtotal),
   }
 

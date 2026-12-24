@@ -31,6 +31,18 @@ export function printTitle(docType, doc, chain) {
   return docTitles(effectiveVatPoint(bl)).inv
 }
 
+/**
+ * A document's own journal among the ones that name it (newest first), never a reversal. Receipt and credit
+ * note journals name the BL too, and a credit note's reference is its invoice, so BL and INV match on type
+ * and id; old journals without a reference are the fallback.
+ */
+export function pickDocJournal(journals, docType, docId) {
+  const rows = (journals || []).filter((j) => !String(j.description || '').startsWith('กลับรายการ'))
+  if (docType === 'CN') return rows[0] || null
+  const type = docType === 'BL' ? 'INV' : 'RC'
+  return rows.find((j) => j.reference_type === type && j.reference_id === docId) || rows.find((j) => !j.reference_id) || null
+}
+
 export function revenueAccountCode(quotationType, roleCodes = {}) {
   return quotationType === 'product' ? roleCodes?.revenue_product || '4120-01' : roleCodes?.revenue_project || '4110-02'
 }

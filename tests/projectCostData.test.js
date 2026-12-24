@@ -48,7 +48,7 @@ test('list totals match the project sheet, grouped per project', async () => {
     purchase_orders: [{ id: 'po1', project_id: 'p1', status: 'open', subtotal: 100 }, { id: 'po2', project_id: 'p2', status: 'open', subtotal: 7 }],
     expenses: [{ id: 'e1', project_id: 'p1', subtotal: 50 }],
     daily_labor_lines: [{ id: 'l1', project_id: 'p2', amount: 30, daily_labor_sheets: { status: 'จ่ายแล้ว' } }],
-    credit_notes: [{ id: 'c1', project_id: 'p1', status: 'ออกแล้ว', subtotal: 20 }],
+    credit_notes: [{ id: 'c1', project_id: 'p1', invoice_id: 'b1', status: 'ออกแล้ว', subtotal: 20 }],
     payroll_entries: [{ id: 'w1', project_id: 'p3', status: 'paid', gross_pay: 40, ssf_employer: 2 }],
     journal_entries: [{ id: 'j1', project_id: 'p3', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 5 }] }],
     // p2 used one unit of a lot that p1's PO bought: p2 pays, p1 is credited
