@@ -16,9 +16,10 @@ import { normalizeTaxId } from '../../lib/companyProfile'
 import { isValidTaxId } from '../../lib/whtPayee'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
+import { Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
+import { DetailHeader } from '../../components/common/DetailSplit'
 import { localToday } from '../../lib/dates'
 
 let employeeHistoryTableUnavailable = false
@@ -223,20 +224,13 @@ export default function EmployeeDetailModal({
 
   return (
     <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-[#1E88E5]" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              {isNew ? 'เพิ่มข้อมูลพนักงานใหม่' : `ประวัติพนักงาน: ${employee.full_name}`}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div className="px-4 pt-4">
+          <DetailHeader
+            icon={UserCheck}
+            title={isNew ? 'เพิ่มข้อมูลพนักงานใหม่' : 'ประวัติพนักงาน'}
+            no={isNew ? null : employee.full_name}
+            onClose={onClose}
+          />
         </div>
 
         <form onSubmit={handleSave} className="p-4 space-y-3 text-sm">

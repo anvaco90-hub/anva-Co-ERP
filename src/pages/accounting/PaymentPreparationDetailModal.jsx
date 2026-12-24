@@ -1,5 +1,6 @@
 import { CreditCard, Paperclip } from 'lucide-react'
-import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
+import DetailModal from '../../components/common/DetailModal'
+import { DetailSplit } from '../../components/common/DetailSplit'
 import StatusBadge from '../../components/common/StatusBadge'
 import { FileLink } from '../../components/R2Image'
 import { baht } from '../../lib/projects'
@@ -16,19 +17,24 @@ export default function PaymentPreparationDetailModal({ doc, actions, onClose })
   const approved = doc.approved_by_list || []
   return (
     <DetailModal icon={CreditCard} kind="ใบเตรียมจ่าย" no={doc.pay_no} status={<StatusBadge group={STATUS_GROUP[doc.status] || 'draft'} label={doc.status} />} actions={actions} onClose={onClose}>
-      <DetailSection title="ข้อมูลการจ่าย" columns={2}>
-        <DetailRow stacked label="ผู้รับเงิน">{doc.recipient_name || '-'}</DetailRow>
-        <DetailRow stacked label="บัญชีรับเงิน">{[doc.bank_name, doc.bank_account_no, doc.bank_account_name].filter(Boolean).join(' · ') || '-'}</DetailRow>
-        <DetailRow stacked label="วันที่จ่าย">{formatThaiDate(doc.pay_date)}</DetailRow>
-        <DetailRow stacked label="รูปแบบ">{MODE(doc)}</DetailRow>
-        <DetailRow stacked label="ผู้จัดเตรียม">{doc.prepared_by || '-'}</DetailRow>
-        <DetailRow stacked label="ผู้ขออนุมัติ">{doc.requested_by || '-'}</DetailRow>
-        <DetailRow stacked label="อนุมัติแล้ว" span="sm:col-span-2">
-          {approved.join(', ') || 'ยังไม่มี'} ({approved.length}/{(doc.approvers || []).length || 1} คน)
-        </DetailRow>
-        <DetailRow stacked label="สาเหตุที่ขออนุมัติ" span="sm:col-span-2">{doc.request_reason || '-'}</DetailRow>
-        {doc.notes && <DetailRow stacked label="หมายเหตุ" span="sm:col-span-2">{doc.notes}</DetailRow>}
-      </DetailSection>
+      <DetailSplit
+        info={[
+          ['ผู้รับเงิน', doc.recipient_name || '-'],
+          ['บัญชีรับเงิน', [doc.bank_name, doc.bank_account_no, doc.bank_account_name].filter(Boolean).join(' · ') || '-'],
+          ['วันที่จ่าย', formatThaiDate(doc.pay_date)],
+          ['รูปแบบ', MODE(doc)],
+          ['ผู้จัดเตรียม', doc.prepared_by || '-'],
+          ['ผู้ขออนุมัติ', doc.requested_by || '-'],
+          ['อนุมัติแล้ว', `${approved.join(', ') || 'ยังไม่มี'} (${approved.length}/${(doc.approvers || []).length || 1} คน)`],
+          ['สาเหตุที่ขอ', doc.request_reason || '-'],
+          doc.notes && ['หมายเหตุ', doc.notes],
+        ]}
+        amounts={[
+          { label: 'ยอดตั้งเบิก', value: baht(doc.total_gross) },
+          { label: 'หัก ณ ที่จ่าย', value: baht(doc.total_wht) },
+          { label: 'ยอดโอนสุทธิ', value: baht(doc.net_amount), total: true },
+        ]}
+      />
       <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead text-xs">
@@ -54,11 +60,6 @@ export default function PaymentPreparationDetailModal({ doc, actions, onClose })
           </tbody>
         </table>
       </div>
-      <DetailSection title="สรุปยอดเงิน" className="sm:ml-auto sm:w-full sm:max-w-xs">
-        <DetailRow label="ยอดตั้งเบิก">{baht(doc.total_gross)}</DetailRow>
-        <DetailRow label="หัก ณ ที่จ่าย">{baht(doc.total_wht)}</DetailRow>
-        <DetailRow strong label="ยอดโอนสุทธิ">{baht(doc.net_amount)}</DetailRow>
-      </DetailSection>
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {files.map((f, i) => (

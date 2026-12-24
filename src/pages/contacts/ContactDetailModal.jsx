@@ -3,8 +3,8 @@ import { useState, useEffect } from 'react'
 import { rowClick } from '../../lib/rowClick'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  X, Building2, User, CreditCard, MapPin, Mail, Phone, FileText,
-  Printer, ExternalLink, Calendar, CheckCircle2, Clock, Package, Edit3
+  Building2, User, Mail, Phone, FileText,
+  Printer, ExternalLink, Calendar, CheckCircle2, Package, Edit3
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
@@ -12,6 +12,7 @@ import { formatThaiDate } from '../../lib/accounting'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 
 export default function ContactDetailModal({ contact, onClose, onEdit }) {
   const navigate = useNavigate()
@@ -78,69 +79,21 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
       <Modal onClose={onClose} size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
           
           {/* Header */}
-          <div className="flex flex-wrap items-center justify-between border-b border-slate-200 bg-slate-900 px-6 py-4 text-white gap-3 dark:border-slate-700">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="rounded-xl bg-white/10 p-2.5 text-hivis dark:bg-slate-900">
-                {contact.entity_type === 'individual' ? <User className="h-6 w-6" /> : <Building2 className="h-6 w-6" />}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-bold text-base sm:text-lg text-white truncate max-w-md">
-                    {businessName}
-                  </h3>
-                  {contact.contact_code && (
-                    <span className="font-mono text-sm font-semibold text-hivis">
-                      {contact.contact_code}
-                    </span>
-                  )}
-                  {contact.is_customer && (
-                    <span className="rounded-md bg-sky-500/30 text-sky-200 border border-sky-400/40 px-2 py-0.5 text-xs font-semibold">
-                      ลูกค้า
-                    </span>
-                  )}
-                  {contact.is_vendor && (
-                    <span className="rounded-md bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 px-2 py-0.5 text-xs font-semibold">
-                       ผู้จำหน่าย
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-2 dark:text-slate-500">
-                  <span>เลขผู้เสียภาษี: <b className="font-mono text-slate-200">{taxId}</b></span>
-                  <span>·</span>
-                  <span>{branchText}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowEnvelopeModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] transition cursor-pointer"
-                title="พิมพ์หน้าจ่าซองจดหมายถึงคู่ค้ารายนี้"
-              >
-                <Printer className="h-3.5 w-3.5 text-hivis" />
-                <span>พิมพ์จ่าหน้าซอง</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose()
-                  onEdit(contact)
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] transition cursor-pointer"
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-                <span>แก้ไข</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer dark:text-slate-500"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+          <div className="px-4 pt-4">
+            <DetailHeader
+              icon={contact.entity_type === 'individual' ? User : Building2}
+              title={businessName}
+              no={contact.contact_code}
+              subIcon={FileText}
+              sub={`เลขผู้เสียภาษี: ${taxId} · ${branchText}`}
+              onClose={onClose}
+              badges={
+                <>
+                  {contact.is_customer && <StatusBadge group="progress" label="ลูกค้า" />}
+                  {contact.is_vendor && <StatusBadge group="success" label="ผู้จำหน่าย" />}
+                </>
+              }
+            />
           </div>
 
           {contact.is_active === false && (
@@ -148,26 +101,6 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               คู่ค้ารายนี้ถูกระงับใช้งาน · ไม่แสดงในช่องเลือกของเอกสารใหม่ (ใบเสนอราคาแสดงเป็นสีแดง)
             </div>
           )}
-          {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-200 bg-slate-50/70 p-3 text-sm gap-2 dark:bg-slate-800/60 dark:border-slate-700">
-            <div className="px-3 border-r border-slate-200 dark:border-slate-700">
-              <div className="text-xs text-slate-500 dark:text-slate-400">ใบเสนอราคาที่ออก (QT)</div>
-              <div className="font-bold text-sm text-sky-800">{quotations.length} ใบ</div>
-            </div>
-            <div className="px-3 border-r border-slate-200 dark:border-slate-700">
-              <div className="text-xs text-slate-500 dark:text-slate-400">มูลค่าเสนอราคารวม</div>
-              <div className="font-bold text-sm text-sky-900">{baht(totalQuotationValue)} บ.</div>
-            </div>
-            <div className="px-3 border-r border-slate-200 dark:border-slate-700">
-              <div className="text-xs text-slate-500 dark:text-slate-400">ใบสั่งซื้อที่สั่ง (PO)</div>
-              <div className="font-bold text-sm text-emerald-800">{pos.length} ใบ</div>
-            </div>
-            <div className="px-3">
-              <div className="text-xs text-slate-500 dark:text-slate-400">มูลค่าสั่งซื้อรวม</div>
-              <div className="font-bold text-sm text-emerald-900">{baht(totalPoValue)} บ.</div>
-            </div>
-          </div>
-
           {/* Tab Navigation */}
           <div className="border-b border-slate-200 px-6 pt-3 bg-white flex items-center gap-4 text-sm font-bold dark:bg-slate-900 dark:border-slate-700">
             <button
@@ -208,124 +141,29 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
           </div>
 
           {/* Tab Content */}
-          <div className="flex-1 overflow-y-auto p-6 text-sm sm:text-sm">
+          <div className="flex-1 overflow-y-auto p-4 text-sm">
             {activeTab === 'overview' && (
-              <div className="space-y-6">
-                
-                {/* ที่อยู่และช่องทางติดต่อ */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* กล่องที่อยู่ */}
-                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
-                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
-                      <MapPin className="h-4 w-4 text-rose-500" />
-                      <span>ข้อมูลที่อยู่ (Address)</span>
-                    </div>
-
-                    <div>
-                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ที่อยู่จดทะเบียนตาม ภ.พ.20:</div>
-                      <div className="text-slate-800 mt-0.5 leading-relaxed font-medium dark:text-slate-200">
-                        {contact.registered_address || contact.address || '-'}
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ที่อยู่จัดส่งสินค้า / วางบิล:</div>
-                      <div className="text-slate-800 mt-0.5 leading-relaxed font-medium dark:text-slate-200">
-                        {contact.shipping_address || contact.registered_address || contact.address || '-'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* กล่องบุคคลผู้ประสานงาน */}
-                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
-                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
-                      <User className="h-4 w-4 text-sky-500" />
-                      <span>บุคคลผู้ประสานงาน (Contact Person)</span>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ชื่อผู้ติดต่อหลัก:</div>
-                        <div className="text-slate-900 font-bold mt-0.5 dark:text-slate-100">
-                          {contact.contact_person_name || contact.contact_person || '-'}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">เบอร์มือถือ:</div>
-                          <div className="text-slate-800 font-medium dark:text-slate-200">
-                            {contact.contact_person_mobile || contact.phone || '-'}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">เบอร์สำนักงาน:</div>
-                          <div className="text-slate-800 font-medium dark:text-slate-200">
-                            {contact.office_phone || '-'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">อีเมลส่งเอกสาร:</div>
-                        <div className="text-sky-700 font-medium">
-                          {contact.contact_person_email || contact.email || '-'}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* บัญชีธนาคาร & เงื่อนไขทางการเงิน */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* บัญชีธนาคาร */}
-                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
-                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
-                      <CreditCard className="h-4 w-4 text-emerald-600" />
-                      <span>บัญชีธนาคารสำหรับโอนจ่าย (Bank Details)</span>
-                    </div>
-
-                    {contact.bank_account_no ? (
-                      <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 p-3 text-sm space-y-1">
-                        <div className="font-bold text-emerald-950 flex items-center justify-between">
-                          <span> {contact.bank_name || 'ธนาคารพาณิชย์'}</span>
-                          <span className="font-mono text-sm">{contact.bank_account_no}</span>
-                        </div>
-                        <div className="text-emerald-800">
-                          ชื่อบัญชี: <b>{contact.bank_account_name || businessName}</b>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-sm text-slate-400 py-3 text-center dark:text-slate-500">
-                        ยังไม่มีข้อมูลบัญชีธนาคาร
-                      </div>
-                    )}
-                  </div>
-
-                  {/* เงื่อนไขทางการเงิน */}
-                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
-                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
-                      <Clock className="h-4 w-4 text-amber-500" />
-                      <span>เงื่อนไขทางการเงิน & บันทึกภายใน</span>
-                    </div>
-
-                    <div>
-                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">เครดิตเทอมการค้า:</div>
-                      <div className="text-slate-900 font-bold mt-0.5 dark:text-slate-100">
-                        {contact.credit_days ? `${contact.credit_days} วัน` : 'เงินสด / ชำระทันที'}
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">บันทึกข้อความภายใน:</div>
-                      <div className="text-slate-700 italic mt-0.5 dark:text-slate-300">
-                        {contact.notes || '-'}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
+              <DetailSplit
+                info={[
+                  ['ที่อยู่ ภ.พ.20', contact.registered_address || contact.address || '-'],
+                  ['ที่อยู่จัดส่ง / วางบิล', contact.shipping_address || contact.registered_address || contact.address || '-'],
+                  ['ผู้ติดต่อหลัก', contact.contact_person_name || contact.contact_person || '-'],
+                  ['เบอร์มือถือ', contact.contact_person_mobile || contact.phone || '-'],
+                  ['เบอร์สำนักงาน', contact.office_phone || '-'],
+                  ['อีเมลส่งเอกสาร', contact.contact_person_email || contact.email || '-'],
+                  ['บัญชีธนาคาร', contact.bank_account_no
+                    ? <>{contact.bank_name || 'ธนาคารพาณิชย์'} <span className="font-mono">{contact.bank_account_no}</span><br />ชื่อบัญชี: {contact.bank_account_name || businessName}</>
+                    : 'ยังไม่มีข้อมูลบัญชีธนาคาร'],
+                  ['เครดิตเทอม', contact.credit_days ? `${contact.credit_days} วัน` : 'เงินสด / ชำระทันที'],
+                  ['บันทึกภายใน', contact.notes || '-'],
+                ]}
+                amounts={[
+                  { label: 'ใบเสนอราคา (QT)', value: `${quotations.length} ใบ` },
+                  { label: 'มูลค่าเสนอราคา', value: baht(totalQuotationValue) },
+                  { label: 'ใบสั่งซื้อ (PO)', value: `${pos.length} ใบ`, rule: true },
+                  { label: 'มูลค่าสั่งซื้อ', value: baht(totalPoValue) },
+                ]}
+              />
             )}
 
             {/* แท็บประวัติใบเสนอราคา */}
@@ -486,6 +324,27 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 {contact.is_active !== false ? 'ใช้งานอยู่ (Active)' : 'ระงับ/ปิดการใช้งาน'}
               </b>
             </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowEnvelopeModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] transition cursor-pointer"
+                title="พิมพ์หน้าจ่าซองจดหมายถึงคู่ค้ารายนี้"
+              >
+                <Printer className="h-3.5 w-3.5 text-hivis" />
+                <span>พิมพ์จ่าหน้าซอง</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose()
+                  onEdit(contact)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] transition cursor-pointer"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                <span>แก้ไข</span>
+              </button>
             <button
               type="button"
               onClick={onClose}
@@ -493,6 +352,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
             >
               ปิดหน้าต่าง
             </button>
+            </div>
           </div>
       </Modal>
 

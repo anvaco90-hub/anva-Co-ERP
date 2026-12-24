@@ -17,7 +17,8 @@ import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import Modal from '../../components/common/Modal'
-import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
+import DetailModal from '../../components/common/DetailModal'
+import { DetailSplit } from '../../components/common/DetailSplit'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
@@ -232,23 +233,25 @@ export default function RetentionPage() {
           <DetailModal icon={ShieldCheck} kind="ค่าประกันงาน" no={r.contractor_name} onClose={() => setViewing(null)}
             status={rem && <span className={`text-sm font-semibold ${rem.level === 'due_soon' ? 'text-amber-600' : 'text-rose-600'}`}>{remLabel(rem)}</span>}
             actions={<Button onClick={() => { setViewing(null); openEdit(r) }}>แก้ไข</Button>}>
-            <DetailSection title="ข้อมูลงาน" columns={2}>
-              <DetailRow stacked label="ประเภทงาน">{r.trade_type || '-'}</DetailRow>
-              <DetailRow stacked label="ระยะรับประกัน">{r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'}</DetailRow>
-              <DetailRow stacked label="หน้างาน" span="sm:col-span-2">{r.projects?.project_code ? `${r.projects.project_code} - ${r.projects.project_name}` : r.projects?.project_name || '-'}</DetailRow>
-              <DetailRow stacked label="กำหนดจ่ายเงินประกัน">{thDate(r.release_date)}</DetailRow>
-              {r.bank_name ? <DetailRow stacked label="บัญชีรับเงิน">{r.bank_name} {r.bank_account_no || ''}</DetailRow> : <DetailRow stacked label="บัญชีรับเงิน">-</DetailRow>}
-              {r.work_detail && <DetailRow stacked label="รายละเอียดงาน" span="sm:col-span-2"><span className="block whitespace-pre-line font-normal">{r.work_detail}</span></DetailRow>}
-            </DetailSection>
-            <DetailSection title="สรุปยอดเงิน" className="sm:ml-auto sm:w-full sm:max-w-xs">
-              <DetailRow label="ยอดงานก่อน VAT">{money(c.subtotal)}</DetailRow>
-              {c.vat > 0 && <DetailRow label="VAT">{money(c.vat)}</DetailRow>}
-              {c.wht > 0 && <DetailRow label="หัก ณ ที่จ่าย">{money(c.wht)}</DetailRow>}
-              <DetailRow label="ยอดทั้งหมด">{money(c.total)}</DetailRow>
-              <DetailRow label="เงินประกัน">{money(c.retention)}</DetailRow>
-              <DetailRow label="จ่ายแล้ว">{money(b.paid)}</DetailRow>
-              <DetailRow label="คงเหลือ" strong>{money(b.left)}</DetailRow>
-            </DetailSection>
+            <DetailSplit
+              info={[
+                ['ประเภทงาน', r.trade_type || '-'],
+                ['ระยะรับประกัน', r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'],
+                ['หน้างาน', r.projects?.project_code ? `${r.projects.project_code} - ${r.projects.project_name}` : r.projects?.project_name || '-'],
+                ['กำหนดจ่ายประกัน', thDate(r.release_date)],
+                ['บัญชีรับเงิน', r.bank_name ? `${r.bank_name} ${r.bank_account_no || ''}` : '-'],
+                r.work_detail && ['รายละเอียดงาน', <span className="block whitespace-pre-line font-normal">{r.work_detail}</span>],
+              ]}
+              amounts={[
+                { label: 'ยอดงานก่อน VAT', value: baht(c.subtotal || 0) },
+                c.vat > 0 && { label: 'VAT', value: baht(c.vat) },
+                c.wht > 0 && { label: 'หัก ณ ที่จ่าย', value: baht(c.wht) },
+                { label: 'ยอดทั้งหมด', value: baht(c.total || 0) },
+                { label: 'เงินประกัน', value: baht(c.retention || 0) },
+                { label: 'จ่ายแล้ว', value: baht(b.paid || 0) },
+                { label: 'คงเหลือ', value: baht(b.left || 0), total: true },
+              ]}
+            />
             <section>
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">ประวัติการจ่าย ({pays.length} งวด)</h4>
               {pays.length === 0 ? <div className="erp-empty rounded-lg border border-slate-200 dark:border-slate-700">ยังไม่มีการจ่าย</div> : (

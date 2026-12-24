@@ -1,6 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import { rowClick } from '../../lib/rowClick'
-import { X } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
@@ -12,6 +12,7 @@ import { requireWrite } from '../../lib/permissions'
 import { approveJournalEntry } from '../../lib/journalGuards'
 import { confirmDialog } from '../../lib/confirmDialog'
 import Modal from '../../components/common/Modal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 
 export default function GeneralLedgerView() {
   const { profile } = useAuth()
@@ -405,28 +406,27 @@ export default function GeneralLedgerView() {
         const totalCr = lines.reduce((sum, l) => sum + Number(l.credit || 0), 0)
         return (
           <Modal onClose={() => setSelectedEntry(null)} size="md" dismissOnBackdrop className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:bg-slate-800/60 dark:border-slate-700">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    รายละเอียดใบสำคัญรายวัน: {selectedEntry.entry_no}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    วันที่ {selectedEntry.entry_date} · ประเภท {selectedEntry.reference_type} · โครงการ {selectedEntry.projects?.project_code || 'ส่วนกลาง'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedEntry(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer dark:text-slate-500"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+              <div className="px-4 pt-4">
+                <DetailHeader
+                  icon={BookOpen}
+                  title="รายละเอียดใบสำคัญรายวัน"
+                  no={selectedEntry.entry_no}
+                  sub={`วันที่ ${selectedEntry.entry_date}`}
+                  onClose={() => setSelectedEntry(null)}
+                />
               </div>
-              <div className="p-5 space-y-3 text-sm">
-                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:bg-slate-800/60 dark:border-slate-700">
-                  <span className="text-slate-400 block text-xs dark:text-slate-500">คำอธิบายรายการ</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">{selectedEntry.description || '-'}</span>
-                </div>
+              <div className="p-4 space-y-3 text-sm">
+                <DetailSplit
+                  info={[
+                    ['คำอธิบาย', selectedEntry.description || '-'],
+                    ['ประเภท', selectedEntry.reference_type],
+                    ['โครงการ', selectedEntry.projects?.project_code || 'ส่วนกลาง'],
+                  ]}
+                  amounts={[
+                    { label: 'รวมเดบิต', value: baht(totalDr) },
+                    { label: 'รวมเครดิต', value: baht(totalCr) },
+                  ]}
+                />
                 <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
                   <table className="table-auto w-full text-left text-sm">
                     <thead className="erp-thead">
@@ -487,26 +487,17 @@ export default function GeneralLedgerView() {
       {/* Chart of Accounts Detail Modal */}
       {selectedCoa && (
         <Modal onClose={() => setSelectedCoa(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:bg-slate-800/60 dark:border-slate-700">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                ผังบัญชี: {selectedCoa.account_code}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedCoa(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer dark:text-slate-500"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <div className="px-4 pt-4">
+              <DetailHeader icon={BookOpen} title="ผังบัญชี" no={selectedCoa.account_code} badges={getCategoryBadge(selectedCoa.account_category)} onClose={() => setSelectedCoa(null)} />
             </div>
-            <div className="p-5 space-y-3 text-sm">
-              <div><span className="text-slate-400 block dark:text-slate-500">รหัสบัญชี</span><span className="font-mono font-bold text-sky-800 text-sm">{selectedCoa.account_code}</span></div>
-              <div><span className="text-slate-400 block dark:text-slate-500">ชื่อบัญชี (ภาษาไทย)</span><span className="font-semibold text-slate-900 dark:text-slate-100">{selectedCoa.account_name_th}</span></div>
-              <div><span className="text-slate-400 block dark:text-slate-500">ชื่อบัญชี (English)</span><span className="font-mono text-slate-700 dark:text-slate-300">{selectedCoa.account_name_en || '-'}</span></div>
-              <div className="flex items-center gap-3 pt-1">
-                <div><span className="text-slate-400 block mb-1 dark:text-slate-500">หมวดหมู่บัญชี</span>{getCategoryBadge(selectedCoa.account_category)}</div>
-                <div><span className="text-slate-400 block mb-1 dark:text-slate-500">ประเภท</span><span className="font-semibold text-slate-700 dark:text-slate-300">{selectedCoa.is_system_default ? 'ค่าเริ่มต้นระบบ' : 'บัญชีเพิ่มเติม'}</span></div>
-              </div>
+            <div className="p-4 text-sm">
+              <DetailSplit
+                info={[
+                  ['ชื่อบัญชี (ไทย)', selectedCoa.account_name_th],
+                  ['ชื่อบัญชี (อังกฤษ)', <span className="font-mono">{selectedCoa.account_name_en || '-'}</span>],
+                  ['ประเภท', selectedCoa.is_system_default ? 'ค่าเริ่มต้นระบบ' : 'บัญชีเพิ่มเติม'],
+                ]}
+              />
             </div>
             <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-3 dark:bg-slate-800/60 dark:border-slate-700">
               <button

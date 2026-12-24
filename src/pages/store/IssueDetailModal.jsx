@@ -2,26 +2,16 @@ import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { companyTaxLine } from '../../lib/companyProfile'
 import { useState, useRef } from 'react'
 import {
-  X,
   Printer,
   ArrowUpFromLine,
   RotateCcw,
   TrendingDown,
-  Calendar,
   Clock,
-  Briefcase,
-  Building2,
-  MapPin,
-  User,
   Package,
-  FileText,
   CheckCircle2,
   DollarSign,
   Layers,
   Info,
-  Warehouse,
-  FolderGit2,
-  Users,
   Check,
   XCircle,
 } from 'lucide-react'
@@ -29,6 +19,8 @@ import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
 import { printElement } from '../../lib/printElement'
 import Modal from '../../components/common/Modal'
+import StatusBadge from '../../components/common/StatusBadge'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 
 export default function IssueDetailModal({
   record,
@@ -51,6 +43,7 @@ export default function IssueDetailModal({
       : { text: 'บันทึกสต็อกและประวัติเรียบร้อย', cls: 'text-emerald-700 dark:text-emerald-400', Icon: CheckCircle2 }
   const isReturn = record.kind === 'return'
   const isAdjust = record.kind === 'adjust'
+  const qtNo = (record.notes || record.reason || '').match(/QT-[A-Z0-9-]+/)?.[0]
 
   const printReportRef = useRef(null)
 
@@ -63,318 +56,42 @@ export default function IssueDetailModal({
   return (
     <Modal onClose={onClose} size="lg" className="flex max-h-[92vh] flex-col overflow-hidden text-slate-800 dark:text-slate-100">
         
-        {/* 1. Header ระดับบริหาร สไตล์โมดัลมาตรฐาน (#0f172a เหมือนศูนย์งานขาย & ทะเบียนคู่ค้า) */}
-        <div className="flex flex-wrap items-center justify-between border-b border-slate-800 bg-[#0f172a] px-5 sm:px-6 py-4 text-white gap-3">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
-                isIssue
-                  ? 'bg-amber-500/20 text-amber-400 border-amber-400/30'
-                  : isReturn
-                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-400/30'
-                  : 'bg-rose-500/20 text-rose-400 border-rose-400/30'
-              }`}
-            >
-              {isIssue ? (
-                <ArrowUpFromLine className="h-5 w-5" />
-              ) : isReturn ? (
-                <RotateCcw className="h-5 w-5" />
-              ) : (
-                <TrendingDown className="h-5 w-5" />
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-mono text-lg sm:text-xl font-black text-white tracking-tight">
-                  {record.code}
-                </h3>
-                {isIssue ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/25 px-2 py-0.5 text-sm font-semibold text-amber-300 border border-amber-400/30">
-                    <ArrowUpFromLine className="h-3 w-3" />
-                    <span>เบิกของ (Material Requisition)</span>
-                  </span>
-                ) : isReturn ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/25 px-2 py-0.5 text-sm font-semibold text-emerald-300 border border-emerald-400/30">
-                    <RotateCcw className="h-3 w-3" />
-                    <span>คืนของเข้าสโตร์ (Material Return)</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/25 px-2 py-0.5 text-sm font-semibold text-rose-300 border border-rose-400/30">
-                    <TrendingDown className="h-3 w-3" />
-                    <span>ตัดชำรุด/ปรับยอด (Stock Adjustment)</span>
-                  </span>
-                )}
-                <span className="font-mono text-xs font-semibold text-sky-300">
-                  STORE VOUCHER
-                </span>
-                {isIssue && (
-                  record.approvalStatus === 'รออนุมัติ' ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300 border border-amber-400/40">
-                      <Clock className="h-3 w-3" /> รออนุมัติ
-                    </span>
-                  ) : record.approvalStatus === 'ไม่อนุมัติ' ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-300 border border-rose-400/40">
-                      <XCircle className="h-3 w-3" /> ไม่อนุมัติ
-                    </span>
-                  ) : record.approvalStatus === 'ยกเลิก' ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-500/25 px-2 py-0.5 text-xs font-semibold text-slate-300 border border-slate-400/40" title={record.rejectReason ? `เหตุผล: ${record.rejectReason}` : undefined}>
-                      <XCircle className="h-3 w-3" /> ยกเลิก{record.rejectReason ? ` · ${record.rejectReason}` : ''}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-400/40">
-                      <CheckCircle2 className="h-3 w-3" /> อนุมัติแล้ว
-                    </span>
-                  )
-                )}
-              </div>
-
-              <div className="text-sm text-slate-400 mt-1.5 flex items-center gap-2 flex-wrap dark:text-slate-500">
-                <span className="flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-                  <span>{record.dateTimeStr}</span>
-                </span>
-                <span>·</span>
-                <span className="flex items-center gap-1">
-                  <User className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-                  <span>ผู้ทำรายการ: <strong className="text-slate-200">{record.userName}</strong></span>
-                </span>
-                {record.projectName && (
-                  <>
-                    <span>·</span>
-                    <span className="flex items-center gap-1 text-sky-300 font-medium">
-                      <FolderGit2 className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                      <span>โครงการ: <strong>[{record.projectCode}] {record.projectName}</strong></span>
-                    </span>
-                  </>
-                )}
-                {(() => {
-                  const qMatch = (record.notes || record.reason || '').match(/QT-[A-Z0-9-]+/)
-                  if (!qMatch) return null
-                  return (
-                    <>
-                      <span>·</span>
-                      <span className="flex items-center gap-1 text-amber-300 font-medium">
-                        <FileText className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                        <span>ใบเสนอราคา: <strong className="text-amber-200 font-mono">{qMatch[0]}</strong></span>
-                      </span>
-                    </>
-                  )
-                })()}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {isIssue && record.approvalStatus === 'รออนุมัติ' && canApprove && (
-              <>
-                <button
-                  type="button"
-                  disabled={approving}
-                  onClick={() => onApprove && onApprove(record)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  <span>{approving ? 'กำลังดำเนินการ...' : 'อนุมัติเบิก'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={approving}
-                  onClick={() => onReject && onReject(record)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  <span>ไม่อนุมัติ</span>
-                </button>
-              </>
+        {/* 1. Header */}
+        <div className="px-4 pt-4">
+          <DetailHeader
+            icon={isIssue ? ArrowUpFromLine : isReturn ? RotateCcw : TrendingDown}
+            title={isIssue ? 'ใบเบิกพัสดุ' : isReturn ? 'ใบรับคืนพัสดุ' : 'ใบปรับยอดสต็อก'}
+            no={record.code}
+            sub={`${record.dateTimeStr} · ผู้ทำรายการ: ${record.userName}`}
+            onClose={onClose}
+            badges={isIssue && (
+              <StatusBadge
+                group={record.approvalStatus === 'รออนุมัติ' ? 'warning' : ['ไม่อนุมัติ', 'ยกเลิก'].includes(record.approvalStatus) ? 'danger' : 'success'}
+                label={['รออนุมัติ', 'ไม่อนุมัติ', 'ยกเลิก'].includes(record.approvalStatus) ? record.approvalStatus : 'อนุมัติแล้ว'}
+              />
             )}
-            {isIssue && record.approvalStatus === 'อนุมัติแล้ว' && canApprove && onCancelIssue && (
-              <button
-                type="button"
-                disabled={approving}
-                onClick={() => onCancelIssue(record)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
-                title="คืนสต็อกและกลับรายการบัญชีต้นทุน"
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                <span>{approving ? 'กำลังดำเนินการ...' : 'ยกเลิกใบเบิก'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs"
-              title="พิมพ์เอกสารใบเบิก-คืนพัสดุ (A4 Voucher)"
-            >
-              <Printer className="h-3.5 w-3.5 text-amber-400" />
-              <span>พิมพ์เอกสาร</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer dark:text-slate-500"
-              title="ปิดหน้าต่าง (Esc)"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+          />
         </div>
 
-        {/* 2. Quick Metrics Bar (แถบสรุปตัวเลข 4 ช่อง สมดุล อ่านง่าย ไม่ตัดคำ) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/60 p-3.5 text-sm gap-3">
-          <div className="px-3 border-r border-slate-200 dark:border-slate-700">
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">ประเภทรายการ</div>
-            <div className="font-bold text-sm text-slate-900 dark:text-slate-100 mt-0.5">
-              {isIssue ? 'เบิกไปใช้งาน' : isReturn ? 'รับคืนเข้าสโตร์' : 'ปรับยอดสต็อก'}
-            </div>
-          </div>
-
-          <div className="px-3 border-r border-slate-200 dark:border-slate-700">
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">คลังจัดเก็บ / สโตร์</div>
-            <div className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5 mt-0.5">
-              <Warehouse className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-              <span>สโตร์หลัก (Main)</span>
-            </div>
-          </div>
-
-          <div className="px-3 border-r border-slate-200 dark:border-slate-700">
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">จำนวนพัสดุในเอกสาร</div>
-            <div className="font-bold text-sm text-sky-700 dark:text-sky-400 font-mono mt-0.5">
-              {record.items.length} รายการ
-            </div>
-          </div>
-
-          <div className="px-3">
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">มูลค่ารวมทั้งสิ้น</div>
-            <div
-              className={`font-black text-sm font-mono mt-0.5 ${
-                isReturn
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : isIssue
-                  ? 'text-amber-700 dark:text-amber-400'
-                  : 'text-rose-700 dark:text-rose-400'
-              }`}
-            >
-              {baht(record.totalAmount)} บ.
-            </div>
-          </div>
-        </div>
-
-        {/* 3. เนื้อหาหลักในโมดัล (Scrollable Body) */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
-          
-          {/* การ์ดโครงการและปลายทาง (Project & Destination Card) - แถบกว้างเต็มพื้นที่ เห็นชื่อโครงการครบ 100% ไม่ถูกตัดคำ */}
-          <div className="rounded-2xl border border-sky-200/80 dark:border-sky-900/60 bg-gradient-to-r from-sky-50/70 via-slate-50/40 to-blue-50/40 dark:from-slate-800/90 dark:via-slate-800/60 dark:to-sky-950/20 p-4 sm:p-5 shadow-2xs">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div className="p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-400/20 shrink-0 mt-0.5">
-                  <Briefcase className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider flex items-center gap-2 flex-wrap">
-                    <span>โครงการในระบบ (Project Assignment)</span>
-                    {record.projectCode && (
-                      <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300 font-bold border border-sky-300/50 dark:border-sky-700/50">
-                        {record.projectCode}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1 break-words leading-snug">
-                    {record.projectName ? (
-                      <span className="text-slate-900 dark:text-slate-100">
-                        [{record.projectCode}] {record.projectName}
-                      </span>
-                    ) : (
-                      <span className="text-slate-500 dark:text-slate-400 font-medium text-sm">
-                        ไม่ได้ผูกกับโครงการ (การเบิก/คืนใช้งานทั่วไปในองค์กร)
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* ป้ายกำกับปลายทางด้านขวา */}
-              <div className="flex flex-wrap items-center gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-200 dark:border-slate-700/60">
-                <div className="flex flex-col gap-1 text-sm">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">วัตถุประสงค์ปลายทาง:</span>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {record.targetType === 'customer' ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold">
-                        <Users className="h-3.5 w-3.5" /> งานขายส่งมอบลูกค้า
-                      </span>
-                    ) : record.targetType === 'office' ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold">
-                        <Building2 className="h-3.5 w-3.5" /> ออฟฟิศส่วนกลาง
-                      </span>
-                    ) : record.targetType === 'site' ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/50 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 font-bold">
-                        <MapPin className="h-3.5 w-3.5" /> หน้างานโครงการ
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold">
-                        <Briefcase className="h-3.5 w-3.5" /> งานโครงการวิศวกรรม
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {record.targetLocation && (
-                  <div className="flex flex-col gap-1 text-sm pl-3 border-l border-slate-200 dark:border-slate-700">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">สถานที่ส่งมอบ/แผนก:</span>
-                    <div className="font-semibold text-slate-800 dark:text-slate-200 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm">
-                      {record.targetLocation}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* รายละเอียดและหมายเหตุการเบิก-คืน (Voucher Notes Card) */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/40 p-4 sm:p-5 space-y-3 shadow-2xs">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                <span>รายละเอียดและหมายเหตุ (Voucher Notes & Audit Trail)</span>
-              </div>
-              <span className="text-xs text-slate-400 font-normal normal-case dark:text-slate-500">
-                บันทึกเมื่อ: <strong className="font-mono text-slate-700 dark:text-slate-200">{record.dateTimeStr}</strong>
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              <div>
-                <span className="text-slate-400 dark:text-slate-400">ผู้ทำรายการ (Staff):</span>
-                <div className="font-bold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
-                  <User className="h-3.5 w-3.5 text-sky-500" />
-                  <span>{record.userName}</span>
-                </div>
-              </div>
-
-              <div>
-                <span className="text-slate-400 dark:text-slate-400">คลังพัสดุ:</span>
-                <div className="font-bold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
-                  <Warehouse className="h-3.5 w-3.5 text-amber-500" />
-                  <span>สโตร์หลัก (Main Store)</span>
-                </div>
-              </div>
-
-              <div>
-                <span className="text-slate-400 dark:text-slate-400">การบันทึกสถานะ:</span>
-                <div className={`font-bold mt-1 flex items-center gap-1.5 ${stockState.cls}`}>
-                  <stockState.Icon className="h-3.5 w-3.5" />
-                  <span>{stockState.text}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-1">
-              <span className="text-slate-500 dark:text-slate-400 text-sm font-medium">หมายเหตุ / วัตถุประสงค์การเบิก-คืน:</span>
-              <div className="mt-1.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 text-sm leading-relaxed whitespace-pre-line font-medium min-h-[50px]">
-                {record.notes || record.reason || 'ไม่มีระบุหมายเหตุเพิ่มเติม'}
-              </div>
-            </div>
-          </div>
+        {/* 2. เนื้อหาหลักในโมดัล (Scrollable Body) */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <DetailSplit
+            info={[
+              ['ประเภทรายการ', isIssue ? 'เบิกไปใช้งาน' : isReturn ? 'รับคืนเข้าสโตร์' : 'ปรับยอดสต็อก'],
+              ['โครงการ', record.projectName ? `[${record.projectCode}] ${record.projectName}` : 'ไม่ได้ผูกกับโครงการ'],
+              ['ปลายทาง', record.targetType === 'customer' ? 'งานขายส่งมอบลูกค้า' : record.targetType === 'office' ? 'ออฟฟิศส่วนกลาง' : record.targetType === 'site' ? 'หน้างานโครงการ' : 'งานโครงการวิศวกรรม'],
+              record.targetLocation && ['สถานที่ส่งมอบ', record.targetLocation],
+              qtNo && ['ใบเสนอราคา', <span className="font-mono">{qtNo}</span>],
+              ['คลังพัสดุ', 'สโตร์หลัก (Main Store)'],
+              ['สถานะสต็อก', <span className={stockState.cls}>{stockState.text}</span>],
+              record.approvalStatus === 'ยกเลิก' && record.rejectReason && ['เหตุผลยกเลิก', <span className="text-rose-700 dark:text-rose-400">{record.rejectReason}</span>],
+              ['หมายเหตุ', <span className="whitespace-pre-line">{record.notes || record.reason || 'ไม่มีระบุหมายเหตุเพิ่มเติม'}</span>],
+            ]}
+            amounts={[
+              { label: 'จำนวนพัสดุ', value: `${record.items.length} รายการ` },
+              { label: 'มูลค่ารวมทั้งสิ้น', value: baht(record.totalAmount), total: true },
+            ]}
+          />
 
           {/* ตารางรายการพัสดุ (Itemized Materials Table) */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden space-y-0">
@@ -476,20 +193,58 @@ export default function IssueDetailModal({
           </div>
         </div>
 
-        {/* 4. Footer */}
-        <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-6 py-3.5 text-sm">
-          <div className={`flex items-center gap-2 font-bold ${stockState.cls}`}>
-            <stockState.Icon className="h-4 w-4" />
-            <span>สถานะ: {stockState.text}</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-4 py-2 font-semibold text-slate-800 dark:text-slate-200 transition cursor-pointer shadow-2xs"
-          >
-            ปิดหน้าต่าง
-          </button>
+        {/* 3. Footer */}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-4 py-2.5 text-sm">
+            {isIssue && record.approvalStatus === 'รออนุมัติ' && canApprove && (
+              <>
+                <button
+                  type="button"
+                  disabled={approving}
+                  onClick={() => onApprove && onApprove(record)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>{approving ? 'กำลังดำเนินการ...' : 'อนุมัติเบิก'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={approving}
+                  onClick={() => onReject && onReject(record)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>ไม่อนุมัติ</span>
+                </button>
+              </>
+            )}
+            {isIssue && record.approvalStatus === 'อนุมัติแล้ว' && canApprove && onCancelIssue && (
+              <button
+                type="button"
+                disabled={approving}
+                onClick={() => onCancelIssue(record)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                title="คืนสต็อกและกลับรายการบัญชีต้นทุน"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                <span>{approving ? 'กำลังดำเนินการ...' : 'ยกเลิกใบเบิก'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs"
+              title="พิมพ์เอกสารใบเบิก-คืนพัสดุ (A4 Voucher)"
+            >
+              <Printer className="h-3.5 w-3.5 text-amber-400" />
+              <span>พิมพ์เอกสาร</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-4 py-2 font-semibold text-slate-800 dark:text-slate-200 transition cursor-pointer shadow-2xs"
+            >
+              ปิดหน้าต่าง
+            </button>
         </div>
 
       {/* 5. ส่วนเอกสารพิมพ์มาตรฐาน A4 (Printable A4 Report) - ดึงพิมพ์ผ่าน printElement ทันที ไม่เป็นหน้าขาว */}

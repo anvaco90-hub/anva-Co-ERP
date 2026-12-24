@@ -1,7 +1,7 @@
 import { Clock, X } from 'lucide-react'
 
 /** Header of a record popup: icon tile, title + document number + badges, one muted line, close button. */
-export function DetailHeader({ icon: Icon, title, no, badges = null, sub = null, onClose }) {
+export function DetailHeader({ icon: Icon, title, no, badges = null, sub = null, subIcon: SubIcon = Clock, onClose }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -16,7 +16,7 @@ export function DetailHeader({ icon: Icon, title, no, badges = null, sub = null,
           </div>
           {sub && (
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
-              <Clock className="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-500" />
+              <SubIcon className="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-500" />
               <span>{sub}</span>
             </p>
           )}

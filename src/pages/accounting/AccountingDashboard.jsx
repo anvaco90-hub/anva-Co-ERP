@@ -1,7 +1,7 @@
 import { toast } from '../../lib/toast'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
-import { X, Eye, FileText, LayoutDashboard, Plus, Search, Receipt, CalendarClock, ShieldCheck, Fuel } from 'lucide-react'
+import { Eye, FileText, LayoutDashboard, Plus, Search, Receipt, CalendarClock, ShieldCheck, Fuel } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
@@ -22,7 +22,7 @@ import { apKpiTotals, isApAwaitingReceipt } from '../../lib/apLedger'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
-import { DetailSection, DetailRow } from '../../components/common/DetailModal'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { formatThaiDate } from '../../lib/accounting'
 
@@ -618,85 +618,71 @@ export default function AccountingDashboard() {
         const Icon = meta.icon
         return (
           <Modal onClose={() => setSelectedDetail(null)} size="md" dismissOnBackdrop className="overflow-hidden">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"><Icon className="h-5 w-5" /></span>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">รายละเอียด{meta.kind}</p>
-                  <h3 className="truncate font-mono text-lg font-bold text-slate-900 dark:text-slate-100">{meta.no || '-'}</h3>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {meta.status}
-                <button type="button" onClick={() => setSelectedDetail(null)} aria-label="ปิด" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+            <div className="px-4 pt-4">
+              <DetailHeader icon={Icon} title={`รายละเอียด${meta.kind}`} no={meta.no || '-'} badges={meta.status} onClose={() => setSelectedDetail(null)} />
             </div>
 
-            <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4 text-sm">
+            <div className="max-h-[70vh] space-y-3 overflow-y-auto px-4 py-3 text-sm">
               {type === 'expense' && (
-                <>
-                  <DetailSection title="ข้อมูลเอกสาร">
-                    <DetailRow label="วันที่เอกสาร">{thDate(d.expense_date)}</DetailRow>
-                    <DetailRow label="ผู้รับเงิน">{d.vendors?.vendor_name || d.vendor_name}</DetailRow>
-                    <DetailRow label="โครงการ">{projectLabel(d.projects)}</DetailRow>
-                    <DetailRow label="รหัสบัญชี"><span className="font-mono">{d.account_code || '-'}</span></DetailRow>
-                    <DetailRow label="เลขที่ใบกำกับภาษี"><span className="font-mono">{d.vendor_tax_invoice_no || '-'}</span></DetailRow>
-                    {d.description && <DetailRow label="รายละเอียด"><span className="whitespace-pre-line text-left block">{d.description}</span></DetailRow>}
-                  </DetailSection>
-                  <DetailSection title="สรุปยอดเงิน">
-                    <DetailRow label="ภาษีมูลค่าเพิ่ม">{money(d.vat_amount)}</DetailRow>
-                    <DetailRow label={`หัก ณ ที่จ่าย (${d.wht_rate || 0}%)`}>{money(d.wht_amount)}</DetailRow>
-                    <DetailRow label="ยอดสุทธิ" strong>{money(d.total_amount)}</DetailRow>
-                  </DetailSection>
-                </>
+                <DetailSplit
+                  info={[
+                    ['วันที่เอกสาร', thDate(d.expense_date)],
+                    ['ผู้รับเงิน', d.vendors?.vendor_name || d.vendor_name],
+                    ['โครงการ', projectLabel(d.projects)],
+                    ['รหัสบัญชี', <span className="font-mono">{d.account_code || '-'}</span>],
+                    ['เลขใบกำกับภาษี', <span className="font-mono">{d.vendor_tax_invoice_no || '-'}</span>],
+                    d.description && ['รายละเอียด', <span className="block whitespace-pre-line">{d.description}</span>],
+                  ]}
+                  amounts={[
+                    { label: 'ภาษีมูลค่าเพิ่ม', value: baht(d.vat_amount || 0) },
+                    { label: `หัก ณ ที่จ่าย (${d.wht_rate || 0}%)`, value: baht(d.wht_amount || 0) },
+                    { label: 'ยอดสุทธิ', value: baht(d.total_amount || 0), total: true },
+                  ]}
+                />
               )}
 
               {type === 'ap' && (
                 <>
-                  <DetailSection title="ข้อมูลเจ้าหนี้">
-                    <DetailRow label="ผู้จำหน่าย">{d.vendor_name}</DetailRow>
-                    <DetailRow label="เลขที่ใบกำกับ / PO"><span className="font-mono">{d.invoice_no || d.po_no || '-'}</span></DetailRow>
-                    <DetailRow label="วันครบกำหนดจ่าย">{thDate(d.due_date)}</DetailRow>
-                    <DetailRow label="เครดิตเทอม">{d.credit_days ?? '-'} วัน</DetailRow>
-                  </DetailSection>
-                  <DetailSection title="สรุปยอดเงิน">
-                    <DetailRow label="ยอดหนี้">{money(d.total_debt)}</DetailRow>
-                    <DetailRow label="จ่ายแล้ว">{money(d.paid_amount)}</DetailRow>
-                    <DetailRow label="ยอดคงค้าง" strong>{money(d.remaining_amount)}</DetailRow>
-                  </DetailSection>
+                  <DetailSplit
+                    info={[
+                      ['ผู้จำหน่าย', d.vendor_name],
+                      ['ใบกำกับ / PO', <span className="font-mono">{d.invoice_no || d.po_no || '-'}</span>],
+                      ['ครบกำหนดจ่าย', thDate(d.due_date)],
+                      ['เครดิตเทอม', `${d.credit_days ?? '-'} วัน`],
+                    ]}
+                    amounts={[
+                      { label: 'ยอดหนี้', value: baht(d.total_debt || 0) },
+                      { label: 'จ่ายแล้ว', value: baht(d.paid_amount || 0) },
+                      { label: 'ยอดคงค้าง', value: baht(d.remaining_amount || 0), total: true },
+                    ]}
+                  />
                   {d.po_id && <SourceItemsBreakdown sourceType="PO" poId={d.po_id} title={`รายการสินค้าที่สั่งซื้อ (${d.po_no || 'PO'})`} />}
                 </>
               )}
 
               {type === 'retention' && (
-                <>
-                  <DetailSection title="ข้อมูลสัญญา">
-                    <DetailRow label="ผู้รับเหมา / คู่สัญญา">{d.contractor_name || d.customer_name}</DetailRow>
-                    <DetailRow label="โครงการ">{projectLabel(d.projects, d.project_name || '-')}</DetailRow>
-                    <DetailRow label="วันครบกำหนดคืน">{thDate(d.release_date)}</DetailRow>
-                  </DetailSection>
-                  <DetailSection title="สรุปยอดเงิน">
-                    <DetailRow label="เงินประกันผลงาน" strong>{money(d.retention_amount)}</DetailRow>
-                  </DetailSection>
-                </>
+                <DetailSplit
+                  info={[
+                    ['ผู้รับเหมา', d.contractor_name || d.customer_name],
+                    ['โครงการ', projectLabel(d.projects, d.project_name || '-')],
+                    ['ครบกำหนดคืน', thDate(d.release_date)],
+                  ]}
+                  amounts={[{ label: 'เงินประกันผลงาน', value: baht(d.retention_amount || 0), total: true }]}
+                />
               )}
 
               {type === 'fleet' && (
-                <>
-                  <DetailSection title="ข้อมูลการเติมน้ำมัน">
-                    <DetailRow label="วันที่ทำรายการ">{thDate(d.transaction_date)}</DetailRow>
-                    <DetailRow label="ทะเบียนรถ">{d.vehicle_plate}</DetailRow>
-                    <DetailRow label="ผู้ขับขี่">{d.driver_name || d.card_holder || '-'}</DetailRow>
-                    <DetailRow label="หน้างาน / โครงการ">{[d.site_name, d.projects?.project_name].filter(Boolean).join(' · ') || 'ทั่วไป'}</DetailRow>
-                    <DetailRow label="สถานีบริการ">{d.station_name || '-'}</DetailRow>
-                  </DetailSection>
-                  <DetailSection title="สรุปยอดเงิน">
-                    {d.liters != null && <DetailRow label="จำนวนลิตร"><span className="tabular-nums">{d.liters} ลิตร</span></DetailRow>}
-                    <DetailRow label="ยอดเงิน" strong>{money(d.amount)}</DetailRow>
-                  </DetailSection>
-                </>
+                <DetailSplit
+                  info={[
+                    ['วันที่ทำรายการ', thDate(d.transaction_date)],
+                    ['ทะเบียนรถ', d.vehicle_plate],
+                    ['ผู้ขับขี่', d.driver_name || d.card_holder || '-'],
+                    ['หน้างาน / โครงการ', [d.site_name, d.projects?.project_name].filter(Boolean).join(' · ') || 'ทั่วไป'],
+                    ['สถานีบริการ', d.station_name || '-'],
+                    d.liters != null && ['จำนวนลิตร', `${d.liters} ลิตร`],
+                  ]}
+                  amounts={[{ label: 'ยอดเงิน', value: baht(d.amount || 0), total: true }]}
+                />
               )}
             </div>
 
