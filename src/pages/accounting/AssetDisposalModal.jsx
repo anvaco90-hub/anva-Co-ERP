@@ -19,7 +19,9 @@ const optionsOf = (accounts, category) =>
 export default function AssetDisposalModal({ asset, postings, accounts, onClose, onDone }) {
   const [date, setDate] = useState(localToday())
   const [proceeds, setProceeds] = useState('')
+  const [invoiced, setInvoiced] = useState(false) // the INV booked the money and a revenue: move that revenue out instead
   const [moneyAccountId, setMoneyAccountId] = useState('')
+  const [salesAccountId, setSalesAccountId] = useState('')
   const [gainAccountId, setGainAccountId] = useState('')
   const [lossAccountId, setLossAccountId] = useState('')
   const [saving, setSaving] = useState(false)
@@ -29,7 +31,8 @@ export default function AssetDisposalModal({ asset, postings, accounts, onClose,
   const calc = useMemo(() => computeAssetDisposal(asset, postings, date, sale), [asset, postings, date, sale])
   const isGain = calc.result > 0
   const resultAccountId = isGain ? gainAccountId : lossAccountId
-  const ready = date && (sale === 0 || moneyAccountId) && (calc.result === 0 || resultAccountId)
+  const saleAccountId = invoiced ? salesAccountId : moneyAccountId
+  const ready = date && (sale === 0 || saleAccountId) && (calc.result === 0 || resultAccountId)
 
   const submit = async (e) => {
     e.preventDefault()
@@ -44,7 +47,7 @@ export default function AssetDisposalModal({ asset, postings, accounts, onClose,
       p_depreciation: calc.catchUp,
       p_posting_count: calc.postingCount,
       p_proceeds: sale,
-      p_proceeds_account_id: sale > 0 ? moneyAccountId : null,
+      p_proceeds_account_id: sale > 0 ? saleAccountId : null,
       p_result_account_id: calc.result === 0 ? null : resultAccountId,
     })
     setSaving(false)
@@ -98,9 +101,27 @@ export default function AssetDisposalModal({ asset, postings, accounts, onClose,
         </dl>
 
         {sale > 0 && (
-          <div>
-            <label htmlFor="disposal-money" className="mb-1 block font-semibold">บัญชีรับเงิน *</label>
-            <SearchableSelect id="disposal-money" options={optionsOf(accounts, 'Asset')} value={moneyAccountId} onChange={setMoneyAccountId} placeholder="เงินสด ธนาคาร หรือลูกหนี้" />
+          <div className="space-y-2">
+            <label className="flex cursor-pointer items-center gap-2 font-semibold">
+              <input type="checkbox" checked={invoiced} onChange={(e) => setInvoiced(e.target.checked)} />
+              ออกใบกำกับภาษี (INV) ของการขายนี้แล้ว
+            </label>
+            <div>
+              <label htmlFor="disposal-money" className="mb-1 block font-semibold">{invoiced ? 'บัญชีรายได้ที่ INV ลงไว้ *' : 'บัญชีรับเงิน *'}</label>
+              <SearchableSelect
+                key={invoiced ? 'sales' : 'money'}
+                id="disposal-money"
+                options={optionsOf(accounts, invoiced ? 'Revenue' : 'Asset')}
+                value={saleAccountId}
+                onChange={invoiced ? setSalesAccountId : setMoneyAccountId}
+                placeholder={invoiced ? 'เลือกบัญชีรายได้' : 'เงินสด ธนาคาร หรือลูกหนี้'}
+              />
+            </div>
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              {invoiced
+                ? 'INV ลงเงินรับและภาษีขายแล้ว รายการนี้จะหักรายได้ขายออก เหลือเฉพาะกำไรหรือขาดทุนจริง'
+                : 'ถ้าการขายมี VAT ให้ออก INV ก่อน แล้วติ๊กช่องด้านบน ไม่อย่างนั้นเงินรับจะลงซ้ำ'}
+            </p>
           </div>
         )}
         {calc.result !== 0 && (
@@ -116,7 +137,6 @@ export default function AssetDisposalModal({ asset, postings, accounts, onClose,
             />
           </div>
         )}
-        {sale > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">รายการนี้ไม่ลงภาษีขาย ถ้าการขายมี VAT ให้ออกใบกำกับภาษีและลงภาษีขายแยก</p>}
         {error && <p role="alert" className="text-rose-600 dark:text-rose-400">{error}</p>}
 
         <div className="flex justify-end gap-2">
