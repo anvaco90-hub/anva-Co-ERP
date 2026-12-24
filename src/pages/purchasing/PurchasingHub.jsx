@@ -406,7 +406,10 @@ export default function PurchasingHub() {
           },
         },
       })
-      if (deleted) setPrs((prev) => prev.filter((p) => p.id !== prToDelete.id))
+      if (deleted) {
+        setPrs((prev) => prev.filter((p) => p.id !== prToDelete.id))
+        window.dispatchEvent(new Event('store-issues-updated')) // refresh the tab counts
+      }
       if (cancelInstead) await handleCancelPr(prToDelete)
     } catch (err) {
       toast('ไม่สามารถลบใบขอซื้อได้: ' + rpcErrorText(err))

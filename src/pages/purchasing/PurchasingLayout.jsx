@@ -11,17 +11,21 @@ export default function PurchasingLayout() {
   const [counts, setCounts] = useState({ pr: 0, po: 0, gr: 0 })
 
   useEffect(() => {
-    Promise.all([
-      supabase.from('purchase_requisitions').select('id', { count: 'exact', head: true }),
-      supabase.from('purchase_orders').select('id', { count: 'exact', head: true }),
-      supabase.from('purchase_orders').select('id', { count: 'exact', head: true }).in('status', ['open', 'partial', 'pending_receipt']),
-    ]).then(([prRes, poRes, grRes]) => {
+    const fetchCounts = async () => {
+      const [prRes, poRes, grRes] = await Promise.all([
+        supabase.from('purchase_requisitions').select('id', { count: 'exact', head: true }),
+        supabase.from('purchase_orders').select('id', { count: 'exact', head: true }),
+        supabase.from('purchase_orders').select('id', { count: 'exact', head: true }).in('status', ['open', 'partial', 'pending_receipt']),
+      ])
       setCounts({
         pr: prRes.count || 0,
         po: poRes.count || 0,
         gr: grRes.count || 0,
       })
-    })
+    }
+    fetchCounts()
+    window.addEventListener('store-issues-updated', fetchCounts) // a PO/PR was received, cancelled or deleted on this page
+    return () => window.removeEventListener('store-issues-updated', fetchCounts)
   }, [location.pathname, location.search])
 
   const items = moduleTabs('/purchasing', location).map((t) => ({

@@ -18,6 +18,7 @@ import TableSortFilter from '../../components/TableSortFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import { discardFile } from '../../lib/files'
 import { createItemWithOpening } from '../../lib/openingLot'
+import { needsReorder } from '../../lib/lowStock'
 import { localToday } from '../../lib/dates'
 import { costLocked, costPatch } from '../../lib/itemCost'
 import { nextItemCode } from '../../lib/nextItemCode'
@@ -77,11 +78,7 @@ const STOCK_SORT_OPTIONS = [
   { value: 'cost_desc', label: 'ต้นทุนเฉลี่ย (มาก  น้อย)' },
 ]
 
-const isLow = (item) => {
-  const q = Number(item.qty_on_hand || 0)
-  const rop = Number(item.reorder_point || 0)
-  return q > 0 && q <= rop
-}
+const isLow = (item) => needsReorder(item) && Number(item.qty_on_hand) > 0
 
 const isOut = (item) => Number(item.qty_on_hand || 0) <= 0
 
@@ -1135,10 +1132,7 @@ export default function ItemsMaster() {
                 emptyText={loadError ? 'โหลดรายการวัสดุไม่สำเร็จ' : 'ไม่พบรายการวัสดุตรงตามเงื่อนไขค้นหา'}
               >
                 {paginatedItems.map((it) => {
-                  const isLow =
-                    Number(it.reorder_point) > 0 &&
-                    Number(it.qty_on_hand) <= Number(it.reorder_point) &&
-                    Number(it.qty_on_hand) > 0
+                  const itemLow = isLow(it)
                   const isOut = Number(it.qty_on_hand) <= 0
                   const catObj = cats.find((c) => c.id === it.category_id)
                   const ts = it.updated_at || it.created_at
@@ -1197,7 +1191,7 @@ export default function ItemsMaster() {
                             className={`font-bold text-sm ${
                               isOut
                                 ? 'text-rose-600 dark:text-rose-400 font-black'
-                                : isLow
+                                : itemLow
                                 ? 'text-amber-600 dark:text-amber-400'
                                 : 'text-slate-900 dark:text-slate-100'
                             }`}
@@ -1208,7 +1202,7 @@ export default function ItemsMaster() {
                             <span className="rounded-md bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900">
                               หมด
                             </span>
-                          ) : isLow ? (
+                          ) : itemLow ? (
                             <span className="rounded-md bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900">
                               ใกล้หมด
                             </span>
@@ -1358,10 +1352,6 @@ export default function ItemsMaster() {
         /* การ์ดวัสดุ (Engineering Grid View) */
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {paginatedItems.map((it) => {
-            const isLow =
-              Number(it.reorder_point) > 0 &&
-              Number(it.qty_on_hand) <= Number(it.reorder_point) &&
-              Number(it.qty_on_hand) > 0
             const isOut = Number(it.qty_on_hand) <= 0
             const catObj = cats.find((c) => c.id === it.category_id)
 

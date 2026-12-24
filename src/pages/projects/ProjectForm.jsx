@@ -84,6 +84,11 @@ export default function ProjectForm() {
       return;
     }
 
+    if (form.start_date && form.end_date && form.end_date < form.start_date) {
+      setError("ไม่สามารถบันทึกได้: วันสิ้นสุดอยู่ก่อนวันเริ่มงาน");
+      return;
+    }
+
     setBusy(true);
     // ชื่อลูกค้าที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่
     await ensureCustomerByName(form.client_name).catch(() => null);
