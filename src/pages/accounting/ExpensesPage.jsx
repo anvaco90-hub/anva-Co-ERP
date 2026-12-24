@@ -1299,7 +1299,8 @@ export default function ExpensesPage() {
                               onClick: () => navigate(`/accounting/expenses/${row.id}?edit=1`),
                             },
                             {
-                              label: 'หน้าเอกสาร (ยกเลิกการจ่าย / ยกเลิกเอกสาร)',
+                              label: 'เปิดหน้าเอกสาร',
+                              hint: 'ยกเลิกการจ่าย / ยกเลิกเอกสาร',
                               icon: FileText,
                               hidden: row.is_legacy !== false,
                               onClick: () => navigate(`/accounting/expenses/${row.id}`),
