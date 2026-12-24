@@ -14,6 +14,7 @@ import { fetchExpenses } from '../../lib/expensesApi'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
+import FilterSelect from '../../components/common/FilterSelect'
 
 const LIST = '/accounting/expenses'
 const PAY_STATUSES = ['รอชำระเงิน', 'ชำระบางส่วน', 'ชำระเงินแล้ว', 'ยกเลิก']
@@ -124,10 +125,14 @@ export default function ExpenseListPage() {
             </button>
           )}
         </div>
-        <select aria-label="สถานะการจ่าย" value={payStatus} onChange={(e) => setPayStatus(e.target.value)} className={inputCls}>
-          <option value="">ทุกสถานะ</option>
-          {PAY_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+        <FilterSelect
+          value={payStatus}
+          ariaLabel="สถานะการจ่าย"
+          onChange={setPayStatus}
+          options={[{ value: '', label: 'ทุกสถานะ' }, ...PAY_STATUSES.map((s) => ({ value: s, label: s }))]}
+          className="w-44"
+          buttonClassName="erp-field !h-9 !py-1"
+        />
         <div className="w-56">
           <SearchableSelect id="expense-filter-project" size="sm" value={projectId} onChange={(v) => setProjectId(v)} placeholder="ทุกโครงการ" options={projects.map((p) => ({ value: p.id, badge: p.project_code, label: p.project_name || p.project_code, keywords: `${p.project_code} ${p.project_name || ''}` }))} />
         </div>

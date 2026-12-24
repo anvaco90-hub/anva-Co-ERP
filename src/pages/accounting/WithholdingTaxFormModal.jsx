@@ -39,6 +39,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import Select from '../../components/common/Select'
 
 const FORM_OPTIONS = [{ id: '', label: '-- กรุณาเลือก --' }, ...WHT_FORMS]
 
@@ -714,7 +715,7 @@ export default function WithholdingTaxFormModal({
               <label className="font-semibold text-slate-700 w-20">
                 แบบฟอร์ม: <span className="text-rose-500">*</span>
               </label>
-              <select
+              <Select
                 value={taxType}
                 onChange={(e) => setTaxType(e.target.value)}
                 className="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white font-semibold text-slate-800 focus:border-[#00AEEF] outline-none"
@@ -724,9 +725,9 @@ export default function WithholdingTaxFormModal({
                     {opt.label}
                   </option>
                 ))}
-              </select>
+              </Select>
               <label className="font-semibold text-slate-700">เงื่อนไข:</label>
-              <select
+              <Select
                 value={whtCondition}
                 onChange={(e) => setWhtCondition(Number(e.target.value))}
                 aria-label="เงื่อนไขการหักภาษี"
@@ -735,7 +736,7 @@ export default function WithholdingTaxFormModal({
                 <option value={1}>หัก ณ ที่จ่าย</option>
                 <option value={2}>ออกให้ตลอดไป</option>
                 <option value={3}>ออกให้ครั้งเดียว</option>
-              </select>
+              </Select>
               <span className="text-xs text-slate-400">
                 ระบบเลือก ภ.ง.ด.3 (บุคคลธรรมดา) หรือ ภ.ง.ด.53 (นิติบุคคล) ให้อัตโนมัติตามชื่อผู้จำหน่าย
               </span>
@@ -797,7 +798,7 @@ export default function WithholdingTaxFormModal({
                         />
                       </td>
                       <td className="py-1.5 px-3">
-                        <select
+                        <Select
                           value={row.vat_type}
                           onChange={(e) => handleLineChange(row.id, 'vat_type', e.target.value)}
                           className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:border-[#00AEEF] outline-none"
@@ -807,7 +808,7 @@ export default function WithholdingTaxFormModal({
                               {opt.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </td>
                       <td className="py-1.5 px-2 text-center">
                         <button

@@ -1,3 +1,4 @@
+import StatusBadge from './common/StatusBadge'
 import { useState, useRef } from 'react'
 import { useClickOutside } from '../lib/useClickOutside'
 import { Search, X, Building2, CheckCircle2 } from 'lucide-react'
@@ -126,7 +127,7 @@ export default function SearchableProjectSelect({
                           {p.project_name}
                         </span>
                         {p.status === 'on_hold' && (
-                          <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">ระงับชั่วคราว</span>
+                          <StatusBadge group="warning" label="ระงับชั่วคราว" />
                         )}
                       </div>
                     </div>

@@ -7,6 +7,7 @@ import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-reac
 import Modal from '../../components/common/Modal'
 import SearchableSelect from '../../components/SearchableSelect'
 import { localToday } from '../../lib/dates'
+import Select from '../../components/common/Select'
 
 const fmtTime = (iso) => {
   if (!iso) return ''
@@ -295,7 +296,7 @@ export default function AttendanceCheckInModal({
             {mode === 'check_in' && (
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">สถานะเข้างาน</label>
-                <select
+                <Select
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
@@ -303,7 +304,7 @@ export default function AttendanceCheckInModal({
                   <option value="present">ตรงเวลา (Present)</option>
                   <option value="late">มาสาย (Late)</option>
                   <option value="absent">ขาดงาน (Absent)</option>
-                </select>
+                </Select>
               </div>
             )}
             <div>

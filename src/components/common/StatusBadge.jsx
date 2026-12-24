@@ -5,12 +5,13 @@ import React from 'react'
  * 5 Standard States: draft | progress | success | warning | danger
  */
 // สีสถานะชุดเดียวทั้งระบบ: ป้ายที่กดเปลี่ยนสถานะได้ (StatusPillMenu, หน้า EXP) ใช้ชุดนี้ด้วย
+// dotCls ใช้สีธีม (index.css): กลางวันเข้มพอให้เห็นชัด กลางคืนนวลตา · อย่าใช้ bg-*-500 กฎโหมดมืดจับเป็น bg-*-50 แล้วจางเหลือ 15%
 export const STATUS_TONES = {
-  draft: { badgeCls: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700', dotCls: 'bg-slate-400 dark:bg-slate-500' },
-  progress: { badgeCls: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800', dotCls: 'bg-sky-500 dark:bg-sky-400' },
-  success: { badgeCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800', dotCls: 'bg-emerald-500 dark:bg-emerald-400' },
-  warning: { badgeCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800', dotCls: 'bg-amber-500 dark:bg-amber-400' },
-  danger: { badgeCls: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800', dotCls: 'bg-rose-500 dark:bg-rose-400' },
+  draft: { badgeCls: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700', dotCls: 'bg-current text-slate-500' },
+  progress: { badgeCls: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800', dotCls: 'bg-current text-anva-info' },
+  success: { badgeCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800', dotCls: 'bg-current text-anva-primary' },
+  warning: { badgeCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800', dotCls: 'bg-current text-anva-warning' },
+  danger: { badgeCls: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800', dotCls: 'bg-current text-anva-danger' },
 }
 
 const STATUS_MAP = {
@@ -59,9 +60,6 @@ export default function StatusBadge({
   status,
   group,
   label,
-  dot = true,
-  // plain = จุดสี + ข้อความ ไม่มีพื้น/กรอบ ใช้กับสถานะรองในแถวเดียวกัน
-  variant = 'badge',
   className = '',
 }) {
   const key = String(status || group || 'draft').toLowerCase()
@@ -70,20 +68,10 @@ export default function StatusBadge({
 
   const displayLabel = label || defaultLabel
 
-  if (variant === 'plain') {
-    return (
-      <span className={`inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap ${className}`}>
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${config.dotCls}`} />
-        <span className="truncate">{displayLabel}</span>
-      </span>
-    )
-  }
-
+  // แสดงเป็นจุดสี + ข้อความเท่านั้น ไม่มีกรอบ/พื้นสี (ทั้งระบบ)
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${config.badgeCls} ${className}`}
-    >
-      {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${config.dotCls}`} />}
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap ${className}`}>
+      <span className={`erp-dot ${config.dotCls}`} />
       <span className="truncate">{displayLabel}</span>
     </span>
   )

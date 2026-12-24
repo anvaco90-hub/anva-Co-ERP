@@ -45,6 +45,7 @@ import {
   Receipt,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import Select from '../../components/common/Select'
 
 // offered only when the chart has the code
 const DEBT_ACCOUNT_OPTIONS = [
@@ -1029,7 +1030,7 @@ export default function PaymentPreparationFormModal({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
                     <div>
                       <label className="block text-sm font-semibold text-slate-600 mb-1">ธนาคาร</label>
-                      <select
+                      <Select
                         value={bankName}
                         onChange={(e) => setBankName(e.target.value)}
                         className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
@@ -1040,7 +1041,7 @@ export default function PaymentPreparationFormModal({
                         <option value="KTB">กรุงไทย (KTB)</option>
                         <option value="BAY">กรุงศรี (BAY)</option>
                         <option value="TTB">ทหารไทยธนชาต (TTB)</option>
-                      </select>
+                      </Select>
                     </div>
                     <div>
                       <label className="block text-sm font-semibold text-slate-600 mb-1">เลขที่บัญชี</label>
@@ -1182,15 +1183,15 @@ export default function PaymentPreparationFormModal({
 
             {recordPaymentNow && (
               <div className="flex flex-wrap items-center gap-2">
-                <select
+                <Select
                   value={paymentKind}
                   onChange={(e) => setPaymentKind(e.target.value)}
                   className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                 >
                   <option value="bank">โอนเงินผ่านธนาคาร</option>
                   <option value="cash">เงินสด</option>
-                </select>
-                <select
+                </Select>
+                <Select
                   value={payAccount}
                   onChange={(e) => setPayAccountId(e.target.value)}
                   className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
@@ -1199,16 +1200,16 @@ export default function PaymentPreparationFormModal({
                   {payOptions.map((a) => (
                     <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
                   ))}
-                </select>
+                </Select>
                 {buildActiveItemPayloads().some((it) => !it.expense_id && it.wht_amount > 0) && (
-                  <select
+                  <Select
                     value={whtForm}
                     onChange={(e) => setWhtForm(e.target.value)}
                     className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                   >
                     <option value="WHT_3">ภ.ง.ด.3</option>
                     <option value="WHT_53">ภ.ง.ด.53</option>
-                  </select>
+                  </Select>
                 )}
                 <input
                   type="date"

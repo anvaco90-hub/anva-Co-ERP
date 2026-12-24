@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/common/StatusBadge'
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -839,13 +840,9 @@ export default function StockList() {
                             {formatIntQty(i.qty_on_hand)}
                           </span>
                           {isItemOut ? (
-                            <span className="ml-1 rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-300">
-                              หมด
-                            </span>
+                            <StatusBadge group="danger" className="ml-1" label="หมด" />
                           ) : isItemLow ? (
-                            <span className="ml-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                              ใกล้หมด
-                            </span>
+                            <StatusBadge group="warning" className="ml-1" label="ใกล้หมด" />
                           ) : null}
                         </td>
 

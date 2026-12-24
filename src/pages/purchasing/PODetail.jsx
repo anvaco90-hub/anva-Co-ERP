@@ -35,7 +35,6 @@ import {
   Zap,
   Wrench,
   ShieldCheck,
-  CheckCircle2,
   Clock,
   Truck,
   MapPin,
@@ -75,6 +74,7 @@ import { uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
 import { rpcErrorText } from '../../lib/rpcErrors'
+import { toneFromClass } from '../../lib/statusTone'
 
 // ฟังก์ชันระบุหมวดหมู่วัสดุและสีสันสไตล์ไทวัสดุ & วิศวกรรมโซลาร์เซลล์
 function getMaterialCategory(itemName = '') {
@@ -435,16 +435,11 @@ export default function PODetail() {
 
                   {/* ของครบทุกรายการแล้ว แต่สถานะเอกสารยังไม่เป็น "รับครบแล้ว" (ถ้าเป็นแล้ว ป้ายสถานะบอกอยู่) */}
                   {po.status !== 'cancelled' && po.status !== 'received' && isFullyReceived && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
-                      <CheckCircle2 className="h-3 w-3" />
-                      <span>รับของครบ 100%</span>
-                    </span>
+                    <StatusBadge group="success" label="รับของครบ 100%" />
                   )}
 
                   {dueStatus && dueStatus.code !== 'no_date' && po.status !== 'cancelled' && po.status !== 'received' && (
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium border whitespace-nowrap ${dueStatus.badgeCls}`}>
-                      {dueStatus.label}
-                    </span>
+                    <StatusBadge group={toneFromClass(dueStatus.badgeCls)} label={dueStatus.label} />
                   )}
 
                   <span className="font-sans text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
@@ -875,14 +870,7 @@ export default function PODetail() {
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-sm space-y-1 text-slate-600 dark:text-slate-400">
                   <div className="flex justify-between items-center">
                     <span>การตรวจรับเข้าคลัง:</span>
-                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${isFullyReceived
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                      : grns.length > 0
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
-                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
-                      }`}>
-                      {isFullyReceived ? 'รับครบแล้ว 100%' : grns.length > 0 ? `รับแล้ว (${grns.length} ครั้ง)` : 'รอของมาส่ง'}
-                    </span>
+                    <StatusBadge group={isFullyReceived ? 'success' : grns.length > 0 ? 'warning' : 'draft'} label={isFullyReceived ? 'รับครบแล้ว 100%' : grns.length > 0 ? `รับแล้ว (${grns.length} ครั้ง)` : 'รอของมาส่ง'} />
                   </div>
                 </div>
               </div>
@@ -1401,13 +1389,9 @@ export default function PODetail() {
                         </div>
                         <div className="flex items-center gap-2">
                           {g.accounting_status === 'ยกเลิก' ? (
-                            <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-rose-300">
-                              ยกเลิกแล้ว (กลับรายการสต็อกและบัญชี)
-                            </span>
+                            <StatusBadge group="danger" label="ยกเลิกแล้ว (กลับรายการสต็อกและบัญชี)" />
                           ) : (
-                            <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-300">
-                              ลงบัญชีสมุดรายวันแล้ว
-                            </span>
+                            <StatusBadge group="success" label="ลงบัญชีสมุดรายวันแล้ว" />
                           )}
                           <Link to="/store?tab=receipts" className="text-sky-700 hover:underline font-semibold">
                             ดูในสโตร์ →
@@ -1433,7 +1417,7 @@ export default function PODetail() {
                               <b>฿{baht(Number(pay.amount_paid) || Number(pay.amount) || 0)}</b>
                             </div>
                             {isCancelledPay ? (
-                              <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md font-bold border border-rose-300">ยกเลิกแล้ว</span>
+                              <StatusBadge group="danger" label="ยกเลิกแล้ว" />
                             ) : can(profile.role, 'accounting') && (
                               <button type="button" onClick={() => cancelPoPayment(pay)} className="text-rose-700 font-semibold hover:underline cursor-pointer">
                                 ยกเลิกการจ่าย

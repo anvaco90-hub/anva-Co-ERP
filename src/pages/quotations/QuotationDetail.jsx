@@ -4,7 +4,7 @@ import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
-  Send, ShoppingCart, Truck, FileCheck, Printer,
+  Send, ShoppingCart, Truck, Printer,
   Edit3, Trash2, X, Building2, 
   AlertCircle, AlertTriangle, Eye, Plus, Check,
   ArrowLeft, ArrowUpFromLine, Clock, PackageCheck, Paperclip, 
@@ -59,6 +59,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import { QUOTATION_STATUS_LABELS } from '../../lib/quotationListUtils'
+import Select from '../../components/common/Select'
 
 const CARD = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
 
@@ -611,18 +612,10 @@ export default function QuotationDetail() {
     deliver: (
       <>
         {deliveryProgress.isPartialDelivered && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
-            <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-            <span>ยังค้างส่งอีก {formatIntQty(deliveryProgress.totalRemaining)} (ต้องส่ง!)</span>
-          </span>
+          <StatusBadge group="warning" label={<>ยังค้างส่งอีก {formatIntQty(deliveryProgress.totalRemaining)} (ต้องส่ง!)</>} />
         )}
         {deliveryProgress.isSplitDeliveryDone && (
-          <span
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 whitespace-nowrap"
-            title={`แบ่งจ่าย ${flow.activeIssues.length} รอบ (${formatIntQty(deliveryProgress.totalIssued)}/${formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว`}
-          >
-            แบ่งจ่าย {flow.activeIssues.length} รอบ · {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)}
-          </span>
+          <span title={`แบ่งจ่าย ${flow.activeIssues.length} รอบ (${formatIntQty(deliveryProgress.totalIssued)}/${formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว`}><StatusBadge group="success" label={<>แบ่งจ่าย {flow.activeIssues.length} รอบ · {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)}</>} /></span>
         )}
         {/* ใบเบิกแสดงสูงสุด 2 ใบ ที่เหลือรวมเป็น +N (ชี้ดูเลขที่ได้) */}
         {flow.activeIssues.slice(0, 2).map((iss) => {
@@ -719,10 +712,7 @@ export default function QuotationDetail() {
               ฿{baht(getQuotationRowAmountMeta(quotation).amount)}
             </span>
             {quotation.customer_po_no && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
-                <FileCheck className="h-3 w-3" />
-                <span>{approval.shortLabel}</span>
-              </span>
+              <StatusBadge group="success" label={approval.shortLabel} />
             )}
           </div>
 
@@ -740,7 +730,7 @@ export default function QuotationDetail() {
             )}
 
             {/* Status Dropdown */}
-            <select
+            <Select
               value={quotation.status}
               onChange={(e) => handleStatusChange(e.target.value)}
               disabled={updatingStatus}
@@ -749,7 +739,7 @@ export default function QuotationDetail() {
               {Object.entries(QUOTATION_STATUS_LABELS)
                 .filter(([key]) => key !== 'partial' || quotation.status === 'partial') // set by receiving money, not by hand
                 .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            </Select>
 
             {/* ปุ่มแก้ไข */}
             <Button as={Link} to={`/quotations/${quotation.id}/edit`} variant="secondary" size="sm" icon={<Edit3 className="h-3.5 w-3.5" />}>
@@ -877,7 +867,7 @@ export default function QuotationDetail() {
           </Info>
           <Info label="คลังจ่ายพัสดุ">{quotation.warehouse_name || 'สโตร์หลัก'}</Info>
           <Info label={flow.latestInvoice ? 'การคิดภาษี (ล็อก: ออกใบแจ้งหนี้แล้ว)' : 'การคิดภาษี'}>
-            <select
+            <Select
               aria-label="การคิดภาษี"
               value={inferQuotationTaxType(quotation)}
               disabled={updatingVat || Boolean(flow.latestInvoice)}
@@ -887,7 +877,7 @@ export default function QuotationDetail() {
               <option value="vat_excluded">มี VAT แยก +7%</option>
               <option value="vat_included">มี VAT รวม 7% แล้ว</option>
               <option value="vat_exempt">ไม่มี VAT</option>
-            </select>
+            </Select>
           </Info>
         </div>
       </div>

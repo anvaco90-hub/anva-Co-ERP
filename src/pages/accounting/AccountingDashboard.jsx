@@ -173,7 +173,7 @@ export default function AccountingDashboard() {
   // Helper for AP due-date status badge
   const getDueBadge = (dueDateStr, remaining) => {
     if (Number(remaining) <= 0) {
-      return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 text-xs px-2.5 py-0.5 rounded-md font-medium">ชำระแล้ว</span>
+      return <StatusBadge group="success" label={<>ชำระแล้ว</>} />
     }
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -181,15 +181,15 @@ export default function AccountingDashboard() {
     const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24))
 
     if (diffDays < 0) {
-      return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 text-xs px-2.5 py-0.5 rounded-md font-bold">เกินกำหนด {Math.abs(diffDays)} วัน</span>
+      return <StatusBadge group="danger" label={<>เกินกำหนด {Math.abs(diffDays)} วัน</>} />
     }
     if (diffDays <= 3) {
-      return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 text-xs px-2.5 py-0.5 rounded-md font-bold animate-pulse">ด่วน! ครบใน {diffDays} วัน</span>
+      return <StatusBadge group="danger" label={<>ด่วน! ครบใน {diffDays} วัน</>} />
     }
     if (diffDays <= 7) {
-      return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-xs px-2.5 py-0.5 rounded-md font-medium">เตือน: อีก {diffDays} วัน</span>
+      return <StatusBadge group="warning" label={<>เตือน: อีก {diffDays} วัน</>} />
     }
-    return <span className="inline-block whitespace-nowrap bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 text-xs px-2.5 py-0.5 rounded-md font-medium">ปกติ (เหลือ {diffDays} วัน)</span>
+    return <StatusBadge group="progress" label={<>ปกติ (เหลือ {diffDays} วัน)</>} />
   }
 
   return (
@@ -479,7 +479,7 @@ export default function AccountingDashboard() {
                       <td className="px-3 py-1.5 font-semibold text-slate-900 dark:text-slate-100 min-w-[140px]">{item.vendor_name}</td>
                       <td className="px-3 py-1.5 text-sm font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{item.invoice_no || item.po_no || '-'}
                         {isApAwaitingReceipt(item, receivedPoIds) && (
-                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-xs font-sans" title="ยังไม่รับของ: ไม่นับในยอดหนี้ AP รวม">ยังไม่รับของ</span>
+                          <span title="ยังไม่รับของ: ไม่นับในยอดหนี้ AP รวม"><StatusBadge group="warning" className="ml-1.5 font-sans" label="ยังไม่รับของ" /></span>
                         )}
                       </td>
                       <td className="px-3 py-1.5 text-right font-sans tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">{baht(item.total_debt)}</td>

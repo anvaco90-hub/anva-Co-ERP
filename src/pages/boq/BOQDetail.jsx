@@ -48,6 +48,7 @@ import { localYmd } from '../../lib/dates'
 import { PROJECT_INSTALLMENTS } from '../../lib/quotationDefaults'
 import { defaultVatPoint } from '../../lib/salesDocuments'
 import { saveInstallmentPlan } from '../../lib/salesDocumentsApi'
+import FilterSelect from '../../components/common/FilterSelect'
 
 export default function BOQDetail() {
   const { id } = useParams()
@@ -659,20 +660,17 @@ export default function BOQDetail() {
               </span>
 
               {/* Dropdown เลือกหมวดหมู่ */}
-              <select
+              <FilterSelect
                 value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="h-8 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
-              >
-                <option value="all">
-                  {categoryMode === 'work' ? 'หมวดหมู่งานทั้งหมด' : 'หมวดหมู่วัสดุและอุปกรณ์ทั้งหมด'} ({items.length} รายการ)
-                </option>
-                {filteredCategories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat} ({items.filter((it) => getItemCategory(it) === cat).length} รายการ)
-                  </option>
-                ))}
-              </select>
+                ariaLabel="หมวดหมู่"
+                onChange={setSelectedCategory}
+                options={[
+    { value: 'all', label: `${categoryMode === 'work' ? 'หมวดหมู่งานทั้งหมด' : 'หมวดหมู่วัสดุและอุปกรณ์ทั้งหมด'} (${items.length} รายการ)` },
+    ...filteredCategories.map((cat) => ({ value: cat, label: `${cat} (${items.filter((it) => getItemCategory(it) === cat).length} รายการ)` })),
+  ]}
+                className="w-72"
+                buttonClassName="erp-field !h-8 !py-0.5"
+              />
             </div>
           </div>
 

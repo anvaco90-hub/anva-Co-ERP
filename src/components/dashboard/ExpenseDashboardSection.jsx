@@ -26,6 +26,8 @@ import { baht } from '../../lib/projects'
 import { computeExpenseDashboardData } from '../../lib/expenseDashboardUtils'
 import SearchableSelect from '../SearchableSelect'
 import { Money, PANEL, TONE } from './DashboardKit'
+import StatusBadge, { STATUS_TONES } from '../common/StatusBadge'
+import { toneFromClass } from '../../lib/statusTone'
 
 const DONUT_COLORS = ['#2E8B62', '#8FD4B1', '#E0A84A', '#FF7049', '#7A8FA6']
 const ROW_LIMIT_OPTIONS = [
@@ -650,9 +652,7 @@ export default function ExpenseDashboardSection({
                       <td className="py-1.5 px-3 max-w-[340px]">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                              isOverdue ? 'bg-[#FF7049]' : 'bg-[#E0A84A]'
-                            }`}
+                            className={`inline-block w-2 h-2 rounded-full shrink-0 ${STATUS_TONES[toneFromClass(badgeCls)].dotCls}`}
                           />
                           <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
                             {item.title}
@@ -667,15 +667,14 @@ export default function ExpenseDashboardSection({
                       </td>
                       <td className="py-1.5 px-3 whitespace-nowrap">
                         <div className="text-slate-700 dark:text-slate-300 tabular-nums">{item.dueDate || '-'}</div>
-                        <span className={`inline-block mt-0.5 text-xs font-semibold px-2 py-0.2 rounded-full ${badgeCls}`}>
+                        <StatusBadge className="mt-0.5" group={toneFromClass(badgeCls)} label={<>
                           {item.kind === 'overdue'
                             ? 'เกินกำหนด'
                             : item.kind === 'due_soon'
                               ? 'ใกล้ครบกำหนด'
                               : item.kind === 'approval'
                                 ? 'รอดำเนินการ'
-                                : 'ขาดใบกำกับภาษี'}
-                        </span>
+                                : 'ขาดใบกำกับภาษี'}</>} />
                       </td>
                       <td className="py-1.5 px-3 text-right font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
                         {baht(item.amount)}

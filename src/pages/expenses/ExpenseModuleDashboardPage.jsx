@@ -17,6 +17,7 @@ import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
+import FilterSelect from '../../components/common/FilterSelect'
 
 export default function ExpenseModuleDashboardPage() {
   const now = new Date()
@@ -157,14 +158,22 @@ export default function ExpenseModuleDashboardPage() {
           ))}
         </div>
         {periodMode === 'month' && (
-          <select aria-label="เลือกเดือน" className="erp-field !w-auto" value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
-            {THAI_MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-          </select>
+          <FilterSelect
+            value={selectedMonth}
+            ariaLabel="เลือกเดือน"
+            onChange={setSelectedMonth}
+            options={THAI_MONTHS.map((m, idx) => ({ value: idx + 1, label: m }))}
+            className="w-44"
+          />
         )}
         {periodMode !== 'all' && (
-          <select aria-label="เลือกปี" className="erp-field !w-auto" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
-            {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => <option key={y} value={y}>พ.ศ. {y + 543}</option>)}
-          </select>
+          <FilterSelect
+            value={selectedYear}
+            ariaLabel="เลือกปี"
+            onChange={setSelectedYear}
+            options={[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => ({ value: y, label: `พ.ศ. ${y + 543}` }))}
+            className="w-40"
+          />
         )}
       </div>
 

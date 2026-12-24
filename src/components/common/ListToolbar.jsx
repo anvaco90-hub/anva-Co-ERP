@@ -15,6 +15,7 @@ import {
   Plus,
 } from 'lucide-react'
 import Button from './Button'
+import FilterSelect from './FilterSelect'
 
 /**
  * ANVA & Co ERP Standard Universal List Toolbar
@@ -207,18 +208,14 @@ export default function ListToolbar({
 
           {/* 4. Status Selector */}
           {statusOptions.length > 0 && onStatusChange && (
-            <select
+            <FilterSelect
               value={activeStatus}
-              onChange={(e) => onStatusChange(e.target.value)}
-              className="h-9 px-2.5 rounded-input text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--primary)] focus:outline-none transition cursor-pointer"
-            >
-              <option value="">ทุกสถานะ</option>
-              {statusOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              ariaLabel="สถานะ"
+              onChange={onStatusChange}
+              options={[{ value: '', label: 'ทุกสถานะ' }, ...statusOptions]}
+              className="w-44"
+              buttonClassName="erp-field !h-9 !py-1"
+            />
           )}
 
           {/* Custom Slot */}

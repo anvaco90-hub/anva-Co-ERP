@@ -7,7 +7,8 @@ import FilterBar from '../../components/common/FilterBar'
 import { rowClick } from '../../lib/rowClick'
 import PageHeader from '../../components/common/PageHeader'
 import TableState from '../../components/common/TableState'
-import StatusBadge from '../../components/common/StatusBadge'
+import StatusBadge, { STATUS_TONES } from '../../components/common/StatusBadge'
+import { toneFromClass } from '../../lib/statusTone'
 import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -58,6 +59,7 @@ import {
   Ban,
 } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
+import FilterSelect from '../../components/common/FilterSelect'
 
 const PURCHASING_BADGE_TONES = {
   emerald: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
@@ -78,16 +80,16 @@ function getExpiryInfo(q) {
   const diffDays = Math.round((expDate - today) / (1000 * 60 * 60 * 24))
 
   if (diffDays < 0) {
-    return { text: `หมดอายุ (${Math.abs(diffDays)} วัน)`, cls: 'text-rose-600 dark:text-rose-400', dot: 'bg-rose-500' }
+    return { text: `หมดอายุ (${Math.abs(diffDays)} วัน)`, cls: 'text-rose-600 dark:text-rose-400', dot: STATUS_TONES.danger.dotCls }
   }
   if (diffDays <= 7) {
     return {
       text: diffDays === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${diffDays} วัน`,
       cls: 'text-amber-700 dark:text-amber-400 font-semibold',
-      dot: 'bg-amber-500',
+      dot: STATUS_TONES.warning.dotCls,
     }
   }
-  return { text: `เหลือ ${diffDays} วัน`, cls: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' }
+  return { text: `เหลือ ${diffDays} วัน`, cls: 'text-emerald-700 dark:text-emerald-400', dot: STATUS_TONES.success.dotCls }
 }
 
 export default function QuotationList() {
@@ -419,31 +421,25 @@ export default function QuotationList() {
           <div className="w-44">
             <SearchableSelect size="sm" value={filterProject} onChange={(v) => setFilterProject(v)} placeholder="ทุกโครงการ" options={projects.map((p) => ({ value: p.id, badge: p.project_code, label: p.project_name || p.project_code, keywords: `${p.project_code} ${p.project_name || ''}` }))} />
           </div>
-          <select
-            aria-label="ประเภทงาน"
+          <FilterSelect
             value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-          >
-            <option value="all">ทุกประเภทงาน</option>
-            <option value="project">งานโครงการ ({stats.projectCount})</option>
-            <option value="product">งานขายสินค้า ({stats.productCount})</option>
-          </select>
+            ariaLabel="ประเภทงาน"
+            onChange={setFilterType}
+            options={[{ value: 'all', label: 'ทุกประเภทงาน' }, { value: 'project', label: `งานโครงการ (${stats.projectCount})` }, { value: 'product', label: `งานขายสินค้า (${stats.productCount})` }]}
+            className="w-52"
+            buttonClassName="erp-field !h-9 !py-1"
+          />
           <div className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5">
             <Calendar className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-            <select
-              aria-label="ช่วงเวลา"
+            <FilterSelect
               value={datePreset}
-              onChange={(e) => handleDatePresetChange(e.target.value)}
-              className="bg-transparent text-sm text-slate-700 dark:text-slate-200 font-medium focus:outline-none cursor-pointer"
-            >
-              <option value="all">ทุกช่วงเวลา</option>
-              <option value="today">วันนี้</option>
-              <option value="this_week">สัปดาห์นี้</option>
-              <option value="this_month">เดือนนี้</option>
-              <option value="next_30">30 วันข้างหน้า</option>
-              <option value="custom">กำหนดช่วงวันเอง...</option>
-            </select>
+              ariaLabel="ช่วงเวลา"
+              fallback="date"
+              onChange={handleDatePresetChange}
+              options={[{ value: 'all', label: 'ทุกช่วงเวลา' }, { value: 'today', label: 'วันนี้' }, { value: 'this_week', label: 'สัปดาห์นี้' }, { value: 'this_month', label: 'เดือนนี้' }, { value: 'next_30', label: '30 วันข้างหน้า' }, { value: 'custom', label: 'กำหนดช่วงวันเอง...' }]}
+              className="w-44"
+              buttonClassName="w-full bg-transparent text-sm font-medium text-slate-700 dark:text-slate-200"
+            />
           </div>
           {datePreset === 'custom' && (
             <div className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2">
@@ -562,11 +558,9 @@ export default function QuotationList() {
                             <Link
                               to={`/quotations/${q.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold hover:opacity-85 transition ${
-                                PURCHASING_BADGE_TONES[pSummary.stageTone] || PURCHASING_BADGE_TONES.slate
-                              }`}
+                              className="hover:opacity-70 transition"
                             >
-                              <span>{pSummary.stageLabel}</span>
+                              <StatusBadge group={toneFromClass(PURCHASING_BADGE_TONES[pSummary.stageTone])} label={pSummary.stageLabel} />
                             </Link>
                         )}
                         </div>

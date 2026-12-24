@@ -1,3 +1,4 @@
+import { QUOTATION_STATUS_LABELS } from '../../lib/quotationListUtils'
 import StatusBadge from '../../components/common/StatusBadge'
 import { useState, useEffect } from 'react'
 import { rowClick } from '../../lib/rowClick'
@@ -220,15 +221,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                               {baht(q.grand_total || q.total_amount)}
                             </td>
                             <td className="py-1.5 px-3 text-center">
-                              <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
-                                q.status === 'approved'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : q.status === 'sent'
-                                  ? 'bg-sky-100 text-sky-800'
-                                  : 'bg-slate-100 text-slate-700 dark:text-slate-300 dark:bg-slate-800'
-                              }`}>
-                                {q.status === 'approved' ? 'อนุมัติแล้ว' : q.status === 'sent' ? 'ส่งให้ลูกค้าแล้ว' : 'ฉบับร่าง'}
-                              </span>
+                              <StatusBadge status={q.status} label={QUOTATION_STATUS_LABELS[q.status]} />
                             </td>
                             <td className="py-1.5 px-3 text-right tabular-nums">
                               <Link

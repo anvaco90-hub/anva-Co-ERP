@@ -25,6 +25,7 @@ import PayrollTaxPanel from './PayrollTaxPanel'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import StatusPillMenu from '../../components/common/StatusPillMenu'
+import { STATUS_TONES } from '../../components/common/StatusBadge'
 import WithholdingTaxFormModal from './WithholdingTaxFormModal'
 import {
   Percent,
@@ -45,6 +46,7 @@ import { isWhtFiled, matchesWhtFilingFilter, WHT_FORMS } from '../../lib/whtUtil
 import { BOOKS_NOTE } from '../../lib/whtEdit'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import FilterSelect from '../../components/common/FilterSelect'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -363,26 +365,22 @@ export default function WithholdingTaxPage() {
           ]}
         />
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
-          <select
-            aria-label="เดือนภาษี"
+          <FilterSelect
             value={selectedMonth}
-            onChange={(e) => { setSelectedMonth(Number(e.target.value)); setCurrentPage(1) }}
-            className="erp-field !h-9 !w-auto"
-          >
-            {THAI_MONTHS.map((m, idx) => (
-              <option key={m} value={idx + 1}>{m}</option>
-            ))}
-          </select>
-          <select
-            aria-label="ปีภาษี"
+            ariaLabel="เดือนภาษี"
+            onChange={(v) => { setSelectedMonth(v); setCurrentPage(1) }}
+            options={THAI_MONTHS.map((m, idx) => ({ value: idx + 1, label: m }))}
+            className="w-44"
+            buttonClassName="erp-field !h-9 !py-1"
+          />
+          <FilterSelect
             value={selectedYear}
-            onChange={(e) => { setSelectedYear(Number(e.target.value)); setCurrentPage(1) }}
-            className="erp-field !h-9 !w-auto"
-          >
-            {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
-              <option key={y} value={y}>พ.ศ. {y + 543}</option>
-            ))}
-          </select>
+            ariaLabel="ปีภาษี"
+            onChange={(v) => { setSelectedYear(v); setCurrentPage(1) }}
+            options={[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => ({ value: y, label: `พ.ศ. ${y + 543}` }))}
+            className="w-40"
+            buttonClassName="erp-field !h-9 !py-1"
+          />
 
           <div className="flex flex-wrap items-center gap-1 ml-1">
             {[{ id: 'ALL', label: 'ทุกแบบ' }, ...WHT_FORMS].map((f) => (
@@ -497,7 +495,7 @@ export default function WithholdingTaxPage() {
                     </td>
                     <td className="py-1.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5 tabular-nums text-slate-600 dark:text-slate-300">
-                        <span className={`h-2 w-2 rounded-full ${row.status === 'ยกเลิก' ? 'bg-slate-400' : 'bg-[#1E88E5]'}`} />
+                        <span className={`h-2 w-2 rounded-full ${STATUS_TONES[(WHT_STATUS_META[row.status] ?? WHT_STATUS_META['รอยื่นภาษี']).tone].dotCls}`} />
                         <span>{formatThaiDate(row.document_date)}</span>
                       </div>
                     </td>

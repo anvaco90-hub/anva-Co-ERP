@@ -28,6 +28,8 @@ import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import { localToday } from '../../lib/dates'
+import FilterSelect from '../../components/common/FilterSelect'
+import StatusBadge from '../../components/common/StatusBadge'
 
 export default function ArAgingPage() {
   const { profile } = useAuth()
@@ -383,10 +385,13 @@ export default function ArAgingPage() {
         </label>
         <label className="flex items-center gap-1.5">
           <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">นับอายุตาม</span>
-          <select value={agingMethod} onChange={(e) => setAgingMethod(e.target.value)} className="erp-field w-auto">
-            <option value="due_date">วันครบกำหนด</option>
-            <option value="doc_date">วันที่เอกสาร</option>
-          </select>
+          <FilterSelect
+            value={agingMethod}
+            ariaLabel="นับอายุตาม"
+            onChange={setAgingMethod}
+            options={[{ value: 'due_date', label: 'วันครบกำหนด' }, { value: 'doc_date', label: 'วันที่เอกสาร' }]}
+            className="w-48"
+          />
         </label>
         <div className="min-w-[240px]">
           <SearchableSelect
@@ -559,19 +564,13 @@ export default function ArAgingPage() {
                           </span>
                         )}
                         {row.hasCn && (
-                          <span className="inline-block text-[11px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-md font-bold">
-                            ออก CN แล้ว{row.cnNo ? ` (${row.cnNo})` : ''}
-                          </span>
+                          <StatusBadge group="danger" label={<>ออก CN แล้ว{row.cnNo ? ` (${row.cnNo})` : ''}</>} />
                         )}
                         {row.status === 'เก็บเงินแล้ว' && (
-                          <span className="inline-block text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded-md font-bold">
-                            เก็บเงินแล้ว
-                          </span>
+                          <StatusBadge group="success" label="เก็บเงินแล้ว" />
                         )}
                         {row.status === 'ยกเลิก' && (
-                          <span className="inline-block text-[11px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded-md font-bold dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700">
-                            ยกเลิก
-                          </span>
+                          <StatusBadge group="danger" label="ยกเลิก" />
                         )}
                       </div>
                     </td>
@@ -933,9 +932,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
             onClose={onClose}
             badges={
               <>
-                <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${isOverdue ? 'border-rose-200 bg-rose-100 text-rose-800' : 'border-emerald-200 bg-emerald-100 text-emerald-800'}`}>
-                  {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
-                </span>
+                <StatusBadge group={isOverdue ? 'danger' : 'success'} label={isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'} />
                 {row.is_opening_balance && (
                   <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">ยอดยกมา</span>
                 )}

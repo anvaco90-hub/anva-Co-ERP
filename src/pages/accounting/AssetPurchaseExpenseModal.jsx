@@ -41,6 +41,7 @@ import {
   Receipt,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import Select from '../../components/common/Select'
 
 const CREDIT_OPTIONS = [0, 7, 15, 30, 45, 60, 90]
 
@@ -629,7 +630,7 @@ export default function AssetPurchaseExpenseModal({
                 </div>
                 <div className="grid grid-cols-3 items-center gap-2">
                   <label className="font-semibold text-slate-700">เครดิต (วัน):</label>
-                  <select
+                  <Select
                     value={creditDays}
                     onChange={(e) => setCreditDays(Number(e.target.value))}
                     className="col-span-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
@@ -637,7 +638,7 @@ export default function AssetPurchaseExpenseModal({
                     {CREDIT_OPTIONS.map((d) => (
                       <option key={d} value={d}>{d}</option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="grid grid-cols-3 items-center gap-2">
                   <label className="font-semibold text-slate-700">ครบกำหนด:</label>
@@ -686,14 +687,14 @@ export default function AssetPurchaseExpenseModal({
               </div>
               <div className="md:col-span-4 flex items-center gap-2">
                 <label className="font-semibold text-slate-700 w-20 shrink-0">ราคาสินค้า:</label>
-                <select
+                <Select
                   value={priceType}
                   onChange={(e) => setPriceType(e.target.value)}
                   className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                 >
                   <option value="exclude_vat">ราคาไม่รวมภาษี</option>
                   <option value="include_vat">ราคารวมภาษี</option>
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -882,7 +883,7 @@ export default function AssetPurchaseExpenseModal({
                         className="w-full rounded border border-slate-300 px-2 py-1 pr-8 text-sm font-semibold bg-white"
                       />
                     </div>
-                    <select
+                    <Select
                       aria-label="แบบ ภ.ง.ด."
                       value={whtForm}
                       onChange={(e) => setWhtFormPick(e.target.value)}
@@ -890,7 +891,7 @@ export default function AssetPurchaseExpenseModal({
                     >
                       <option value="WHT_3">ภ.ง.ด.3</option>
                       <option value="WHT_53">ภ.ง.ด.53</option>
-                    </select>
+                    </Select>
                     <span className="font-mono font-bold text-rose-600 tabular-nums">
                       -{baht(totals.whtAmount)}
                     </span>
@@ -992,15 +993,15 @@ export default function AssetPurchaseExpenseModal({
 
                 {recordPaymentNow && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
+                    <Select
                       value={paymentKind}
                       onChange={(e) => setPaymentKind(e.target.value)}
                       className="rounded-md border border-slate-300 px-2.5 py-2 text-sm"
                     >
                       <option value="bank">โอนเงินผ่านธนาคาร</option>
                       <option value="cash">เงินสด</option>
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                       aria-label="บัญชีจ่ายเงิน"
                       value={payAccount?.id || ''}
                       onChange={(e) => setPayAccountId(e.target.value)}
@@ -1010,7 +1011,7 @@ export default function AssetPurchaseExpenseModal({
                       {payOptions.map((a) => (
                         <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
                       ))}
-                    </select>
+                    </Select>
                     <input
                       type="date"
                       value={paymentDate}

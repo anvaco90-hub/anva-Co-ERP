@@ -184,6 +184,20 @@ html.dark body {
   .erp-empty {
     @apply py-10 text-center text-sm text-slate-400 dark:text-slate-500;
   }
+  /* จุดสถานะหลัก (สีจาก STATUS_TONES.dotCls): มีวงแสงสีเดียวกันรอบจุด ขยายเฉพาะตอนชี้แถว/ปุ่ม ห้ามกะพริบเอง ตารางมีหลายสิบแถว */
+  .erp-dot {
+    @apply h-2 w-2 shrink-0 rounded-full;
+    --halo: 3px;
+    margin: 0 2px 0 3px;
+    box-shadow: 0 0 0 var(--halo) color-mix(in srgb, currentColor 20%, transparent);
+    transition: box-shadow 200ms ease-out;
+  }
+  :is(tr, button):is(:hover, :focus-visible) .erp-dot {
+    --halo: 5px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .erp-dot { transition: none; }
+  }
 }
 
 /* ============================================================== */

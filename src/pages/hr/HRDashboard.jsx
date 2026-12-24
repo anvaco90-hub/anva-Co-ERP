@@ -1358,17 +1358,7 @@ export default function HRDashboard() {
                         )}
                       </td>
                       <td className="px-3 py-1.5 text-center whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
-                          meta.tone === 'emerald'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : meta.tone === 'sky'
-                              ? 'bg-sky-100 text-sky-800'
-                              : meta.tone === 'rose'
-                                ? 'bg-rose-100 text-rose-800'
-                                : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {meta.label}
-                        </span>
+                        <StatusBadge group={{ emerald: 'success', sky: 'progress', rose: 'danger' }[meta.tone] || 'warning'} label={meta.label} />
                       </td>
                       <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
                         <button

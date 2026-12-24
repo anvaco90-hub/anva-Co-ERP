@@ -67,6 +67,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { localToday } from '../../lib/dates'
+import Select from '../../components/common/Select'
 
 const CELL_INPUT = '!rounded-lg !px-2 !py-1.5 text-right tabular-nums'
 
@@ -1200,7 +1201,7 @@ export default function QuotationForm() {
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               สกุลเงิน (Currency)
             </label>
-            <select
+            <Select
               className="input text-sm"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
@@ -1210,7 +1211,7 @@ export default function QuotationForm() {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="sm:col-span-2">
@@ -1357,7 +1358,7 @@ export default function QuotationForm() {
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               เลือกคลังสินค้าส่งมอบ (Warehouse)
             </label>
-            <select
+            <Select
               className="input text-sm"
               value={warehouseName}
               onChange={(e) => setWarehouseName(e.target.value)}
@@ -1367,7 +1368,7 @@ export default function QuotationForm() {
                   {w}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       </div>
@@ -1843,7 +1844,7 @@ export default function QuotationForm() {
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     ภาษีมูลค่าเพิ่ม (VAT) *
                   </label>
-                  <select
+                  <Select
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-600 focus:ring-1 focus:ring-sky-600/20"
                     value={taxType}
                     onChange={(e) => setTaxType(e.target.value)}
@@ -1851,7 +1852,7 @@ export default function QuotationForm() {
                     <option value="vat_excluded">ราคาแยก VAT +7%</option>
                     <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
                     <option value="vat_exempt">ไม่มี VAT</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div>

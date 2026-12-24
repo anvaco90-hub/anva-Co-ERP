@@ -32,6 +32,7 @@ import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { journalCancelBlock } from '../../lib/journal'
 import RowActionMenu from '../../components/common/RowActionMenu'
+import Select from '../../components/common/Select'
 
 // การ์ดสรุปเป็นตัวกรองสถานะในตัว (กดเพื่อกรอง)
 const STATUS_CARDS = [
@@ -366,18 +367,11 @@ export default function JournalEntriesPage() {
                   const isExpanded = expandedId === entry.id
                   const isApproved = entry.accounting_status === 'อนุมัติแล้ว'
                   const isCancelled = entry.accounting_status === 'ยกเลิก'
-                  const statusBadge = isApproved ? (
-                    <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                      <Lock className="h-3 w-3" /> อนุมัติแล้ว
-                    </span>
-                  ) : isCancelled ? (
-                    <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                      ยกเลิก
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                      <AlertCircle className="h-3 w-3" /> รอดำเนินการ
-                    </span>
+                  const statusBadge = (
+                    <StatusBadge
+                      group={isApproved ? 'success' : isCancelled ? 'danger' : 'warning'}
+                      label={isApproved ? 'อนุมัติแล้ว' : isCancelled ? 'ยกเลิก' : 'รอดำเนินการ'}
+                    />
                   )
                   const projectLink = entry.projects?.project_code ? (
                     <Link
@@ -1023,7 +1017,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     ประเภทสมุดรายวัน
                   </label>
-                  <select
+                  <Select
                     value={referenceType}
                     onChange={(e) => {
                       const next = e.target.value
@@ -1037,7 +1031,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                     <option value="RV">RV - สมุดรายวันรับ (Receipt)</option>
                     <option value="AP">AP - สมุดรายวันซื้อ/เจ้าหนี้</option>
                     <option value="AR">AR - สมุดรายวันขาย/ลูกหนี้</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">

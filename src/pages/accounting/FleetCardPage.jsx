@@ -24,6 +24,7 @@ import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import { PAY_ACCOUNTS, fleetEntries, fleetPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import { formatThaiDate } from '../../lib/accounting'
+import Select from '../../components/common/Select'
 
 const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
 const thDate = (d) => (d ? formatThaiDate(d) : '-')
@@ -158,9 +159,9 @@ export default function FleetCardPage() {
           <div className="ml-auto flex flex-wrap items-end gap-2">
             <label>
               <span className="erp-label flex items-center gap-1"><Landmark className="h-3.5 w-3.5" />จ่ายจากบัญชี</span>
-              <select className={inputCls} value={payCode} onChange={(e) => setPayCode(e.target.value)}>
+              <Select className={inputCls} value={payCode} onChange={(e) => setPayCode(e.target.value)}>
                 {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-              </select>
+              </Select>
             </label>
             <Button icon={<BookCheck className="h-4 w-4" />} onClick={postMonth}>{monthPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชี'}เดือน {oneMonth}</Button>
             {monthPosted && <Button variant="secondary" onClick={unpostMonth}>ยกเลิกการลงบัญชี</Button>}
@@ -369,20 +370,20 @@ function FleetEntryModal({ draft, plates, projects, canWrite, onClose, onSaved }
         {field(
           'ป้ายทะเบียนรถ *',
           <div className="flex gap-2">
-            <select className={inputCls} value={f.vehicle_plate} disabled={Boolean(newPlate.trim())} onChange={(e) => set({ vehicle_plate: e.target.value })}>
+            <Select className={inputCls} value={f.vehicle_plate} disabled={Boolean(newPlate.trim())} onChange={(e) => set({ vehicle_plate: e.target.value })}>
               <option value="">-- เลือก --</option>
               {[...new Set([...plates, draft.vehicle_plate].filter(Boolean))].map((p) => <option key={p}>{p}</option>)}
-            </select>
+            </Select>
             <input className={inputCls} placeholder="หรือเพิ่มทะเบียนใหม่" value={newPlate} onChange={(e) => setNewPlate(e.target.value)} />
           </div>,
           'sm:col-span-2'
         )}
         {field(
           'ฝ่าย',
-          <select className={inputCls} value={f.division || ''} onChange={(e) => set({ division: e.target.value })}>
+          <Select className={inputCls} value={f.division || ''} onChange={(e) => set({ division: e.target.value })}>
             <option value="">-- ไม่ระบุ --</option>
             {FLEET_DIVISIONS.map((d) => <option key={d}>{d}</option>)}
-          </select>
+          </Select>
         )}
         {field('ยอดค่าน้ำมัน *', <CurrencyInput className="!h-10 !py-2 !text-sm" value={f.amount} showScaleHelper={false} onChange={(v) => set({ amount: v })} />)}
         {field('ชื่อหน้างาน (พิมพ์ได้)', <input className={inputCls} value={f.site_name} placeholder="เช่น หน้างานบ้านคุณ ก, ไปซื้อของ" onChange={(e) => set({ site_name: e.target.value })} />)}

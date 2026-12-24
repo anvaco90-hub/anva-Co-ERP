@@ -20,8 +20,9 @@ import TableSortFilter from '../../components/TableSortFilter'
 import StatusTabs from '../../components/common/StatusTabs'
 import PageHeader from '../../components/common/PageHeader'
 import TableState from '../../components/common/TableState'
-import StatusBadge from '../../components/common/StatusBadge'
+import StatusBadge, { STATUS_TONES } from '../../components/common/StatusBadge'
 import Button from '../../components/common/Button'
+import FilterSelect from '../../components/common/FilterSelect'
 
 export default function ContactsPage() {
   const [params, setSearchParams] = useSearchParams()
@@ -290,16 +291,14 @@ export default function ContactsPage() {
 
           <TableSortFilter value={sortBy} onChange={setSortBy} options={CONTACTS_SORT_OPTIONS} />
 
-          <select
-            aria-label="ประเภทบุคคล"
+          <FilterSelect
             value={entityFilter}
-            onChange={(e) => setEntityFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
-          >
-            <option value="all">ทุกประเภท</option>
-            <option value="corporate">นิติบุคคล</option>
-            <option value="individual">บุคคลธรรมดา</option>
-          </select>
+            ariaLabel="ประเภทบุคคล"
+            onChange={setEntityFilter}
+            options={[{ value: 'all', label: 'ทุกประเภท' }, { value: 'corporate', label: 'นิติบุคคล' }, { value: 'individual', label: 'บุคคลธรรมดา' }]}
+            className="w-44"
+            buttonClassName="erp-field !h-9 !py-1"
+          />
 
           <label className="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300">
             <input
@@ -383,7 +382,7 @@ export default function ContactsPage() {
                           </span>
                           {c.is_active !== false ? (
                             <span className="inline-flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400" title="สถานะ: ใช้งาน">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                              <span className={`h-1.5 w-1.5 rounded-full ${STATUS_TONES.success.dotCls}`}></span>
                             </span>
                           ) : (
                             <StatusBadge status="suspended" />

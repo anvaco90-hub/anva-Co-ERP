@@ -6,12 +6,13 @@ export const STATUS_LABELS = {
   cancelled: 'ยกเลิก',
 }
 
-export const STATUS_STYLES = {
-  planning: 'bg-steel-100 text-steel-700',
-  in_progress: 'bg-hivis/30 text-ink',
-  on_hold: 'bg-red-100 text-red-800',
-  completed: 'bg-green-100 text-green-800',
-  cancelled: 'bg-slate-200 text-slate-600 line-through',
+/** StatusBadge tone per status. Each one differs: the dot is the only color cue. */
+export const STATUS_TONE = {
+  planning: 'draft',
+  in_progress: 'progress',
+  on_hold: 'warning',
+  completed: 'success',
+  cancelled: 'danger',
 }
 
 /** Choices of the status control (ProjectStatusControl adds icons). */

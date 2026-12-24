@@ -1,4 +1,5 @@
 import { ArrowUpDown } from 'lucide-react'
+import FilterSelect from './common/FilterSelect'
 
 /**
  * Standard Sort & Filter Control for ANVA & Co. ERP
@@ -24,21 +25,14 @@ export default function TableSortFilter({
       <span className="font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap text-xs">
         เรียงลำดับ:
       </span>
-      <select
+      <FilterSelect
+        sort
+        ariaLabel="เรียงลำดับ"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent font-semibold text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer text-sm pr-1"
-      >
-        {options.map((opt) => (
-          <option
-            key={opt.value}
-            value={opt.value}
-            className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 py-1"
-          >
-            {opt.label}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        options={options}
+        buttonClassName="w-full bg-transparent font-semibold text-slate-900 dark:text-slate-100 text-sm"
+      />
     </div>
   )
 }

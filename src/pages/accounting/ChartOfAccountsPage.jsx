@@ -24,6 +24,7 @@ import { toast } from '../../lib/toast'
 import { accountNameCodeMismatch, budgetCategoryByCode } from '../../lib/projectFinancials'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { BUDGET_CATEGORIES } from '../../lib/projects'
+import Select from '../../components/common/Select'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -583,7 +584,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-sm">
           <div>
             <label className="erp-label">หมวดบัญชี *</label>
-            <select
+            <Select
               value={accountCategory}
               onChange={(e) => setAccountCategory(e.target.value)}
               className="erp-field"
@@ -593,7 +594,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>

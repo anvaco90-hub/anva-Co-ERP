@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, ExternalLink, FileText, XCircle } from 'lucide-rea
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
+import StatusBadge from '../../components/common/StatusBadge'
 
 export default function LeaveDetailModal({
   leave,
@@ -28,14 +29,6 @@ export default function LeaveDetailModal({
   const totalApprovedDays = balances.annual.used + balances.sick.used + balances.personal.used
   const currentTypeBal = balances[leave.leave_type] || null
   const leaveTypeLabel = LEAVE_TYPE_LABELS[leave.leave_type] || leave.leave_type
-  const statusPillCls =
-    meta.tone === 'emerald'
-      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-      : meta.tone === 'sky'
-        ? 'bg-sky-100 text-sky-800 border-sky-200'
-        : meta.tone === 'rose'
-          ? 'bg-rose-100 text-rose-800 border-rose-200'
-          : 'bg-amber-100 text-amber-800 border-amber-200'
 
   return (
     <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto text-sm">
@@ -44,7 +37,7 @@ export default function LeaveDetailModal({
             icon={FileText}
             title="รายละเอียดเอกสารใบลา"
             onClose={onClose}
-            badges={<span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusPillCls}`}>{meta.label}</span>}
+            badges={<StatusBadge group={{ emerald: 'success', sky: 'progress', rose: 'danger' }[meta.tone] || 'warning'} label={meta.label} />}
           />
         </div>
 

@@ -7,7 +7,7 @@ import { supabase, fetchAll } from '../lib/supabase'
 import LoadError from '../components/common/LoadError'
 import { loadErrorOf } from '../lib/loadError'
 import { withPayState, withPaymentSchedules } from '../lib/expensesApi'
-import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
+import { baht, STATUS_LABELS } from '../lib/projects'
 import { isCancelledStatus } from '../lib/projectFinancials'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
 import { ROLE_LABELS } from '../lib/roles'
@@ -55,6 +55,9 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import FilterSelect from '../components/common/FilterSelect'
+import StatusBadge from '../components/common/StatusBadge'
+import { toneFromClass } from '../lib/statusTone'
 
 
 
@@ -899,16 +902,18 @@ export default function Dashboard() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:w-[46rem]">
-            <select aria-label="เลือกปี" className="erp-field" value={filterYear} onChange={(e) => { setFilterYear(e.target.value); setPeriodPreset('custom') }}>
-              <option value="all">ทุกปี</option>
-              {getAvailableAccountingYears(refYear).map((y) => (
-                <option key={y} value={String(y)}>พ.ศ. {y + 543}{y === refYear ? ' (ปัจจุบัน)' : ''}</option>
-              ))}
-            </select>
-            <select aria-label="เลือกเดือน" className="erp-field" value={filterMonth} onChange={(e) => { setFilterMonth(e.target.value); setPeriodPreset('custom') }}>
-              <option value="all">ทุกเดือน</option>
-              {THAI_MONTHS.map((m, idx) => <option key={m} value={String(idx + 1)}>{m}</option>)}
-            </select>
+            <FilterSelect
+              value={filterYear}
+              ariaLabel="เลือกปี"
+              onChange={(v) => { setFilterYear(v); setPeriodPreset('custom') }}
+              options={[{ value: 'all', label: 'ทุกปี' }, ...getAvailableAccountingYears(refYear).map((y) => ({ value: String(y), label: `พ.ศ. ${y + 543}${y === refYear ? ' (ปัจจุบัน)' : ''}` }))]}
+            />
+            <FilterSelect
+              value={filterMonth}
+              ariaLabel="เลือกเดือน"
+              onChange={(v) => { setFilterMonth(v); setPeriodPreset('custom') }}
+              options={[{ value: 'all', label: 'ทุกเดือน' }, ...THAI_MONTHS.map((m, idx) => ({ value: String(idx + 1), label: m }))]}
+            />
             <input type="date" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่" className="erp-field dark:[color-scheme:dark]" value={customStartDate} onChange={(e) => { setCustomStartDate(e.target.value); setPeriodPreset('custom') }} />
             <input type="date" aria-label="ถึงวันที่" title="ถึงวันที่" className="erp-field dark:[color-scheme:dark]" value={customEndDate} onChange={(e) => { setCustomEndDate(e.target.value); setPeriodPreset('custom') }} />
           </div>
@@ -1541,9 +1546,7 @@ export default function Dashboard() {
 
                   <div className="mt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-2.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${doc.statusColor}`}>
-                        {doc.statusText}
-                      </span>
+                      <StatusBadge group={toneFromClass(doc.statusColor)} label={<>{doc.statusText}</>} />
                       {doc.type === 'INV' && doc.remainingAmount > 0 && (
                         <span className="text-amber-900 dark:text-amber-300 font-mono text-xs font-semibold">
                           ค้างรับ {baht(doc.remainingAmount)} บ.
@@ -1675,11 +1678,7 @@ export default function Dashboard() {
                 <div className="min-w-0 pr-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-slate-900 break-words leading-snug dark:text-slate-100">{ap.vendor_name}</span>
-                    <span className={`rounded-full px-2 py-0.2 text-[11px] font-bold shrink-0 ${ap.alert_level === 'urgent' ? 'bg-rose-100 text-rose-800' :
-                      ap.alert_level === 'warning' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
-                      }`}>
-                      {ap.alert_level === 'urgent' ? 'เกินกำหนด' : ap.alert_level === 'warning' ? 'เตือน' : 'ปกติ'}
-                    </span>
+                    <StatusBadge group={ap.alert_level === 'urgent' ? 'danger' : ap.alert_level === 'warning' ? 'warning' : 'success'} label={ap.alert_level === 'urgent' ? 'เกินกำหนด' : ap.alert_level === 'warning' ? 'เตือน' : 'ปกติ'} />
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 break-words leading-relaxed dark:text-slate-400">
                     เลขที่บิล: {ap.invoice_no || ap.ap_no} • ครบกำหนด: {ap.due_date}

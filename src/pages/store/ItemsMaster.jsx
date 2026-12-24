@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/common/StatusBadge'
 import { toast } from '../../lib/toast'
 import { confirmDanger } from '../../lib/confirmDialog'
 import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
@@ -54,6 +55,7 @@ import TableState from '../../components/common/TableState'
 import LoadError from '../../components/common/LoadError'
 import CurrencyInput from '../../components/CurrencyInput'
 import { loadErrorOf } from '../../lib/loadError'
+import FilterSelect from '../../components/common/FilterSelect'
 
 const UNIT_SUGGESTIONS = ['ชิ้น', 'แผง', 'ตัว', 'ชุด', 'เมตร', 'เส้น', 'กล่อง', 'ถุง', 'ม้วน', 'กก.', 'ถัง', 'ลัง', 'อัน']
 
@@ -959,18 +961,14 @@ export default function ItemsMaster() {
             </span>
 
             {/* Dropdown เลือกหมวดหมู่ */}
-            <select
+            <FilterSelect
               value={selectedCatFilter}
-              onChange={(e) => setSelectedCatFilter(e.target.value)}
-              className="h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer shadow-2xs"
-            >
-              <option value="all"> หมวดหมู่ทั้งหมด ({items.length} รายการ)</option>
-              {filteredCats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({items.filter((it) => it.category_id === c.id).length})
-                </option>
-              ))}
-            </select>
+              ariaLabel="หมวดหมู่"
+              onChange={setSelectedCatFilter}
+              options={[{ value: 'all', label: `หมวดหมู่ทั้งหมด (${items.length} รายการ)` }, ...filteredCats.map((c) => ({ value: c.id, label: `${c.name} (${items.filter((it) => it.category_id === c.id).length})` }))]}
+              className="w-64"
+              buttonClassName="erp-field !h-8 !py-0.5"
+            />
           </div>
         </div>
 
@@ -1206,13 +1204,9 @@ export default function ItemsMaster() {
                             {formatIntQty(it.qty_on_hand)}
                           </span>
                           {isOut ? (
-                            <span className="rounded-md bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900">
-                              หมด
-                            </span>
+                            <StatusBadge group="danger" label="หมด" />
                           ) : isLow ? (
-                            <span className="rounded-md bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900">
-                              ใกล้หมด
-                            </span>
+                            <StatusBadge group="warning" label="ใกล้หมด" />
                           ) : null}
                         </div>
                       </td>

@@ -26,6 +26,7 @@ import { PAY_ACCOUNTS, retentionEntries, retentionPrefix } from '../../lib/modul
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import { formatThaiDate } from '../../lib/accounting'
 import InlineNote from '../../components/common/InlineNote'
+import Select from '../../components/common/Select'
 
 const inputCls = 'erp-field'
 const TRADES = [['โยธา', 'โยธา'], ['โซล่าเซลล์', 'โซล่าเซลล์'], ['general', 'ทั่วไป']]
@@ -142,9 +143,9 @@ export default function RetentionPage() {
         actions={
           <>
             <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300"><Landmark className="h-4 w-4 text-slate-400" />จ่ายจากบัญชี
-              <select className="erp-field w-auto min-w-[14rem]" value={payCode} onChange={(e) => setPayCode(e.target.value)}>
+              <Select className="erp-field w-auto min-w-[14rem]" value={payCode} onChange={(e) => setPayCode(e.target.value)}>
                 {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-              </select>
+              </Select>
             </label>
             <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>เพิ่มค่าประกันงาน</Button>
           </>
@@ -378,7 +379,7 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
       <div className="space-y-3 p-4 sm:p-5 text-sm">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {field('ชื่อช่าง / บริษัท *', <input className={inputCls} value={f.contractor_name} onChange={(e) => set({ contractor_name: e.target.value })} />)}
-          {field('ประเภทช่าง', <select className={inputCls} value={f.trade_type} onChange={(e) => set({ trade_type: e.target.value })}>{TRADES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
+          {field('ประเภทช่าง', <Select className={inputCls} value={f.trade_type} onChange={(e) => set({ trade_type: e.target.value })}>{TRADES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>)}
           {field('หน้างาน', <SearchableProjectSelect projects={projects} value={f.project_id} onChange={(v) => set({ project_id: v })} />)}
           <CollapsibleDetailField className="sm:col-span-3" value={f.work_detail || ''} onChange={(v) => set({ work_detail: v })} addLabel="เพิ่มรายละเอียดงานที่ทำ" editLabel="รายละเอียดงานที่ทำ" />
         </div>
@@ -398,11 +399,11 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
                 </label>
               </div>
               {f.wht_enabled && (
-                <select className={`${inputCls} !py-1.5 text-xs`} value={f.wht_form || ''} onChange={(e) => set({ wht_form: e.target.value })} title="แบบยื่นหัก ณ ที่จ่าย">
+                <Select className={`${inputCls} !py-1.5 text-xs`} value={f.wht_form || ''} onChange={(e) => set({ wht_form: e.target.value })} title="แบบยื่นหัก ณ ที่จ่าย">
                   <option value="" disabled>-- เลือกแบบยื่นหัก ณ ที่จ่าย --</option>
                   <option value="WHT_3">ภ.ง.ด.3 (บุคคลธรรมดา)</option>
                   <option value="WHT_53">ภ.ง.ด.53 (นิติบุคคล)</option>
-                </select>
+                </Select>
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -438,10 +439,10 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
           </div>
           {f.payments.map((p, i) => (
             <div key={i} className="grid grid-cols-[8rem_9rem_8rem_1fr_2rem] items-center gap-2">
-              <select className={inputCls} value={p.kind} onChange={(e) => setPay(i, { kind: e.target.value })}>
+              <Select className={inputCls} value={p.kind} onChange={(e) => setPay(i, { kind: e.target.value })}>
                 <option value="work">จ่ายค่างาน</option>
                 <option value="retention">จ่ายคืนประกัน</option>
-              </select>
+              </Select>
               <input type="date" className={inputCls} value={p.pay_date} onChange={(e) => setPay(i, { pay_date: e.target.value })} />
               <CurrencyInput className="!h-10 !py-2 !text-sm" value={p.amount} showScaleHelper={false} onChange={(v) => setPay(i, { amount: v })} />
               <InlineNote inputClassName={inputCls} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={p.note} onChange={(v) => setPay(i, { note: v })} />

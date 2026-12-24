@@ -80,6 +80,8 @@ import {
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import { localToday } from '../../lib/dates'
+import FilterSelect from '../../components/common/FilterSelect'
+import { toneFromClass } from '../../lib/statusTone'
 
 // ชื่อเดียวกับแท็บบนแถบเมนู
 const HUB_TABS = {
@@ -1069,18 +1071,20 @@ export default function PurchasingHub() {
                 <label className="block text-sm font-bold text-[var(--text-muted)] mb-1">
                   กำหนดส่งมอบ
                 </label>
-                <select
-                  className="w-full h-9 rounded-input border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-sm text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+                <FilterSelect
                   value={filterDueStatus}
-                  onChange={(e) => setFilterDueStatus(e.target.value)}
-                >
-                  <option value="all">ทุกกำหนดส่ง ({pos.length})</option>
-                  <option value="overdue">เกินกำหนดส่งมอบ ({overduePos.length})</option>
-                  <option value="urgent">ใกล้ครบกำหนด 7 วัน ({dueSoonPos.length})</option>
-                  <option value="on_track">รอนำส่งตามกำหนด ({onTrackPos.length})</option>
-                  <option value="completed">ส่งมอบครบแล้ว ({completedPos.length})</option>
-                  <option value="no_date">ไม่ระบุวันส่งมอบ</option>
-                </select>
+                  ariaLabel="กำหนดส่งมอบ"
+                  onChange={setFilterDueStatus}
+                  options={[
+    { value: 'all', label: `ทุกกำหนดส่ง (${pos.length})` },
+    { value: 'overdue', label: `เกินกำหนดส่งมอบ (${overduePos.length})` },
+    { value: 'urgent', label: `ใกล้ครบกำหนด 7 วัน (${dueSoonPos.length})` },
+    { value: 'on_track', label: `รอนำส่งตามกำหนด (${onTrackPos.length})` },
+    { value: 'completed', label: `ส่งมอบครบแล้ว (${completedPos.length})` },
+    { value: 'no_date', label: 'ไม่ระบุวันส่งมอบ' },
+  ]}
+                  buttonClassName="erp-field !h-9 !py-1"
+                />
               </div>
             )}
 
@@ -1222,10 +1226,7 @@ export default function PurchasingHub() {
                                 </span>
                               ) : null}
                               {dueStatus && (
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${dueStatus.badgeCls}`}>
-                                  <span>{dueStatus.icon}</span>
-                                  <span>{dueStatus.label}</span>
-                                </span>
+                                <StatusBadge group={toneFromClass(dueStatus.badgeCls)} label={dueStatus.label} />
                               )}
                             </div>
                           </div>
@@ -1384,10 +1385,7 @@ export default function PurchasingHub() {
                                 ) : null}
                                 {dueStatus && (
                                   <div className={r.expected_delivery_date ? 'mt-1 flex justify-center' : 'flex justify-center'}>
-                                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap ${dueStatus.badgeCls}`}>
-                                      <span>{dueStatus.icon}</span>
-                                      <span>{dueStatus.label}</span>
-                                    </span>
+                                    <StatusBadge group={toneFromClass(dueStatus.badgeCls)} label={dueStatus.label} />
                                   </div>
                                 )}
                               </td>
@@ -2041,10 +2039,7 @@ export default function PurchasingHub() {
                                     )}
                                     {dueStatus && (
                                       <div className={r.expected_delivery_date ? 'mt-1 flex justify-center' : 'flex justify-center'}>
-                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${dueStatus.badgeCls}`}>
-                                          <span>{dueStatus.icon}</span>
-                                          <span>{dueStatus.label}</span>
-                                        </span>
+                                        <StatusBadge group={toneFromClass(dueStatus.badgeCls)} label={dueStatus.label} />
                                       </div>
                                     )}
                                   </td>
@@ -2271,17 +2266,7 @@ export default function PurchasingHub() {
                                 <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">
                                   {isDirectPo ? `สั่งซื้อ: ${formatThaiDate(primaryPo?.order_date)}` : `ขอซื้อ: ${formatThaiDate(r?.request_date)}`}
                                 </span>
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
-                                    flow.isCancelled
-                                      ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                                      : flow.isComplete
-                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                      : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                                  }`}
-                                >
-                                  {flow.statusBadgeText}
-                                </span>
+                                <StatusBadge group={flow.isCancelled ? 'danger' : flow.isComplete ? 'success' : 'warning'} label={flow.statusBadgeText} />
                               </div>
                             </div>
 

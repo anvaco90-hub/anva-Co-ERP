@@ -16,6 +16,8 @@ import StatusBadge from '../../components/common/StatusBadge'
 import { allocationEntries, allocPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import InlineNote from '../../components/common/InlineNote'
+import FilterSelect from '../../components/common/FilterSelect'
+import Select from '../../components/common/Select'
 
 const inputCls = 'erp-field'
 const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
@@ -201,16 +203,16 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
             {rows.map((r, i) => (
               <tr key={i} className={`erp-input-row ${rowCls}`}>
                 <td className="px-3 py-1.5">
-                  <select className={inputCls} value={r.staff_id} onChange={(e) => setRow(i, { staff_id: e.target.value })}>
+                  <Select className={inputCls} value={r.staff_id} onChange={(e) => setRow(i, { staff_id: e.target.value })}>
                     <option value="">-- เลือก --</option>
                     {staff.filter((s) => s.active || s.id === r.staff_id).map((s) => <option key={s.id} value={s.id}>{s.name} ({s.division})</option>)}
-                  </select>
+                  </Select>
                 </td>
                 <td className="px-3 py-1.5">
-                  <select className={inputCls} value={r.project_id} onChange={(e) => setRow(i, { project_id: e.target.value })}>
+                  <Select className={inputCls} value={r.project_id} onChange={(e) => setRow(i, { project_id: e.target.value })}>
                     <option value="">ออฟฟิศ (ไม่ลงหน้างาน)</option>
                     {projects.map((p) => <option key={p.id} value={p.id}>{p.project_code ? `${p.project_code} · ` : ''}{p.project_name}</option>)}
-                  </select>
+                  </Select>
                 </td>
                 <td className="px-3 py-1.5"><input type="number" min="0.5" max="31" step="0.5" className={`${inputCls} w-full text-right`} value={r.days} onChange={(e) => setRow(i, { days: e.target.value })} /></td>
                 <td className="px-3 py-1.5">
@@ -236,9 +238,9 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStaff() } }}
           />
           <div className="flex items-center gap-2">
-            <select className={`${inputCls} min-w-0 flex-1`} value={newDiv} onChange={(e) => setNewDiv(e.target.value)}>
+            <Select className={`${inputCls} min-w-0 flex-1`} value={newDiv} onChange={(e) => setNewDiv(e.target.value)}>
               {STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}
-            </select>
+            </Select>
             <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" icon={<Plus className="h-4 w-4" />} onClick={addStaff}>
               เพิ่ม
             </Button>
@@ -248,7 +250,7 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
           {staff.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-2 py-1.5">
               <span className="min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-200">{s.name}</span>
-              <select className={`${inputCls} !w-auto min-w-[6.5rem] !py-1 text-xs shrink-0`} value={s.division} onChange={(e) => setDivision(s, e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
+              <Select className={`${inputCls} !w-auto min-w-[6.5rem] !py-1 text-xs shrink-0`} value={s.division} onChange={(e) => setDivision(s, e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</Select>
             </div>
           ))}
         </div>
@@ -272,21 +274,31 @@ function ReportTab({ staff, logs, siteName }) {
       <SectionTitle icon={PieChart}>สัดส่วนวันลงหน้างาน</SectionTitle>
       <Hint>% คำนวณจากวันที่แต่ละคนลงหน้างาน เทียบกับวันทำงานรวมของคนนั้นในช่วงที่เลือก</Hint>
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2 dark:border-slate-800 dark:bg-slate-800/40">
-        <select className={inputCls} value={mode} onChange={(e) => { setMode(e.target.value); setPeriod(localToday().slice(0, e.target.value === 'month' ? 7 : 4)) }}>
-          <option value="month">รายเดือน</option>
-          <option value="year">รายปี</option>
-        </select>
+        <FilterSelect
+          value={mode}
+          ariaLabel="ช่วง"
+          onChange={(v) => { setMode(v); setPeriod(localToday().slice(0, v === 'month' ? 7 : 4)) }}
+          options={[{ value: 'month', label: 'รายเดือน' }, { value: 'year', label: 'รายปี' }]}
+          className="w-40"
+        />
         {mode === 'month'
           ? <input type="month" className={inputCls} value={period} onChange={(e) => setPeriod(e.target.value)} />
           : <input type="number" className={`${inputCls} w-24`} value={period} onChange={(e) => setPeriod(e.target.value)} />}
-        <select className={inputCls} value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-          <option value="">ทุกคน</option>
-          {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select className={inputCls} value={division} onChange={(e) => setDivision(e.target.value)}>
-          <option value="">ทุกฝ่าย</option>
-          {STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}
-        </select>
+        <FilterSelect
+          value={staffId}
+          ariaLabel="พนักงาน"
+          fallback="person"
+          onChange={setStaffId}
+          options={[{ value: '', label: 'ทุกคน' }, ...staff.map((s) => ({ value: s.id, label: s.name }))]}
+          className="w-48"
+        />
+        <FilterSelect
+          value={division}
+          ariaLabel="ฝ่าย"
+          onChange={setDivision}
+          options={[{ value: '', label: 'ทุกฝ่าย' }, ...STAFF_DIVISIONS.map((d) => ({ value: d, label: d }))]}
+          className="w-44"
+        />
       </div>
       <table className="w-full text-sm">
         <thead className="erp-thead">

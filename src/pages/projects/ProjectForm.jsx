@@ -3,7 +3,8 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { ensureCustomerByName } from "../../lib/contactsSync";
 import CustomerSelectField from "../../components/CustomerSelectField";
-import { STATUS_LABELS, calcDurationDays, nextProjectCode } from "../../lib/projects";
+import { calcDurationDays, nextProjectCode } from "../../lib/projects";
+import { ProjectStatusField } from "./ProjectStatusControl";
 import { FieldError, fieldErrorClass } from "../../components/FieldError";
 import Button from "../../components/common/Button";
 import PageHeader from "../../components/common/PageHeader";
@@ -201,9 +202,7 @@ export default function ProjectForm() {
         </div>
         <div>
           <label htmlFor="status" className={LABEL}>สถานะ</label>
-          <select id="status" className="erp-field" value={form.status} onChange={set("status")}>
-            {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <ProjectStatusField id="status" value={form.status} onChange={(value) => set("status")({ target: { value } })} />
         </div>
         <div>
           <label htmlFor="start_date" className={LABEL}>วันเริ่มงาน</label>

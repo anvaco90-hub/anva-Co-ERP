@@ -3,6 +3,8 @@ import { rowClick } from '../../lib/rowClick'
 import { Link, useNavigate } from 'react-router-dom'
 import { loadQuotationInstallments } from '../../lib/salesBilling'
 import { baht } from '../../lib/projects'
+import StatusBadge from '../common/StatusBadge'
+import { toneFromClass } from '../../lib/statusTone'
 
 const STATUS_CLS = {
   'ยังไม่วางบิล': 'bg-slate-100 text-slate-600 border-slate-200',
@@ -47,7 +49,7 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
               <td className="py-1">{r.seq}. {r.label}</td>
               <td className="py-1 text-right tabular-nums">{baht(r.amount)}</td>
               <td className="py-1 pl-6">
-                <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${STATUS_CLS[r.status]}`}>{r.status}</span>
+                <StatusBadge group={toneFromClass(STATUS_CLS[r.status])} label={r.status} />
               </td>
               <td className="py-1 text-right tabular-nums">
                 {r.billing ? (

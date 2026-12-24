@@ -42,6 +42,7 @@ const CN_MODES = [
   { mode: 'services', scope: 'all', Icon: Wrench, label: 'ลดค่าบริการ', desc: 'ลดค่างวดงาน เป็น % หรือจำนวนเงิน', reason: 'ลดค่าบริการตามข้อตกลง' },
 ]
 import Modal from '../common/Modal'
+import Select from '../common/Select'
 
 const NO_INVOICES = [] // stable default: a fresh [] each render re-runs the load effect forever
 
@@ -890,7 +891,7 @@ export default function CreditNoteModal({
                 !payAccounts.loading && !payAccounts.all.length ? (
                 <div className="p-2 rounded-lg border border-rose-300 bg-rose-50 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
                 ) : (
-                <select
+                <Select
                   value={refundAccountCode}
                   onChange={(e) => {
                     setRefundAccountCode(e.target.value)
@@ -904,7 +905,7 @@ export default function CreditNoteModal({
                   <optgroup label="จ่ายคืนเงินสด">
                     {payAccounts.cash.map((c) => <option key={c.code} value={c.code}>{paymentAccountLabel(c)}</option>)}
                   </optgroup>
-                </select>
+                </Select>
                 )
               ) : (
               <div className="grid grid-cols-3 gap-2">

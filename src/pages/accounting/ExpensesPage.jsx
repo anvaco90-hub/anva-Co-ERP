@@ -74,11 +74,12 @@ import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import TableState from '../../components/common/TableState'
 import RowActionMenu from '../../components/common/RowActionMenu'
+import Select from '../../components/common/Select'
 
 // ไอคอนเฉพาะหน้านี้ ส่วนสีใช้ชุดกลางของ StatusBadge
 const statusMetaOf = (status, Icon) => {
   const tone = STATUS_TONES[EXPENSE_STATUS_TONE[status]]
-  return { Icon, pillCls: tone.badgeCls, dotCls: tone.dotCls }
+  return { Icon, dotCls: tone.dotCls }
 }
 const EXPENSE_BUSINESS_STATUS_META = {
   'รอดำเนินการ': statusMetaOf('รอดำเนินการ', Clock),
@@ -740,7 +741,7 @@ export default function ExpensesPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-semibold text-amber-700 dark:text-amber-400 flex items-center justify-between">
             <span>รอคืนเงินสำรองจ่าย</span>
-            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+            <span className={`h-2 w-2 rounded-full ${STATUS_TONES.warning.dotCls}`} />
           </div>
           <div className="mt-0.5 text-lg font-bold text-amber-600 dark:text-amber-400 tabular-nums">
             {baht(pendingReimburseTotal)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
@@ -1120,7 +1121,6 @@ export default function ExpensesPage() {
                   (Array.isArray(row.evidence_keys) ? row.evidence_keys.length : 0)
                 const currentStatus = row.status || 'รอดำเนินการ'
                 const statusMeta = EXPENSE_BUSINESS_STATUS_META[currentStatus] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
-                const StatusIcon = statusMeta.Icon
                 const statusOptions = expenseStatusOptionsFor(row, payStatusById[row.id])
 
                 return (
@@ -1219,9 +1219,9 @@ export default function ExpensesPage() {
                             e.stopPropagation()
                             setOpenStatusRowId((prev) => (prev === row.id ? null : row.id))
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium border transition cursor-pointer enabled:hover:brightness-95 disabled:cursor-default ${statusMeta.pillCls}`}
+                          className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer enabled:hover:bg-slate-100 dark:enabled:hover:bg-slate-800 disabled:cursor-default"
                         >
-                          <StatusIcon className="h-3.5 w-3.5 shrink-0" />
+                          <span className={`erp-dot ${statusMeta.dotCls}`} />
                           <span>{currentStatus}</span>
                           {statusOptions.length > 0 && <ChevronDown className="h-3 w-3 opacity-70" />}
                         </button>
@@ -1485,7 +1485,7 @@ export default function ExpensesPage() {
                 {!payAccounts.loading && !payAccounts.banks.length ? (
                   <div className="p-2 rounded-lg border border-rose-300 bg-rose-50 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
                 ) : (
-                  <select
+                  <Select
                     value={reimburseBank}
                     onChange={(e) => setReimburseBank(e.target.value)}
                     className="w-full p-2 border border-slate-300 rounded-lg bg-white font-medium text-sm dark:bg-slate-900 dark:border-slate-700"
@@ -1493,7 +1493,7 @@ export default function ExpensesPage() {
                     {payAccounts.banks.map((b) => (
                       <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>
                     ))}
-                  </select>
+                  </Select>
                 )}
               </div>
 

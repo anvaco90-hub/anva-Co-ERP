@@ -25,6 +25,8 @@ import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import { localToday } from '../../lib/dates'
 import { createApOpening } from '../../lib/openingBalances'
+import FilterSelect from '../../components/common/FilterSelect'
+import StatusBadge from '../../components/common/StatusBadge'
 
 export default function ApAgingPage() {
   const { profile } = useAuth()
@@ -268,10 +270,13 @@ export default function ApAgingPage() {
         </label>
         <label className="flex items-center gap-1.5">
           <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">นับอายุตาม</span>
-          <select value={agingMethod} onChange={(e) => setAgingMethod(e.target.value)} className="erp-field w-auto">
-            <option value="due_date">วันครบกำหนด</option>
-            <option value="doc_date">วันที่เอกสาร</option>
-          </select>
+          <FilterSelect
+            value={agingMethod}
+            ariaLabel="นับอายุตาม"
+            onChange={setAgingMethod}
+            options={[{ value: 'due_date', label: 'วันครบกำหนด' }, { value: 'doc_date', label: 'วันที่เอกสาร' }]}
+            className="w-48"
+          />
         </label>
         <div className="min-w-[240px]">
           <SearchableSelect
@@ -632,9 +637,7 @@ function ApDetailModal({ row, onClose }) {
             no={row.doc_no}
             onClose={onClose}
             badges={
-              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${isOverdue ? 'border-rose-200 bg-rose-100 text-rose-800' : 'border-emerald-200 bg-emerald-100 text-emerald-800'}`}>
-                  {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
-                </span>
+              <StatusBadge group={isOverdue ? 'danger' : 'success'} label={isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'} />
             }
           />
         </div>

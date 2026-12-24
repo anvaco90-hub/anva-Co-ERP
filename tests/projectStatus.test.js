@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { setProjectStatus, STATUS_LABELS, STATUS_STYLES, STATUS_OPTIONS } from '../src/lib/projects.js'
+import { setProjectStatus, STATUS_LABELS, STATUS_TONE, STATUS_OPTIONS } from '../src/lib/projects.js'
 
 const fake = (result) => {
   const calls = []
@@ -28,9 +28,9 @@ test('an unknown status never reaches the database', async () => {
   assert.equal(client.calls.length, 0)
 })
 
-test('cancelled project status has a Thai label and a style', () => {
+test('cancelled project status has a Thai label and a color', () => {
   assert.equal(STATUS_LABELS.cancelled, 'ยกเลิก')
-  assert.ok(STATUS_STYLES.cancelled)
+  assert.equal(STATUS_TONE.cancelled, 'danger')
 })
 
 test('cancelled is saved (migration 161 allows it in projects_status_check)', async () => {
@@ -44,12 +44,17 @@ test('status control offers every status, cancelled included', () => {
   assert.deepEqual(STATUS_OPTIONS.find((o) => o.value === 'cancelled'), { value: 'cancelled', label: 'ยกเลิก' })
 })
 
-test('every status has a style and a control icon (a status without an icon renders read-only)', () => {
+test('every status has a color and a control icon (a status without an icon renders read-only)', () => {
   const src = readFileSync(new URL('../src/pages/projects/ProjectStatusControl.jsx', import.meta.url), 'utf8')
   const icons = /const ICONS = \{([^}]*)\}/.exec(src)?.[1] ?? ''
   for (const key of Object.keys(STATUS_LABELS)) {
-    assert.ok(STATUS_STYLES[key], `style for ${key}`)
+    assert.ok(STATUS_TONE[key], `color for ${key}`)
     assert.match(icons, new RegExp(`\\b${key}:`), `icon for ${key}`)
   }
   assert.match(src, /STATUS_OPTIONS/, 'control builds its options from STATUS_OPTIONS')
+})
+
+test('no two project statuses share a dot color (the dot is the only color cue)', () => {
+  const tones = Object.keys(STATUS_LABELS).map((key) => STATUS_TONE[key])
+  assert.equal(new Set(tones).size, tones.length)
 })

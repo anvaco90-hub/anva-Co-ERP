@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/common/StatusBadge'
 import { useState, useEffect, Fragment } from 'react'
 import { rowClick } from '../../lib/rowClick'
 import { BookOpen } from 'lucide-react'
@@ -239,13 +240,9 @@ export default function GeneralLedgerView() {
                             </td>
                             <td className="px-3 py-1.5 text-center whitespace-nowrap">
                               {entry.accounting_status === 'อนุมัติแล้ว' ? (
-                                <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                                  บันทึกแล้ว
-                                </span>
+                                <StatusBadge group="success" label="บันทึกแล้ว" />
                               ) : (
-                                <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                                  รอดำเนินการ
-                                </span>
+                                <StatusBadge group="warning" label="รอดำเนินการ" />
                               )}
                             </td>
                             <td className="px-3 py-1.5 text-center whitespace-nowrap">

@@ -1,6 +1,7 @@
 import { AlertTriangle, Paperclip, Upload, X } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
+import Select from '../common/Select'
 
 const CHANNELS = [
   { id: 'transfer', label: 'เงินโอน (Transfer)', desc: 'โอนผ่านบัญชีบริษัท' },
@@ -198,7 +199,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
             เลือกบัญชีธนาคารของบริษัทที่ใช้จ่ายเงิน *
           </label>
           {!f.payAccounts.loading && f.payAccounts.banks.length === 0 ? <NoAccountsNotice /> : (
-            <select
+            <Select
               value={f.companyBank}
               onChange={(e) => f.setCompanyBank(e.target.value)}
               className="w-full p-2 border border-sky-300 rounded-lg bg-white text-sm font-semibold text-slate-900 dark:text-slate-100 dark:bg-slate-900"
@@ -206,7 +207,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               {f.payAccounts.banks.map((b) => (
                 <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>
               ))}
-            </select>
+            </Select>
           )}
         </div>
 
@@ -310,7 +311,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               ธนาคารเจ้าของเช็ค (ตัดกระแสรายวันบริษัท) *
             </label>
             {!f.payAccounts.loading && f.payAccounts.banks.length === 0 ? <NoAccountsNotice /> : (
-              <select
+              <Select
                 value={f.chequeBank}
                 onChange={(e) => f.setChequeBank(e.target.value)}
                 className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900 dark:border-slate-700"
@@ -318,7 +319,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
                 {f.payAccounts.banks.map((b) => (
                   <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>
                 ))}
-              </select>
+              </Select>
             )}
           </div>
 
@@ -373,7 +374,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               แหล่งเงินสดที่ใช้จ่าย (Cash Source) *
             </label>
             {!f.payAccounts.loading && f.payAccounts.cash.length === 0 ? <NoAccountsNotice /> : (
-              <select
+              <Select
                 value={f.cashSource}
                 onChange={(e) => f.setCashSource(e.target.value)}
                 className="w-full p-2 border border-emerald-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900"
@@ -381,7 +382,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
                 {f.payAccounts.cash.map((c) => (
                   <option key={c.code} value={c.code}>{paymentAccountLabel(c)}</option>
                 ))}
-              </select>
+              </Select>
             )}
           </div>
 

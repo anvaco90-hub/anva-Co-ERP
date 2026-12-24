@@ -48,6 +48,9 @@ import { toast } from '../../lib/toast'
 import { localToday, localYmd } from '../../lib/dates'
 import { nextItemCode } from '../../lib/nextItemCode'
 import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt } from '../../lib/receiptLotDedupe'
+import FilterSelect from '../../components/common/FilterSelect'
+import Select from '../../components/common/Select'
+import { toneFromClass } from '../../lib/statusTone'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
 // business-status badge colors: one hue per lot type so a stock return never looks like a purchase
@@ -576,14 +579,14 @@ export default function ReceiptsList() {
               {!payAccounts.loading && !payAccounts.all.length ? (
                 <div className="p-2 rounded-lg border border-rose-300 bg-rose-50 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
               ) : (
-                <select className="input w-full text-sm" value={payAccountCode} onChange={(e) => setPayAccountCode(e.target.value)}>
+                <Select className="input w-full text-sm" value={payAccountCode} onChange={(e) => setPayAccountCode(e.target.value)}>
                   <optgroup label="เงินสด">
                     {payAccounts.cash.map((c) => <option key={c.code} value={c.code}>{paymentAccountLabel(c)}</option>)}
                   </optgroup>
                   <optgroup label="ธนาคาร">
                     {payAccounts.banks.map((b) => <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>)}
                   </optgroup>
-                </select>
+                </Select>
               )}
             </div>
           </div>
@@ -710,17 +713,22 @@ export default function ReceiptsList() {
             )}
             {activeMainTab === 'pending_po' && (
               <>
-                <select className="input text-sm w-auto" value={pendingStatusFilter} onChange={(e) => setPendingStatusFilter(e.target.value)} aria-label="กรองตามสถานะ">
-                  <option value="all">สถานะ: ทั้งหมด</option>
-                  <option value="waiting">รอรับของ</option>
-                  <option value="partial">รับบางส่วน</option>
-                </select>
-                <select className="input text-sm w-auto" value={pendingDueFilter} onChange={(e) => setPendingDueFilter(e.target.value)} aria-label="กรองตามกำหนดส่ง">
-                  <option value="all">กำหนดส่ง: ทั้งหมด</option>
-                  <option value="overdue">เกินกำหนด</option>
-                  <option value="soon">ใกล้ถึงกำหนด (≤ 7 วัน)</option>
-                  <option value="no_date">ไม่ระบุกำหนดส่ง</option>
-                </select>
+                <FilterSelect
+                  value={pendingStatusFilter}
+                  ariaLabel="กรองตามสถานะ"
+                  onChange={setPendingStatusFilter}
+                  options={[{ value: 'all', label: 'สถานะ: ทั้งหมด' }, { value: 'waiting', label: 'รอรับของ' }, { value: 'partial', label: 'รับบางส่วน' }]}
+                  className="w-44"
+                  buttonClassName="erp-field !h-9 !py-1"
+                />
+                <FilterSelect
+                  value={pendingDueFilter}
+                  ariaLabel="กรองตามกำหนดส่ง"
+                  onChange={setPendingDueFilter}
+                  options={[{ value: 'all', label: 'กำหนดส่ง: ทั้งหมด' }, { value: 'overdue', label: 'เกินกำหนด' }, { value: 'soon', label: 'ใกล้ถึงกำหนด (≤ 7 วัน)' }, { value: 'no_date', label: 'ไม่ระบุกำหนดส่ง' }]}
+                  className="w-56"
+                  buttonClassName="erp-field !h-9 !py-1"
+                />
                 <TableSortFilter
                   value={pendingSortBy}
                   onChange={setPendingSortBy}
@@ -820,10 +828,7 @@ export default function ReceiptsList() {
                               <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
                                 <span className="font-semibold text-slate-800 dark:text-slate-200">{formatThaiDate(po.expected_delivery_date)}</span>
                                 {dueStatus && (
-                                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${dueStatus.badgeCls}`}>
-                                    <span>{dueStatus.icon}</span>
-                                    <span>{dueStatus.label}</span>
-                                  </span>
+                                  <StatusBadge group={toneFromClass(dueStatus.badgeCls)} label={dueStatus.label} />
                                 )}
                               </div>
                             ) : (
@@ -1327,7 +1332,7 @@ export default function ReceiptsList() {
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   หมวดหมู่วัสดุ *
                 </label>
-                <select
+                <Select
                   required
                   className="input w-full text-sm"
                   value={quickItemCatId}
@@ -1339,7 +1344,7 @@ export default function ReceiptsList() {
                       {c.name} {c.code_prefix ? `(${c.code_prefix})` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div>

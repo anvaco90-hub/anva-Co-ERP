@@ -5,6 +5,7 @@ import { payPaymentPreparation } from '../../lib/expensesApi'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import Modal from '../../components/common/Modal'
+import Select from '../../components/common/Select'
 
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
 const KINDS = [
@@ -60,24 +61,24 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
             <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className={inputCls} />
           </label>
           <label>วิธีจ่าย
-            <select value={kind} onChange={(e) => setKind(e.target.value)} className={inputCls}>
+            <Select value={kind} onChange={(e) => setKind(e.target.value)} className={inputCls}>
               {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="col-span-2">บัญชีจ่ายเงิน
-            <select value={account} onChange={(e) => setAccountId(e.target.value)} className={inputCls}>
+            <Select value={account} onChange={(e) => setAccountId(e.target.value)} className={inputCls}>
               {options.length === 0 && <option value="">— ไม่มีบัญชี{kind === 'cash' ? 'เงินสด' : 'ธนาคาร'} —</option>}
               {options.map((a) => (
                 <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
               ))}
-            </select>
+            </Select>
           </label>
           {directWht && (
             <label>แบบยื่นภาษีหัก ณ ที่จ่าย
-              <select value={whtForm} onChange={(e) => setWhtForm(e.target.value)} className={inputCls}>
+              <Select value={whtForm} onChange={(e) => setWhtForm(e.target.value)} className={inputCls}>
                 <option value="WHT_3">ภ.ง.ด.3 (บุคคลธรรมดา)</option>
                 <option value="WHT_53">ภ.ง.ด.53 (นิติบุคคล)</option>
-              </select>
+              </Select>
             </label>
           )}
           {pending && (

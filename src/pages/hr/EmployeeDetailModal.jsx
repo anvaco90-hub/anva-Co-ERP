@@ -21,6 +21,8 @@ import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
 import { DetailHeader } from '../../components/common/DetailSplit'
 import { localToday } from '../../lib/dates'
+import Select from '../../components/common/Select'
+import StatusBadge from '../../components/common/StatusBadge'
 
 let employeeHistoryTableUnavailable = false
 
@@ -373,7 +375,7 @@ export default function EmployeeDetailModal({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">สถานะ</label>
-                <select
+                <Select
                   disabled={!canEdit}
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -381,7 +383,7 @@ export default function EmployeeDetailModal({
                 >
                   <option value="active">ปฏิบัติงาน (Active)</option>
                   <option value="inactive">พ้นสภาพ (Inactive)</option>
-                </select>
+                </Select>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์</label>
@@ -680,24 +682,7 @@ export default function EmployeeDetailModal({
                                     ดูรูปแนบ
                                   </FileLink>
                                 )}
-                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
-                                  st.tone === 'emerald'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : st.tone === 'sky'
-                                      ? 'bg-sky-100 text-sky-800'
-                                      : st.tone === 'rose'
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-amber-100 text-amber-800'
-                                }`}>
-                                  {st.tone === 'emerald' ? (
-                                    <CheckCircle2 className="h-3 w-3" />
-                                  ) : st.tone === 'rose' ? (
-                                    <XCircle className="h-3 w-3" />
-                                  ) : (
-                                    <Clock className="h-3 w-3" />
-                                  )}
-                                  <span>{st.label}</span>
-                                </span>
+                                <StatusBadge group={{ emerald: 'success', sky: 'progress', rose: 'danger' }[st.tone] || 'warning'} label={st.label} />
                               </div>
                             </div>
                           )
@@ -762,7 +747,7 @@ export default function EmployeeDetailModal({
 
               {canEdit && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
                     value={docType}
                     onChange={(e) => setDocType(e.target.value)}
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
@@ -770,7 +755,7 @@ export default function EmployeeDetailModal({
                     {DOC_TYPES.map((dt) => (
                       <option key={dt.value} value={dt.value}>{dt.label}</option>
                     ))}
-                  </select>
+                  </Select>
                   <input
                     type="text"
                     value={docName}
