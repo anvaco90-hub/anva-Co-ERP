@@ -351,6 +351,7 @@ export default function PODetail() {
       setDone('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว (สถานะเปลี่ยนเป็นยกเลิก และปลดล็อค PR ให้ใช้งานได้ต่อ)')
       setShowCancelModal(false)
       load()
+      window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
     } catch (err) {
       console.error('Cancel PO failed:', err)
       setError(rpcErrorText(err))

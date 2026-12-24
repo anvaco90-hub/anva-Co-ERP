@@ -545,7 +545,10 @@ export default function PurchasingHub() {
           },
         },
       })
-      if (deleted) setPos((prev) => prev.filter((p) => p.id !== poToDelete.id))
+      if (deleted) {
+        setPos((prev) => prev.filter((p) => p.id !== poToDelete.id))
+        window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
+      }
       if (cancelInstead) {
         setPoToCancel(poToDelete)
         setCancelListReason('')
@@ -571,6 +574,7 @@ export default function PurchasingHub() {
       setPoToCancel(null)
       setCancelListReason('')
       loadData()
+      window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
     } catch (err) {
       toast('ยกเลิกใบสั่งซื้อไม่สำเร็จ: ' + rpcErrorText(err))
     } finally {

@@ -16,6 +16,7 @@ import { applyDocVatOverride } from '../../lib/expenseFormUtils'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import { getRoleCodes } from '../../lib/accountRoles'
 import { buildExpenseFromPo, createExpense, fetchExpense, fetchPoExpense, updateExpense } from '../../lib/expensesApi'
+import { PURCHASING_PO_ONLY_MESSAGE } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
 import CurrencyInput from '../../components/CurrencyInput'
 import { baht } from '../../lib/projects'
@@ -392,7 +393,7 @@ export default function ExpenseFormPage() {
     }
   }
 
-  const purchasingBlocked = isPurchasing && !locked && !loading ? 'ฝ่ายจัดซื้อบันทึกได้เฉพาะค่าใช้จ่ายที่สร้างจาก PO' : ''
+  const purchasingBlocked = isPurchasing && !locked && !loading ? PURCHASING_PO_ONLY_MESSAGE : ''
   const stopReason = blocked || purchasingBlocked
   const errorList = [...new Set(Object.values(errors).filter(Boolean))]
   const backTo = isEdit ? `${BASE}/${id}` : isPurchasing ? '/purchasing' : BASE

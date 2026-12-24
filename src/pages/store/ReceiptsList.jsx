@@ -367,7 +367,6 @@ export default function ReceiptsList() {
       }
       setReceivingPo(null)
       loadData()
-      window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
     } catch (err) {
       console.error('Confirm goods receipt failed:', err)
       setReceiveModalError(err.message || 'บันทึกตรวจรับของไม่สำเร็จ')

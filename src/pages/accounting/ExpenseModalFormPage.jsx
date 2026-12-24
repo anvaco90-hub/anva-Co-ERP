@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
+import { useAuth } from '../../context/AuthContext'
+import { requireExpenseWithoutPo } from '../../lib/permissions'
 import ExpenseFormModal from './ExpenseFormModal'
 
 const LIST = '/accounting/expenses'
@@ -14,6 +16,15 @@ export default function ExpenseModalFormPage() {
   const [vendors, setVendors] = useState([])
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
+  const { profile } = useAuth()
+  const checked = useRef(false) // StrictMode runs effects twice
+
+  // checked here, not on the button: Alt+N, ?action=create and a typed URL open this form too
+  useEffect(() => {
+    if (checked.current) return
+    checked.current = true
+    if (!requireExpenseWithoutPo(profile?.role)) navigate(LIST, { replace: true })
+  }, [profile?.role, navigate])
 
   useEffect(() => {
     let alive = true

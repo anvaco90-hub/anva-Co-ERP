@@ -144,7 +144,7 @@ const SITES = [
   ['accounting/ChartOfAccountsPage', 'setShowOpeningModal(true)', 'accounting', 'wrap'],
   ['accounting/ChartOfAccountsPage', 'setModalAccount({})', 'accounting', 'wrap'],
   ['accounting/ChartOfAccountsPage', 'setModalAccount(acc)', 'accounting', 'if'],
-  ['accounting/ExpensesPage', 'setShowImportModal(true)', 'expenses', 'wrap'],
+  ['accounting/ExpensesPage', 'setShowImportModal(true)', 'expense without PO', 'wrap'],
   ['accounting/ExpensesPage', 'setPayTarget({ row,', 'accounting', 'before'],
   ['accounting/ExpensesPage', 'setReimburseTarget(row)', 'accounting', 'before'],
   ['accounting/ExpensesPage', 'setReimburseTarget(target)', 'accounting', 'before'],
@@ -168,7 +168,7 @@ const SITES = [
   ['expenses/ExpenseDetailPage', '(e.po_id ? openPoPayment() : setPayOpen(true))', 'accounting', 'wrap'],
   ['expenses/ExpenseDetailPage', 'setCancelPayment(p)', 'accounting', 'wrap'],
 ]
-const checkOf = (module) => `requireWrite(profile?.role, ${module.includes('?') ? module : `'${module}'`})`
+const checkOf = (module) => module === 'expense without PO' ? 'requireExpenseWithoutPo(profile?.role)' : `requireWrite(profile?.role, ${module.includes('?') ? module : `'${module}'`})`
 
 test('every expense and accounting write action checks permission', () => {
   const missing = []
