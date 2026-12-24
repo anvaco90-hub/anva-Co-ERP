@@ -1,4 +1,4 @@
--- Run in the SQL Editor AFTER 205. Creates test rows and rolls everything back (ends with an "OK" error on purpose).
+-- Run in the SQL Editor AFTER 214. Creates test rows and rolls everything back (ends with an "OK" error on purpose).
 begin;
 
 do $do$
@@ -9,7 +9,7 @@ declare
   v_ok integer := 0;
 begin
   if to_regprocedure('public.post_asset_depreciation(date, date, numeric, integer)') is null then
-    raise exception 'ยังไม่ได้รัน migration 205 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
+    raise exception 'ยังไม่ได้รัน migration 214 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
   end if;
   select id into v_uid from public.profiles where role = 'admin' and is_active limit 1;
   if v_uid is null then raise exception 'ไม่พบผู้ใช้ admin สำหรับทดสอบ'; end if;

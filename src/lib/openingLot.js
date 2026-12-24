@@ -3,7 +3,7 @@ import { rpcErrorText } from './rpcErrors.js'
 import { nextItemCode } from './nextItemCode.js'
 
 // Starting stock typed on the item form needs a lot (reports, quotation stock checks and FIFO issue read
-// stock_lots) and a journal. RPC create_item_with_opening (migration 200) writes item, lot and journal together.
+// stock_lots) and a journal. RPC create_item_with_opening (migration 209) writes item, lot and journal together.
 export async function createItemWithOpening(item, prefix, client = defaultSupabase) {
   let code = item.item_code
   for (let attempt = 1; ; attempt++) {

@@ -27,8 +27,8 @@ test('the bank transfer file never pays a cancelled payroll line', () => {
   assert.deepEqual(rows.map((r) => r.ชื่อพนักงาน), ['ก'])
 })
 
-test('migration 203 guards the cancel: hr only, reason, filed returns, not for anon', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/203_cancel_payroll_run.sql', import.meta.url), 'utf8')
+test('migration 212 guards the cancel: hr only, reason, filed returns, not for anon', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/212_cancel_payroll_run.sql', import.meta.url), 'utf8')
     .replace(/^\s*--.*$/gm, '')
   assert.match(sql, /can_write\('hr'\)/)
   assert.match(sql, /tax_filings/)

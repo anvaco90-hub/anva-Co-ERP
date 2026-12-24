@@ -1,4 +1,4 @@
--- 205: post_asset_depreciation(p_start, p_end, p_total, p_asset_count) posts one period in ONE transaction (audit H7).
+-- 214: post_asset_depreciation(p_start, p_end, p_total, p_asset_count) posts one period in ONE transaction (audit H7).
 -- The page created the journal, its lines, the posting row and the approval as four calls, and checked for an
 -- earlier posting in the browser only: two users could depreciate one period twice, or leave a stray journal.
 -- The exclusion constraint makes overlapping live periods impossible; cancelled periods can be posted again.

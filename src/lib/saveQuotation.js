@@ -1,11 +1,12 @@
 import { generateTypedQuotationNo, QUOTATION_TYPES } from './tax.js'
 
 /**
- * Saves a quotation header and its items in one transaction (RPC save_quotation_with_items, 204).
+ * Saves a quotation header and its items in one transaction (RPC save_quotation_with_items, 213 and 217).
  * items omitted = leave the stored items alone. Returns { id, quotation_no, updated_at }.
  */
-export async function saveQuotation(client, { id = null, header, items = null, expectedUpdatedAt = null }) {
-  let head = { ...header }
+export async function saveQuotation(client, { id = null, header, items = null, expectedUpdatedAt = null, expectedStatus = null }) {
+  // on an edit the database only compares this status (217); it never writes it
+  let head = expectedStatus ? { ...header, status: expectedStatus } : { ...header }
   let rows = items
   for (let attempt = 0; attempt < 8; attempt++) {
     const { data, error } = await client.rpc('save_quotation_with_items', { p_id: id, p_header: head, p_items: rows, p_expected_updated_at: expectedUpdatedAt })

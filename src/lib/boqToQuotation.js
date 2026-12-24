@@ -302,24 +302,3 @@ export function buildQuotationStatusTransitionPayload({
 
   return payload
 }
-
-/**
- * Save the quotation form in one transaction (migration 200): a failure keeps the old header and items.
- * itemRows null keeps the stored items. expectedStatus is the status the form loaded; the save is refused when it changed since.
- */
-export async function saveQuotationDocument(client, { id = null, header, itemRows, expectedStatus = null }) {
-  let quotationNo = header.quotation_no
-  for (let attempt = 0; ; attempt++) {
-    const { data, error } = await client.rpc('save_quotation', {
-      p_quotation_id: id,
-      p_header: { ...header, quotation_no: quotationNo },
-      p_items: itemRows,
-      p_expected_status: expectedStatus,
-    })
-    if (!error) return { id: data, quotation_no: quotationNo }
-    // a new quotation whose number was taken meanwhile gets the next free one, as before
-    const numberTaken = !id && String(error.message || '').includes('quotation_no_key')
-    if (!numberTaken || attempt >= 4) throw error
-    quotationNo = generateTypedQuotationNo(header.type, new Date(), String(Math.floor(10000 + Math.random() * 90000)))
-  }
-}

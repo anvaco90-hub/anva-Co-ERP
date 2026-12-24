@@ -1,7 +1,7 @@
 import { supabase as defaultSupabase } from './supabase.js'
 import { rpcErrorText } from './rpcErrors.js'
 
-// Opening balances are written by the RPCs of migration 200: document and journal in one transaction.
+// Opening balances are written by the RPCs of migration 209: document and journal in one transaction.
 const call = async (client, name, args) => {
   const { data, error } = await client.rpc(name, args)
   if (error) throw Object.assign(new Error(rpcErrorText(error)), { code: error.code })

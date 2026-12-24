@@ -1,4 +1,4 @@
--- 203: cancel a payroll run (audit H3). Owner decision 2026-12-24 (Q3): cancel only, no approval step yet.
+-- 212: cancel a payroll run (audit H3). Owner decision 2026-12-24 (Q3): cancel only, no approval step yet.
 -- A run is the rows sharing run_code + pay_date. They become 'cancelled' with a reason; nothing is deleted.
 -- payroll posts no journal and marks no OT as paid, so there is nothing else to undo.
 -- Readers already skip cancelled rows: the 169 overlap rule (so the period can be entered again),

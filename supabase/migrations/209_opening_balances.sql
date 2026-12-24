@@ -1,4 +1,4 @@
--- 200: opening balances post a balanced, approved journal in the same transaction (audit C3).
+-- 209: opening balances post a balanced, approved journal in the same transaction (audit C3).
 -- Bugs:
 --   * AR opening (legacy billing note) credited revenue_legacy, so last years' receivables became this year's revenue.
 --   * AP opening and the starting stock of a new item posted no journal: paying the AP debited a payable that was
@@ -22,7 +22,7 @@ begin;
 do $do$
 begin
   if to_regprocedure('public.sales_approve_void_reversal(uuid, text)') is null then
-    raise exception 'ต้องรัน migration 171 ก่อน 200 (ยังไม่ได้เปลี่ยนอะไร)';
+    raise exception 'ต้องรัน migration 171 ก่อน 209 (ยังไม่ได้เปลี่ยนอะไร)';
   end if;
 end $do$;
 

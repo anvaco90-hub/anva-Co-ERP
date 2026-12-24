@@ -244,10 +244,14 @@ export function buildDepreciationCsvRows(calcList = [], periodStart = '', period
   }))
 }
 
-/** Posts one depreciation period in one transaction (RPC, 205). Returns the journal number. */
-export async function postDepreciation(client, { start, end, total, assetCount }) {
-  const amount = Math.round((Number(total) + Number.EPSILON) * 100) / 100
-  const { data, error } = await client.rpc('post_asset_depreciation', { p_start: start, p_end: end, p_total: amount, p_asset_count: assetCount })
+/** Posts one depreciation period in one transaction (RPC, 214 and 217), to the accounts of each asset. Returns the journal number. */
+export async function postDepreciation(client, { start, end, rows }) {
+  const { data, error } = await client.rpc('post_asset_depreciation', {
+    p_start: start,
+    p_end: end,
+    p_lines: buildDepreciationJournalLines(rows),
+    p_asset_ids: rows.map((r) => r.asset.id),
+  })
   if (error) throw new Error(error.message)
   return data
 }

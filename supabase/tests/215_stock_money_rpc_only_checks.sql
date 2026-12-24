@@ -1,4 +1,4 @@
--- Run in the SQL Editor AFTER 206. Acts as a signed-in admin, rolls everything back (ends with an "OK" error on purpose).
+-- Run in the SQL Editor AFTER 215. Acts as a signed-in admin, rolls everything back (ends with an "OK" error on purpose).
 begin;
 
 do $do$
@@ -13,7 +13,7 @@ declare
   v_skipped text := '';
 begin
   if to_regprocedure('public.rpc_only_writes()') is null then
-    raise exception 'ยังไม่ได้รัน migration 206 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
+    raise exception 'ยังไม่ได้รัน migration 215 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
   end if;
   select id into v_uid from public.profiles where role = 'admin' and is_active limit 1;
   if v_uid is null then raise exception 'ไม่พบผู้ใช้ admin สำหรับทดสอบ'; end if;

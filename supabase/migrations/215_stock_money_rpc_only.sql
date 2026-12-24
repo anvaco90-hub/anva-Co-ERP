@@ -1,12 +1,12 @@
--- 206: stock quantities, PO money and payment records change only through database functions (audit H9).
+-- 215: stock quantities, PO money and payment records change only through database functions (audit H9).
 -- RLS lets a user with the module right write these tables straight through the API, which skips stock lots,
--- journals and status rules. Same technique as 186/202: only direct writes (current_user = authenticated/anon)
+-- journals and status rules. Same technique as 186/211: only direct writes (current_user = authenticated/anon)
 -- are refused; SECURITY DEFINER functions and the service role are not affected.
 -- Direct writes the pages still make stay allowed:
 --   inventory_items: edit master data; create an item with no stock and no cost.
 --   purchase_orders: attach the quotation file (quotation_url).
 -- A new SECURITY INVOKER function that writes one of these tables will be refused: make it SECURITY DEFINER.
--- Re-running is safe. Run AFTER 200 AND AFTER the new frontend is deployed: the old item page inserts
+-- Re-running is safe. Run AFTER 209 AND AFTER the new frontend is deployed: the old item page inserts
 -- opening stock and stock_lots directly, and this migration refuses that.
 -- Rollback: drop function public.rpc_only_writes() cascade;
 

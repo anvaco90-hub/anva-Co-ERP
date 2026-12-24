@@ -4,12 +4,12 @@ import fs from 'node:fs'
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
-// 201 patches the live trigger by pattern: prove the pattern hits the body that 200 installed, exactly once.
-test('migration 201 turns the opening-only approval into approval of every billing note journal', () => {
-  const sql = read('supabase/migrations/201_bl_journal_auto_approve.sql')
+// 210 patches the live trigger by pattern: prove the pattern hits the body that 209 installed, exactly once.
+test('migration 210 turns the opening-only approval into approval of every billing note journal', () => {
+  const sql = read('supabase/migrations/210_bl_journal_auto_approve.sql')
   const pattern = sql.match(/c_pattern constant text := '([^']+)';/)?.[1]
   assert.ok(pattern, 'pattern not found')
-  const body = read('supabase/migrations/200_opening_balances.sql')
+  const body = read('supabase/migrations/209_opening_balances.sql')
     .match(/create or replace function public\.on_sales_invoice_status_change\(\)[\s\S]*?\$\$;/)[0]
   const rx = new RegExp(pattern, 'g')
   assert.equal([...body.matchAll(rx)].length, 1)
@@ -20,8 +20,8 @@ test('migration 201 turns the opening-only approval into approval of every billi
   assert.match(sql, /^commit;$/m)
 })
 
-test('the 201 check script never keeps its test rows', () => {
-  const sql = read('supabase/tests/201_bl_journal_auto_approve_checks.sql')
+test('the 210 check script never keeps its test rows', () => {
+  const sql = read('supabase/tests/210_bl_journal_auto_approve_checks.sql')
   assert.doesNotMatch(sql, /^\s*commit\b/im)
-  assert.match(sql, /raise exception 'OK: all 201 checks passed[^\n]*\n\s*end \$\$;\s*$/)
+  assert.match(sql, /raise exception 'OK: all 210 checks passed[^\n]*\n\s*end \$\$;\s*$/)
 })

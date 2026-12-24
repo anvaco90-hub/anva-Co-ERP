@@ -1,4 +1,4 @@
--- Run in the SQL Editor AFTER 207. Acts as a signed-in stranger, then an admin; rolls everything back (ends with "OK" error).
+-- Run in the SQL Editor AFTER 216. Acts as a signed-in stranger, then an admin; rolls everything back (ends with "OK" error).
 begin;
 
 do $do$
@@ -9,7 +9,7 @@ declare
   v_ok integer := 0;
 begin
   if to_regprocedure('public.assert_active_user()') is null then
-    raise exception 'ยังไม่ได้รัน migration 207 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
+    raise exception 'ยังไม่ได้รัน migration 216 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
   end if;
   select id into v_uid from public.profiles where role = 'admin' and is_active limit 1;
   if v_uid is null then raise exception 'ไม่พบผู้ใช้ admin สำหรับทดสอบ'; end if;

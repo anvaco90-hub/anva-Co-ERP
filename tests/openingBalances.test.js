@@ -40,10 +40,10 @@ test('the contra account can be chosen in account settings, Equity only', () => 
   assert.notEqual(validateRoleAssignment('opening_balance_equity', { account_category: 'Revenue', is_active: true }), '')
 })
 
-// The SQL itself is proven by supabase/tests/200_opening_balances_checks.sql on a database.
+// The SQL itself is proven by supabase/tests/209_opening_balances_checks.sql on a database.
 // These only stop the file from losing its guards.
-test('migration 200: one transaction, guarded RPCs, private posting helper', () => {
-  const sql = read('supabase/migrations/200_opening_balances.sql')
+test('migration 209: one transaction, guarded RPCs, private posting helper', () => {
+  const sql = read('supabase/migrations/209_opening_balances.sql')
   assert.match(sql, /^begin;$/m)
   assert.match(sql, /^commit;$/m)
   assert.match(sql, /v_opening boolean := coalesce\(new\.is_opening_balance, false\)/)
@@ -57,7 +57,7 @@ test('migration 200: one transaction, guarded RPCs, private posting helper', () 
 })
 
 test('SQL parameter names match what the screens send', () => {
-  const sql = read('supabase/migrations/200_opening_balances.sql')
+  const sql = read('supabase/migrations/209_opening_balances.sql')
   const params = (name) => [...(sql.match(new RegExp(`create or replace function public\\.${name}\\(([\\s\\S]*?)\\) returns`))?.[1] ?? '').matchAll(/\b(p_\w+)/g)].map((m) => m[1]).sort()
   const src = read('src/lib/openingBalances.js') + read('src/lib/openingLot.js')
   const sent = (name) => [...(src.match(new RegExp(`'${name}', \\{([\\s\\S]*?)\\}`))?.[1] ?? '').matchAll(/\b(p_\w+):/g)].map((m) => m[1]).sort()
@@ -69,15 +69,15 @@ test('SQL parameter names match what the screens send', () => {
 
 test('AP opening keeps the vendor link: the page resolves a vendors id and the RPC does not drop it', () => {
   assert.match(read('src/pages/accounting/ApAgingPage.jsx'), /ensureLegacyVendorId\(selectedVendor\)/)
-  assert.doesNotMatch(read('supabase/migrations/200_opening_balances.sql'), /from vendors where id = p_vendor_id/)
+  assert.doesNotMatch(read('supabase/migrations/209_opening_balances.sql'), /from vendors where id = p_vendor_id/)
 })
 
-test('migration 200 refuses a database that could not reverse a cancelled opening billing note', () => {
-  assert.match(read('supabase/migrations/200_opening_balances.sql'), /to_regprocedure\('public\.sales_approve_void_reversal\(uuid, text\)'\) is null/)
+test('migration 209 refuses a database that could not reverse a cancelled opening billing note', () => {
+  assert.match(read('supabase/migrations/209_opening_balances.sql'), /to_regprocedure\('public\.sales_approve_void_reversal\(uuid, text\)'\) is null/)
 })
 
-test('the 200 check script never keeps its test rows', () => {
-  const sql = read('supabase/tests/200_opening_balances_checks.sql')
+test('the 209 check script never keeps its test rows', () => {
+  const sql = read('supabase/tests/209_opening_balances_checks.sql')
   assert.doesNotMatch(sql, /^\s*commit\b/im)
-  assert.match(sql, /raise exception 'OK: all 200 checks passed[^\n]*\n\s*end \$\$;\s*$/)
+  assert.match(sql, /raise exception 'OK: all 209 checks passed[^\n]*\n\s*end \$\$;\s*$/)
 })

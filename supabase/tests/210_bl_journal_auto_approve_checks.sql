@@ -1,8 +1,8 @@
--- Checks for migration 201. Run the whole file in the SQL Editor after 201.
--- Expected result: ERROR "OK: all 201 checks passed (test data rolled back)". The error rolls everything back.
+-- Checks for migration 210. Run the whole file in the SQL Editor after 210.
+-- Expected result: ERROR "OK: all 210 checks passed (test data rolled back)". The error rolls everything back.
 -- It borrows one profile and acts as an accounting user. Today must not be in a locked period.
 
--- debit minus credit of APPROVED journals only: the figure that was wrong before 201
+-- debit minus credit of APPROVED journals only: the figure that was wrong before 210
 create or replace function pg_temp.bal(p_account uuid) returns numeric language sql as $$
   select coalesce(sum(l.debit - l.credit), 0)
     from public.journal_entry_lines l join public.journal_entries j on j.id = l.journal_entry_id
@@ -29,7 +29,7 @@ begin
   -- check1: a billing note with VAT gets an approved, balanced journal
   insert into sales_invoices (invoice_no, issue_date, subtotal, vat_amount, total_amount, remaining_amount,
                               status, is_legacy)
-  values ('TEST-201-' || gen_random_uuid(), current_date, 1000, 70, 1070, 1070, 'รอเก็บเงิน', true)
+  values ('TEST-210-' || gen_random_uuid(), current_date, 1000, 70, 1070, 1070, 'รอเก็บเงิน', true)
   returning id into v_bl;
   if (select count(*) from journal_entries where reference_type = 'INV' and reference_id = v_bl
         and accounting_status = 'อนุมัติแล้ว' and approved_at is not null) <> 1 then
@@ -41,7 +41,7 @@ begin
   end if;
 
   -- check2: cancelling gives an approved reversal and nets receivables to zero
-  perform cancel_sales_document('BL', v_bl, 'TEST-201');
+  perform cancel_sales_document('BL', v_bl, 'TEST-210');
   if (select count(*) from journal_entries where reference_type = 'INV' and reference_id = v_bl
         and accounting_status = 'อนุมัติแล้ว') <> 2 then
     raise exception 'check2: the reversal journal is not approved';
@@ -56,7 +56,7 @@ begin
                  (select id from chart_of_accounts where account_code = '1110-02')];
   v_base := array(select pg_temp.bal(a) from unnest(v_acc) with ordinality as t(a, i) order by i);
   v_note := create_billing_note(
-    '{"customer_name":"TEST-201 ลูกค้า","sale_type":"project","vat_point":"inv","tax_type":"vat_excluded"}',
+    '{"customer_name":"TEST-210 ลูกค้า","sale_type":"project","vat_point":"inv","tax_type":"vat_excluded"}',
     '[{"item_name":"ติดตั้ง","quantity":1,"unit_price":1000}]');
   if pg_temp.bal(v_ar) - v_base[1] <> 1070 or pg_temp.bal(v_acc[2]) - v_base[2] <> -1000 then
     raise exception 'check3: billing note did not reach receivable and revenue';
@@ -65,10 +65,10 @@ begin
   if pg_temp.bal(v_ar) - v_base[1] <> 0 or pg_temp.bal(v_acc[5]) - v_base[5] <> 1070 then
     raise exception 'check3: receipt did not settle the receivable';
   end if;
-  perform cancel_sales_document('BL', v_note.id, 'TEST-201');
+  perform cancel_sales_document('BL', v_note.id, 'TEST-210');
   for i in 1 .. array_length(v_acc, 1) loop
     if pg_temp.bal(v_acc[i]) <> v_base[i] then raise exception 'check3: account % not back to its start', i; end if;
   end loop;
 
-  raise exception 'OK: all 201 checks passed (test data rolled back)';
+  raise exception 'OK: all 210 checks passed (test data rolled back)';
 end $$;

@@ -1,4 +1,4 @@
--- Run in the SQL Editor AFTER 204. Creates test rows and rolls everything back (ends with an "OK" error on purpose).
+-- Run in the SQL Editor AFTER 213. Creates test rows and rolls everything back (ends with an "OK" error on purpose).
 begin;
 
 do $do$
@@ -8,10 +8,10 @@ declare
   v_id uuid;
   v_line uuid;
   v_ok integer := 0;
-  h jsonb := jsonb_build_object('quotation_no', 'TEST-204-ZZZ', 'customer_name', 'T', 'status', 'draft', 'issue_date', current_date);
+  h jsonb := jsonb_build_object('quotation_no', 'TEST-213-ZZZ', 'customer_name', 'T', 'status', 'draft', 'issue_date', current_date);
 begin
   if to_regprocedure('public.save_quotation_with_items(uuid, jsonb, jsonb, timestamptz)') is null then
-    raise exception 'ยังไม่ได้รัน migration 204 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
+    raise exception 'ยังไม่ได้รัน migration 213 บนฐานข้อมูลนี้ ให้รันไฟล์ใน supabase/migrations ก่อน';
   end if;
   select id into v_uid from public.profiles where role = 'admin' and is_active limit 1;
   if v_uid is null then raise exception 'ไม่พบผู้ใช้ admin สำหรับทดสอบ'; end if;

@@ -1,5 +1,5 @@
--- Checks for migration 202. Run the whole file in the SQL Editor after 202.
--- Expected result: ERROR "OK: all 202 checks passed (test data rolled back)". The error rolls everything back.
+-- Checks for migration 211. Run the whole file in the SQL Editor after 211.
+-- Expected result: ERROR "OK: all 211 checks passed (test data rolled back)". The error rolls everything back.
 -- It borrows one profile and acts as an admin user through the API role.
 
 do $$
@@ -14,9 +14,9 @@ begin
   if v_uid is null then raise exception 'no profile to test with'; end if;
   update public.profiles set role = 'admin', is_active = true where id = v_uid;
   insert into inventory_items (item_code, item_name, unit, qty_on_hand, avg_unit_cost)
-  values ('TEST-202-F', 'TEST-202 stocked', 'ชิ้น', 5, 100) returning id into v_full;
+  values ('TEST-211-F', 'TEST-211 stocked', 'ชิ้น', 5, 100) returning id into v_full;
   insert into inventory_items (item_code, item_name, unit, qty_on_hand, avg_unit_cost)
-  values ('TEST-202-E', 'TEST-202 empty', 'ชิ้น', 0, 100) returning id into v_empty;
+  values ('TEST-211-E', 'TEST-211 empty', 'ชิ้น', 0, 100) returning id into v_empty;
   perform set_config('request.jwt.claims', json_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
@@ -31,7 +31,7 @@ begin
   if v_msg not like '%แก้ต้นทุนเฉลี่ย%' then raise exception 'check1: not refused (%)', v_msg; end if;
 
   -- check2: other fields, the same cost, and the cost of an empty item still save
-  update inventory_items set item_name = 'TEST-202 renamed', avg_unit_cost = 100 where id = v_full;
+  update inventory_items set item_name = 'TEST-211 renamed', avg_unit_cost = 100 where id = v_full;
   get diagnostics v_n = row_count;
   if v_n <> 1 then raise exception 'check2: rename did not save'; end if;
   update inventory_items set avg_unit_cost = 50 where id = v_empty;
@@ -39,11 +39,11 @@ begin
   if v_n <> 1 then raise exception 'check2: cost of an empty item did not save'; end if;
 
   -- check3: a receipt (security definer) still recalculates the average: (5 x 100 + 5 x 0) / 10 = 50
-  perform receive_stock_direct(v_full, 5, 0, current_date, null, null, 'TEST-202');
+  perform receive_stock_direct(v_full, 5, 0, current_date, null, null, 'TEST-211');
   if (select avg_unit_cost from inventory_items where id = v_full) <> 50 then
     raise exception 'check3: receipt did not update the average cost';
   end if;
 
   reset role;
-  raise exception 'OK: all 202 checks passed (test data rolled back)';
+  raise exception 'OK: all 211 checks passed (test data rolled back)';
 end $$;

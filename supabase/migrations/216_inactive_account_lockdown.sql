@@ -1,4 +1,4 @@
--- 207: an account with no active profile reads no ledger and takes no document number (audit C1).
+-- 216: an account with no active profile reads no ledger and takes no document number (audit C1).
 -- Sign-up was open, so anyone could get the authenticated role. ALSO turn sign-up off in the Dashboard
 -- (Authentication > Sign In / Providers); this file does not do that.
 -- 1) three views run with the caller's RLS. 2) internal functions lose EXECUTE for signed-in users (their callers

@@ -7,8 +7,9 @@ with fn(mig, name) as (values
   ('168','reimburse_expense_advance'), ('170','post_credit_note'), ('177','receive_stock_direct'),
   ('178','adjust_stock_by'), ('184','quotation_billing_total'), ('185','sales_doc_rpc_only'),
   ('187','enforce_period_lock_lines'), ('188','save_daily_labor_sheet'), ('190','approve_payment_preparation'),
-  ('191','log_employee_history'), ('193','save_boq'), ('195','void_journal_and_approve')
-), tb(mig, name) as (values ('157','audit_log'), ('165','accounting_period_locks'), ('175','stock_issue_lot_usage')
+  ('191','log_employee_history'), ('193','save_boq'), ('195','void_journal_and_approve'),
+  ('200','save_quotation'), ('202','inventory_items_direct_write'), ('205','dispose_asset'), ('207','company_assets_posted_figures_guard')
+), tb(mig, name) as (values ('157','audit_log'), ('165','accounting_period_locks'), ('175','stock_issue_lot_usage'), ('201','vat_carry_forwards')
 ), co(mig, tbl, col) as (values
   ('161','inventory_items','is_active'), ('196','purchase_orders','budget_category'), ('197','projects','contract_quotation_id')
 ), jv as (
@@ -29,14 +30,15 @@ union all select '1 migration', '192 adjust_stock closed', (not exists (
 union all select '1 migration', '199 still needed in ' || p.proname, (p.prosrc like '%jv-reversal-approve-170%')::text from pg_proc p
        where p.pronamespace = 'public'::regnamespace and p.proname in ('cancel_sales_document', 'cancel_purchase_order')
 union all select '1 migration', '198 account 5260-01', exists (select 1 from public.chart_of_accounts where account_code = '5260-01')::text
-union all select '1 migration', '200 create_ap_opening', exists (select 1 from pg_proc where proname = 'create_ap_opening')::text
-union all select '1 migration', '201 billing note JV auto-approve', exists (select 1 from pg_proc where proname = 'on_sales_invoice_status_change' and prosrc like '%bl-jv-approve-201%')::text
-union all select '1 migration', '202 lock_stocked_item_cost', exists (select 1 from pg_trigger where tgname = 'trg_lock_stocked_item_cost' and not tgisinternal)::text
-union all select '1 migration', '203 cancel_payroll_run', exists (select 1 from pg_proc where proname = 'cancel_payroll_run')::text
-union all select '1 migration', '204 save_quotation', exists (select 1 from pg_proc where proname = 'save_quotation_with_items')::text
-union all select '1 migration', '205 post_asset_depreciation', exists (select 1 from pg_proc where proname = 'post_asset_depreciation')::text
-union all select '1 migration', '206 stock and money rpc only', (select count(*) = 6 from pg_trigger where tgname = 'trg_rpc_only_writes' and not tgisinternal)::text
-union all select '1 migration', '207 inactive account lockdown', (to_regprocedure('public.assert_active_user()') is not null)::text
+union all select '1 migration', '209 create_ap_opening', exists (select 1 from pg_proc where proname = 'create_ap_opening')::text
+union all select '1 migration', '210 billing note JV auto-approve', exists (select 1 from pg_proc where proname = 'on_sales_invoice_status_change' and prosrc like '%bl-jv-approve-201%')::text
+union all select '1 migration', '211 lock_stocked_item_cost', exists (select 1 from pg_trigger where tgname = 'trg_lock_stocked_item_cost' and not tgisinternal)::text
+union all select '1 migration', '212 cancel_payroll_run', exists (select 1 from pg_proc where proname = 'cancel_payroll_run')::text
+union all select '1 migration', '213 save_quotation', exists (select 1 from pg_proc where proname = 'save_quotation_with_items')::text
+union all select '1 migration', '214 post_asset_depreciation', exists (select 1 from pg_proc where proname = 'post_asset_depreciation')::text
+union all select '1 migration', '215 stock and money rpc only', (select count(*) = 6 from pg_trigger where tgname = 'trg_rpc_only_writes' and not tgisinternal)::text
+union all select '1 migration', '216 inactive account lockdown', (to_regprocedure('public.assert_active_user()') is not null)::text
+union all select '1 migration', '217 depreciation by account', (to_regprocedure('public.post_asset_depreciation(date, date, jsonb, uuid[])') is not null)::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

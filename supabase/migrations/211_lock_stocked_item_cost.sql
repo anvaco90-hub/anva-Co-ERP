@@ -1,4 +1,4 @@
--- 202: the average cost of an item with stock cannot be edited directly (audit H6).
+-- 211: the average cost of an item with stock cannot be edited directly (audit H6).
 -- Bug: both item edit forms (and any API call) wrote inventory_items.avg_unit_cost while stock was on hand, so
 -- the store value changed, account 1140-01 did not, and later issues used the wrong cost.
 -- Same technique as 186: only direct writes (current_user = 'authenticated') are refused. Receipts, issues,
