@@ -32,11 +32,9 @@ export function resolvePoReceiveUnitCost({
  */
 export function buildReceivePayloadItems({ po, poItems = [], receiveQtyMap = {} }) {
   return (poItems || [])
-    .filter((it) => Number(receiveQtyMap[it.id] || 0) > 0 && Number(it.quantity || 0) - Number(it.qty_received || 0) > 0)
+    // keep what was typed: executePoGoodsReceipt refuses over-receipt, cutting it here saved another number without telling
+    .filter((it) => Number(receiveQtyMap[it.id] || 0) > 0)
     .map((it) => {
-      const qtyNum = Number(receiveQtyMap[it.id]) || 0
-      const remain = Math.max(0, Number(it.quantity || 0) - Number(it.qty_received || 0))
-      const actualQty = Math.min(qtyNum, remain)
       const rawPrice = Number(it.unit_price) || 0
       const unitCost = resolvePoReceiveUnitCost({
         rawUnitPrice: rawPrice,
@@ -50,7 +48,7 @@ export function buildReceivePayloadItems({ po, poItems = [], receiveQtyMap = {} 
         item_id: it.item_id || null,
         item_name: it.item_name || '',
         unit: it.unit || 'หน่วย',
-        qty_received: actualQty,
+        qty_received: Number(receiveQtyMap[it.id]),
         unit_cost: unitCost,
         raw_unit_price: rawPrice,
       }
