@@ -50,6 +50,15 @@ function ChainChip({ to, label, active }) {
   return active || !to ? <span className={cls} aria-current={active ? 'page' : undefined}>{label}</span> : <Link to={to} className={cls}>{label}</Link>
 }
 
+function ChainGroup({ label, children }) {
+  return (
+    <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-1.5 py-1">
+      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</span>
+      <div className="flex flex-wrap items-center gap-1">{children}</div>
+    </div>
+  )
+}
+
 function Row({ k, v, strong }) {
   return (
     <div className={`flex justify-between gap-4 ${strong ? 'border-t border-slate-200 dark:border-slate-700 pt-2 text-sm font-black text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>
@@ -232,22 +241,36 @@ export default function SalesDocDetailPage({ docType }) {
       </div>
 
       {/* chain */}
-      <nav aria-label="สายเอกสาร" className="flex flex-wrap items-center gap-1.5 text-sm text-slate-400">
-        {chain.quotation ? (
-          <ChainChip to={`/quotations/${chain.quotation.id}`} label={`QT ${chain.quotation.quotation_no}`} />
-        ) : (
-          <span className="rounded border border-slate-300 dark:border-slate-700 px-1.5 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">ออกตรง</span>
+      <nav aria-label="สายเอกสาร" className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+        <ChainGroup label="QT">
+          {chain.quotation ? (
+            <ChainChip to={`/quotations/${chain.quotation.id}`} label={chain.quotation.quotation_no} />
+          ) : (
+            <span className="rounded border border-slate-300 dark:border-slate-700 px-1.5 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">ออกตรง</span>
+          )}
+        </ChainGroup>
+        {chain.billings.length > 0 && (
+          <ChainGroup label="BL">
+            {chain.billings.map((b) => (
+              <ChainChip key={b.id} to={`${DOC_META.BL.base}/${b.id}`} active={docType === 'BL' && b.id === doc.id}
+                label={`${b.installment_seq ? `งวด ${b.installment_seq} · ` : ''}${b.invoice_no}`} />
+            ))}
+          </ChainGroup>
         )}
-        {chain.billings.map((b) => (
-          <ChainChip key={b.id} to={`${DOC_META.BL.base}/${b.id}`} active={docType === 'BL' && b.id === doc.id}
-            label={`BL${b.installment_seq ? ` งวด ${b.installment_seq}` : ''} ${b.invoice_no}`} />
-        ))}
-        {chain.receipts.map((r) => (
-          <ChainChip key={r.id} to={`${DOC_META.INV.base}/${r.id}`} active={docType === 'INV' && r.id === doc.id} label={`INV ${r.receipt_no}`} />
-        ))}
-        {chain.creditNotes.map((c) => (
-          <ChainChip key={c.id} to={`${DOC_META.CN.base}/${c.id}`} active={docType === 'CN' && c.id === doc.id} label={`CN ${c.cn_no}`} />
-        ))}
+        {chain.receipts.length > 0 && (
+          <ChainGroup label="INV">
+            {chain.receipts.map((r) => (
+              <ChainChip key={r.id} to={`${DOC_META.INV.base}/${r.id}`} active={docType === 'INV' && r.id === doc.id} label={r.receipt_no} />
+            ))}
+          </ChainGroup>
+        )}
+        {chain.creditNotes.length > 0 && (
+          <ChainGroup label="CN">
+            {chain.creditNotes.map((c) => (
+              <ChainChip key={c.id} to={`${DOC_META.CN.base}/${c.id}`} active={docType === 'CN' && c.id === doc.id} label={c.cn_no} />
+            ))}
+          </ChainGroup>
+        )}
       </nav>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

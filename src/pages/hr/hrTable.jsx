@@ -20,7 +20,7 @@ export function DataTable({ title, action, head, rows, empty, renderRow, footer 
       </div>
       <div className="overflow-x-auto">
         <table className="w-full table-auto text-sm text-slate-600 dark:text-slate-300">
-          <thead className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200">
+          <thead className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 text-xs font-semibold text-slate-700 dark:text-slate-200">
             <tr>
               {head.map((h, i) => (
                 <th key={i} scope="col" className={`whitespace-nowrap px-3 py-2 ${ALIGN[h.align]}`}>{h.label}</th>
