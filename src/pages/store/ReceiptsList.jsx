@@ -627,7 +627,6 @@ export default function ReceiptsList() {
               <CurrencyInput
                 value={unitPrice}
                 onChange={setUnitPrice}
-                maxDecimals={4}
                 showScaleHelper={false}
                 ariaLabel="ราคาต่อหน่วย"
                 className="h-[38px]"

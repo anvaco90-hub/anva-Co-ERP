@@ -39,6 +39,7 @@ union all select '1 migration', '214 post_asset_depreciation', exists (select 1 
 union all select '1 migration', '215 stock and money rpc only', (select count(*) = 6 from pg_trigger where tgname = 'trg_rpc_only_writes' and not tgisinternal)::text
 union all select '1 migration', '216 inactive account lockdown', (to_regprocedure('public.assert_active_user()') is not null)::text
 union all select '1 migration', '217 depreciation by account', (to_regprocedure('public.post_asset_depreciation(date, date, jsonb, uuid[])') is not null)::text
+union all select '1 migration', '218 stock value leftover', (select count(*) = 6 from pg_proc where prosrc like '%stock-value-218%')::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

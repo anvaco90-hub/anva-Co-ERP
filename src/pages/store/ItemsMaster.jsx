@@ -822,7 +822,6 @@ export default function ItemsMaster() {
                     setNewItem({ ...newItem, avg_unit_cost: v })
                     if (errors.avg_unit_cost) setErrors((prev) => ({ ...prev, avg_unit_cost: '' }))
                   }}
-                  maxDecimals={4}
                   showScaleHelper={false}
                   ariaLabel="ต้นทุน/หน่วย"
                   className={fieldErrorClass(errors.avg_unit_cost, 'h-[38px]')}
@@ -1781,7 +1780,6 @@ export default function ItemsMaster() {
                   <CurrencyInput
                     value={editForm.avg_unit_cost}
                     onChange={(v) => setEditForm({ ...editForm, avg_unit_cost: v })}
-                    maxDecimals={4}
                     showScaleHelper={false}
                     ariaLabel="ต้นทุน/หน่วย"
                     className="h-[38px]"

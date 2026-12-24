@@ -1624,7 +1624,6 @@ export default function QuotationForm() {
                         <CurrencyInput
                           ariaLabel={`ต้นทุนต่อหน่วย รายการ ${idx + 1}`}
                           showScaleHelper={false}
-                          maxDecimals={4}
                           className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.base_cost}
                           onChange={(v) => updItem(idx, 'base_cost', v)}
@@ -1678,7 +1677,6 @@ export default function QuotationForm() {
                         <CurrencyInput
                           ariaLabel={`ราคาต่อหน่วย รายการ ${idx + 1}`}
                           showScaleHelper={false}
-                          maxDecimals={4}
                           className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.unit_price}
                           onChange={(v) => updItem(idx, 'unit_price', v)}

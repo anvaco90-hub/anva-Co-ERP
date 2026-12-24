@@ -1140,7 +1140,6 @@ export default function StockList() {
                       <CurrencyInput
                         value={detailEditForm.avg_unit_cost}
                         onChange={(v) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: v })}
-                        maxDecimals={4}
                         showScaleHelper={false}
                         ariaLabel="ราคาเฉลี่ย / ต้นทุน"
                         className="h-9"

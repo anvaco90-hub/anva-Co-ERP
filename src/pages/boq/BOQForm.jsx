@@ -140,7 +140,6 @@ function LineRow({ no, nameField, quantity, qtyStep = '1', unit, unitCost, total
           ariaLabel={`ราคาต่อหน่วย รายการ ${no}`}
           placeholder="ราคา/หน่วย"
           showScaleHelper={false}
-          maxDecimals={4}
           value={unitCost}
           onChange={(v) => onField(costField, v)}
         />

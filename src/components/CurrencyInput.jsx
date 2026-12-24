@@ -12,7 +12,7 @@ import { getThaiDigitScale, formatWithCommas, parseNumberFromCommas } from '../l
  * @param {boolean} showScaleHelper - แสดงป้ายบอกหลักด้านล่างหรือไม่ (ค่าเริ่มต้น true)
  * @param {boolean} allowNegative - อนุญาตให้ใส่ค่าติดลบหรือไม่
  * @param {string} className - คลาสตกแต่งเพิ่มเติม
- * @param {number} maxDecimals - ทศนิยมสูงสุดที่กรอกและแสดง (ค่าเริ่มต้น 2, ราคาต่อหน่วยใช้ 4)
+ * @param {number} maxDecimals - ทศนิยมสูงสุดที่กรอกและแสดง (ค่าเริ่มต้น 2 เท่ากับที่ฐานข้อมูลเก็บ)
  */
 export default function CurrencyInput({
   value = '',
