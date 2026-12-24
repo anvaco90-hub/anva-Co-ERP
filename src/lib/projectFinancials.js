@@ -95,16 +95,6 @@ export function resolveExpenseBudgetCategory(exp) {
   return budgetCategoryByText(`${exp?.expense_category || ''} ${exp?.description || ''}`) || BUDGET_CATEGORIES[4]
 }
 
-/**
- * Inventory items a PO paid for: the line's own item_id, plus whatever its goods receipts put into stock
- * (a line edited after receipt can lose its item_id; the lot keeps it).
- */
-export function poBoughtItemIdsOf(purchaseOrders = []) {
-  const lines = purchaseOrders.flatMap((po) => po?.purchase_order_items || [])
-  const lots = lines.flatMap((l) => l.goods_receipt_items || []).flatMap((g) => g.stock_lots || [])
-  return new Set([...lines, ...lots].map((r) => r.item_id).filter(Boolean))
-}
-
 /** stock_issue_lot_usage rows (migration 175) grouped by issue_item_id. */
 export function lotUsageByLine(usage = []) {
   const m = new Map()

@@ -137,11 +137,6 @@ export async function uploadPaymentSlip(file) {
   return r2Key;
 }
 
-export async function uploadDeliveryNoteFile(file) {
-  const { r2Key } = await uploadFile(file, "delivery-notes");
-  return r2Key;
-}
-
 // ---------- ขอ URL สำหรับดูไฟล์ (อายุ 10 นาที) พร้อม cache + รวมคำขอเป็นก้อนเดียว ----------
 const cache = new Map(); // key -> { url, exp }
 let pending = new Map(); // key -> [{ resolve, reject }]

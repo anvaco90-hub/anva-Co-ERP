@@ -274,6 +274,7 @@ export default function ExpenseFormModal({
         : vendorId
           ? await ensureLegacyVendorId(vendorId)
           : typedVendor?.legacyVendorId || null
+      if (vendorId && !resolvedVendorId) throw new Error('ไม่พบผู้ขายที่เลือกในทะเบียน กรุณาเลือกผู้ขายใหม่')
 
       const primaryDescription =
         validItems.length === 1
@@ -325,7 +326,10 @@ export default function ExpenseFormModal({
           account_code: isAsset ? '1520-01' : it.account_code || primaryAccountCode,
         }))
       )
-      if (isAsset) await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
+      if (isAsset) {
+        const { error: flagErr } = await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
+        if (flagErr) toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่ติดป้ายสินทรัพย์ไม่สำเร็จ: ${flagErr.message}`, 'error')
+      }
       if (isCreditAp) {
         try {
           await savePaymentSchedule(saved.id, { channel: payReminder, rows: schedRows, contractorTrade: contractorTrade || null, payee })

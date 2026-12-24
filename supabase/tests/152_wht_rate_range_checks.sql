@@ -16,13 +16,13 @@ begin
   begin -- 3 16 is refused
     insert into daily_labor_sheets (title, wht_rate) values ('ZZ-WHT-3', 16);
     v_out := v_out || E'\n3 rate 16: FAIL (accepted)';
-  exception when check_violation then v_out := v_out || E'\n3 rate 16: ok (refused)'
+  exception when check_violation then v_out := v_out || E'\n3 rate 16: ok (refused)';
             when others then v_out := v_out || E'\n3 rate 16: FAIL(' || sqlerrm || ')'; end;
 
   begin -- 4 negative is refused
     insert into daily_labor_sheets (title, wht_rate) values ('ZZ-WHT-4', -1);
     v_out := v_out || E'\n4 rate -1: FAIL (accepted)';
-  exception when check_violation then v_out := v_out || E'\n4 rate -1: ok (refused)'
+  exception when check_violation then v_out := v_out || E'\n4 rate -1: ok (refused)';
             when others then v_out := v_out || E'\n4 rate -1: FAIL(' || sqlerrm || ')'; end;
 
   raise exception 'RESULT:%', v_out;

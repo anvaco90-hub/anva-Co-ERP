@@ -132,7 +132,24 @@ export default function AttendanceCheckInModal({
           .maybeSingle()
         if (existingErr) throw new Error(`ตรวจการลงเวลาของวันนี้ไม่สำเร็จ: ${existingErr.message}`)
 
-        if (existing?.id) {
+        // a shift that ends after midnight belongs to the row it started on
+        // shortcut: a shift longer than 16 hours is taken as a forgotten check-out; raise it if such shifts exist
+        let openId = existing?.id
+        if (!openId) {
+          const { data: overnight, error: overnightErr } = await supabase
+            .from('attendance_records')
+            .select('id')
+            .eq('emp_id', empId)
+            .is('check_out_at', null)
+            .gte('check_in_at', new Date(Date.now() - 16 * 3600 * 1000).toISOString())
+            .order('check_in_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          if (overnightErr) throw new Error(`ตรวจการลงเวลาของเมื่อคืนไม่สำเร็จ: ${overnightErr.message}`)
+          openId = overnight?.id
+        }
+
+        if (openId) {
           const otVal = Number(otHours || 0)
           const upd = {
             check_out_at: nowIso,
@@ -140,7 +157,7 @@ export default function AttendanceCheckInModal({
             ot_hours: otVal,
             ot_status: otVal > 0 ? 'pending' : 'none',
           }
-          const res = await supabase.from('attendance_records').update(upd).eq('id', existing.id)
+          const res = await supabase.from('attendance_records').update(upd).eq('id', openId)
           if (res.error) throw res.error
           onSaved?.()
           onClose?.()

@@ -807,6 +807,8 @@ export default function HRDashboard() {
     if (!requireWrite(profile?.role, 'hr')) return
     // the duplicate-pay check reads the history: an unloaded history would let a period be paid twice
     if (!payrollHistoryReady) return setPayrollError('ยังตรวจการจ่ายซ้ำไม่ได้ เพราะประวัติเงินเดือนยังโหลดไม่สำเร็จ กด "ลองใหม่" ที่แถบด้านบนก่อน')
+    // absence deductions, OT and salaries come from this load
+    if (loading || loadError) return setPayrollError('ยังคำนวณเงินเดือนไม่ได้ เพราะข้อมูลพนักงานและเวลาทำงานยังโหลดไม่สำเร็จ กด "ลองใหม่" ที่แถบด้านบนก่อน')
     if (payrollPreviewRows.length === 0) return setPayrollError('กรุณาเลือกพนักงานอย่างน้อย 1 คน')
     if (!payrollForm.payPeriodStart || !payrollForm.payPeriodEnd || !payrollForm.payDate) {
       return setPayrollError('กรุณาระบุงวดและวันที่จ่ายเงินเดือนให้ครบ')

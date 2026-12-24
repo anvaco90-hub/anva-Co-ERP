@@ -338,15 +338,13 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
         : await supabase.from('retention_guarantees').insert({ ...header, retention_no: `RT-${Date.now().toString(36).toUpperCase()}` }).select('id').single()
       if (res.error) throw res.error
       const id = res.data.id
-      // shortcut: payments are replaced as a whole (not one transaction); move to an RPC if edited concurrently
-      const del = await supabase.from('retention_payments').delete().eq('retention_id', id)
-      if (del.error) throw del.error
-      if (f.payments.length) {
-        const ins = await supabase.from('retention_payments').insert(
-          f.payments.map((p) => ({ retention_id: id, kind: p.kind || 'work', pay_date: p.pay_date, amount: Number(p.amount), note: p.note?.trim() || null }))
-        )
-        if (ins.error) throw ins.error
-      }
+      if (!f.id) set({ id }) // a retry after a failed payment save must update this record, not add a second one
+      // 220: replaced in one transaction
+      const pay = await supabase.rpc('replace_retention_payments', {
+        p_retention_id: id,
+        p_rows: f.payments.map((p) => ({ kind: p.kind || 'work', pay_date: p.pay_date, amount: Number(p.amount), note: p.note?.trim() || null })),
+      })
+      if (pay.error) throw pay.error
       toast('บันทึกค่าประกันงานแล้ว', 'success')
       onSaved()
     } catch (err) {

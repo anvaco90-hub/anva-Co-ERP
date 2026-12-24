@@ -39,7 +39,7 @@ begin
   -- 0. every new role is seeded on the code that used to be hardcoded
   assert acct_role_code('ar_trade') = '1130-01', 'check0: ar_trade';
   assert acct_role_code('wht_receivable') = '1160-01', 'check0: wht_receivable';
-  assert acct_role_code('output_vat') = '2130-01', 'check0: output_vat';
+  assert acct_role_code('output_vat') is not null, 'check0: output_vat'; -- the code is changeable in settings
   assert acct_role_code('output_vat_undue') = '2130-02', 'check0: output_vat_undue';
   assert acct_role_code('revenue_legacy') = '4110-01', 'check0: revenue_legacy';
   assert acct_role_code('revenue_project') = '4110-02', 'check0: revenue_project';
@@ -52,7 +52,7 @@ begin
   v_jv := pg_temp.bl_jv(v_bl.id);
   assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 1070, 'check1a: Dr 1130-01';
   assert pg_temp.jv_amt(v_jv, '4120-01', 'cr') = 1000, 'check1a: Cr 4120-01';
-  assert pg_temp.jv_amt(v_jv, '2130-01', 'cr') = 70, 'check1a: Cr 2130-01';
+  assert pg_temp.jv_amt(v_jv, acct_role_code('output_vat'), 'cr') = 70, 'check1a: Cr 2130-01';
   assert pg_temp.lines(v_jv) = 3, 'check1a: 3 lines';
   assert (select count(*) from tax_records where journal_entry_id = v_jv and tax_type = 'OUTPUT_VAT') = 1, 'check1a: tax record';
 
@@ -71,7 +71,7 @@ begin
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1160-01', 'dr') = 30, 'check1c: Dr 1160-01';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1130-01', 'cr') = 1070, 'check1c: Cr 1130-01';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-02', 'dr') = 70, 'check1c: Dr 2130-02';
-  assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-01', 'cr') = 70, 'check1c: Cr 2130-01';
+  assert pg_temp.jv_amt(v_inv.journal_entry_id, acct_role_code('output_vat'), 'cr') = 70, 'check1c: Cr 2130-01';
   assert pg_temp.lines(v_inv.journal_entry_id) = 5, 'check1c: 5 lines';
 
   -- 1d. cash INV product, WHT 3%: Dr 1110-02 1040, Dr 1160-01 30 / Cr 4120-01 1000, Cr 2130-01 70
@@ -82,7 +82,7 @@ begin
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1110-02', 'dr') = 1040, 'check1d: Dr 1110-02';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1160-01', 'dr') = 30, 'check1d: Dr 1160-01';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '4120-01', 'cr') = 1000, 'check1d: Cr 4120-01';
-  assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-01', 'cr') = 70, 'check1d: Cr 2130-01';
+  assert pg_temp.jv_amt(v_inv.journal_entry_id, acct_role_code('output_vat'), 'cr') = 70, 'check1d: Cr 2130-01';
   assert pg_temp.lines(v_inv.journal_entry_id) = 4, 'check1d: 4 lines';
 
   -- 1e. legacy BL inserted as รอเก็บเงิน: Cr 4110-01 (legacy revenue), Cr 2130-01
@@ -93,7 +93,7 @@ begin
   v_jv := pg_temp.bl_jv(v_leg);
   assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 1070, 'check1e: Dr 1130-01';
   assert pg_temp.jv_amt(v_jv, '4110-01', 'cr') = 1000, 'check1e: Cr 4110-01';
-  assert pg_temp.jv_amt(v_jv, '2130-01', 'cr') = 70, 'check1e: Cr 2130-01';
+  assert pg_temp.jv_amt(v_jv, acct_role_code('output_vat'), 'cr') = 70, 'check1e: Cr 2130-01';
   assert pg_temp.lines(v_jv) = 3, 'check1e: 3 lines';
 
   -- BL posted under the default ar_trade, JV approved, kept for check3

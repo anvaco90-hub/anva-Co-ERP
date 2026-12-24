@@ -191,14 +191,11 @@ export async function savePaymentSchedule(expenseId, { channel = null, rows = []
   const patch = channel === 'contractor' ? { pay_reminder: channel, contractor_trade: contractorTrade } : { pay_reminder: channel }
   for (const k of ['payee_bank_name', 'payee_bank_account_no', 'billing_date']) if (payee[k]?.trim?.()) patch[k] = payee[k].trim()
   unwrap(await client.from('expenses').update(patch).eq('id', expenseId))
-  unwrap(await client.from('expense_payment_schedules').delete().eq('expense_id', expenseId))
-  if (rows.length) {
-    unwrap(
-      await client.from('expense_payment_schedules').insert(
-        rows.map((r, i) => ({ expense_id: expenseId, seq: i + 1, due_date: r.due_date, amount: Number(r.amount), note: r.note || null }))
-      )
-    )
-  }
+  // 220: replaced in one transaction
+  unwrap(await client.rpc('replace_expense_schedule', {
+    p_expense_id: expenseId,
+    p_rows: rows.map((r) => ({ due_date: r.due_date, amount: Number(r.amount), note: r.note || null })),
+  }))
 }
 
 /**

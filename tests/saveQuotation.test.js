@@ -73,3 +73,9 @@ test('every header and item key the pages send is a column', () => {
   assert.ok(itemRows.length > 0)
   assert.deepEqual([...header, ...Object.keys(boqHeader), ...itemRows.flatMap(Object.keys)].filter((k) => !isColumn(k)), [])
 })
+
+test('converting a BOQ goes through the call that refuses a second quotation', async () => {
+  const db = fake()
+  await saveQuotation(db, { boqId: 'b1', header: { quotation_no: 'QT-1' }, items: [{ item_name: 'a' }] })
+  assert.deepEqual(db.calls, [['convert_boq_to_quotation', { p_boq_id: 'b1', p_header: { quotation_no: 'QT-1' }, p_items: [{ item_name: 'a' }] }]])
+})

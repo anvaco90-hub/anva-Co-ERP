@@ -53,7 +53,8 @@ function generateAutoCode(prefix) {
 
 async function findExistingRowByTaxOrName(client, table, nameColumn, name, taxId, previousName = '') {
   const { data: rows, error } = await fetchAll(() => client.from(table).select('*'))
-  if (error || !Array.isArray(rows)) return null
+  if (error) throw error // read as "not found" it would add the same company a second time
+  if (!Array.isArray(rows)) return null
 
   const normTax = normalizeTaxId(taxId)
   const normName = normalizeName(name)
@@ -348,30 +349,33 @@ export async function ensureLegacyVendorId(vendorEntry, client = defaultSupabase
   const candidateId = typeof vendorEntry === 'string' ? vendorEntry : vendorEntry?.id
 
   if (candidateId) {
-    const { data: existingLegacy } = await client
+    const { data: existingLegacy, error: legacyErr } = await client
       .from('vendors')
       .select('id')
       .eq('id', candidateId)
       .maybeSingle()
+    if (legacyErr) throw legacyErr
     if (existingLegacy?.id) return existingLegacy.id
 
     if (!candidate) {
-      const { data: cnt } = await client
+      const { data: cnt, error: cntErr } = await client
         .from('contacts')
         .select('*')
         .eq('id', candidateId)
         .maybeSingle()
+      if (cntErr) throw cntErr
       candidate = cnt || null
     }
   }
 
   if (!candidate) return null
 
-  const { vendorId } = await syncContactToLegacyTables(
+  const { vendorId, warnings } = await syncContactToLegacyTables(
     { ...candidate, is_vendor: true },
     { linkOnly: true },
     client
   )
+  if (!vendorId && warnings.length) throw new Error(`เชื่อมผู้ขายกับทะเบียนไม่สำเร็จ: ${warnings.join(', ')}`)
   return vendorId
 }
 
@@ -410,30 +414,33 @@ export async function ensureLegacyCustomerId(customerEntry, client = defaultSupa
   const candidateId = typeof customerEntry === 'string' ? customerEntry : customerEntry?.id
 
   if (candidateId) {
-    const { data: existingLegacy } = await client
+    const { data: existingLegacy, error: legacyErr } = await client
       .from('customers')
       .select('id')
       .eq('id', candidateId)
       .maybeSingle()
+    if (legacyErr) throw legacyErr
     if (existingLegacy?.id) return existingLegacy.id
 
     if (!candidate) {
-      const { data: cnt } = await client
+      const { data: cnt, error: cntErr } = await client
         .from('contacts')
         .select('*')
         .eq('id', candidateId)
         .maybeSingle()
+      if (cntErr) throw cntErr
       candidate = cnt || null
     }
   }
 
   if (!candidate) return null
 
-  const { customerId } = await syncContactToLegacyTables(
+  const { customerId, warnings } = await syncContactToLegacyTables(
     { ...candidate, is_customer: true },
     { linkOnly: true },
     client
   )
+  if (!customerId && warnings.length) throw new Error(`เชื่อมลูกค้ากับทะเบียนไม่สำเร็จ: ${warnings.join(', ')}`)
   return customerId
 }
 

@@ -175,3 +175,14 @@ describe('savePaymentSchedule payee fields', () => {
     assert.deepEqual(c.calls[0].ops[0], ['update', { pay_reminder: 'transfer', payee_bank_name: 'กสิกร', billing_date: '2026-12-01' }])
   })
 })
+
+describe('savePaymentSchedule rows', () => {
+  it('replaces the instalments in one database call and passes its error on', async () => {
+    const c = fakeClient()
+    await savePaymentSchedule('e1', { channel: 'transfer', rows: [{ due_date: '2026-12-01', amount: '50', note: '' }] }, c)
+    assert.deepEqual(c.calls.filter((x) => x.rpc), [{ rpc: 'replace_expense_schedule', args: { p_expense_id: 'e1', p_rows: [{ due_date: '2026-12-01', amount: 50, note: null }] } }])
+    assert.ok(!c.calls.some((x) => x.table === 'expense_payment_schedules'))
+    const bad = fakeClient({ rpc: { replace_expense_schedule: { data: null, error: { message: 'boom' } } } })
+    await assert.rejects(savePaymentSchedule('e1', { channel: 'transfer', rows: [] }, bad), /boom/)
+  })
+})

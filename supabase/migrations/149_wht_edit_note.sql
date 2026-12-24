@@ -9,4 +9,3 @@ alter table public.tax_records drop constraint if exists tax_records_tax_type_ch
 
 notify pgrst, 'reload schema';
 commit;
-gi

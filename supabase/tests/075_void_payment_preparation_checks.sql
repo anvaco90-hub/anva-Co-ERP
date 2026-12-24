@@ -41,7 +41,7 @@ begin
   end;
   if not v_failed then raise exception 'check1: empty reason was not rejected'; end if;
 
-  -- check2: void a paid prep whose JV is still pending: prep + PV cancelled, JV 'ยกเลิก', WHT record 'ยกเลิก'
+  -- check2: void a paid prep: prep + PV cancelled, JV (approved on payment) reversed, WHT record 'ยกเลิก'
   v_res := void_payment_preparation(v_a, 'ทดสอบยกเลิก A');
   if v_res.status <> 'ยกเลิก' or v_res.cancel_reason <> 'ทดสอบยกเลิก A' or v_res.cancelled_at is null then
     raise exception 'check2: prep row % / % / %', v_res.status, v_res.cancel_reason, v_res.cancelled_at;
@@ -49,7 +49,11 @@ begin
   select * into v_pt from payment_transactions where document_type = 'PAY' and document_id = v_a;
   if v_pt.status <> 'cancelled' or v_pt.cancelled_at is null then raise exception 'check2: PV status %', v_pt.status; end if;
   select * into v_jv from journal_entries where id = v_pt.journal_entry_id;
-  if v_jv.accounting_status <> 'ยกเลิก' then raise exception 'check2: JV status %', v_jv.accounting_status; end if;
+  if v_jv.accounting_status <> 'อนุมัติแล้ว' or not exists (
+    select 1 from journal_entries where reference_id = v_jv.reference_id and reference_type = v_jv.reference_type and id <> v_jv.id
+      and description like 'กลับรายการ%' and accounting_status = 'อนุมัติแล้ว') then
+    raise exception 'check2: JV % (%) was not reversed', v_jv.entry_no, v_jv.accounting_status;
+  end if;
   select count(*) into v_n from tax_records where journal_entry_id = v_pt.journal_entry_id and status <> 'ยกเลิก';
   if v_n <> 0 then raise exception 'check2: % WHT records still active', v_n; end if;
 

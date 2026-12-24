@@ -888,7 +888,10 @@ export default function QuotationForm() {
     // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่ (รายเก่าที่ยังไม่อยู่ในสมุดรายชื่อก็เพิ่มให้ครบ)
     let resolvedCustomerId = null
     if (matchedCust?.contactId) {
-      resolvedCustomerId = await ensureLegacyCustomerId(matchedCust).catch(() => null)
+      resolvedCustomerId = await ensureLegacyCustomerId(matchedCust).catch((err) => {
+        toast(`บันทึกใบเสนอราคาได้ แต่ยังไม่ผูกกับทะเบียนลูกค้า: ${err.message}`, 'error')
+        return null
+      })
     } else {
       const created = await ensureCustomerByName(customerName, {
         address: customerAddress,

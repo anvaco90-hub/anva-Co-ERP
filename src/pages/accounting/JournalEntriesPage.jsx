@@ -29,6 +29,7 @@ import { localToday } from '../../lib/dates'
 import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { journalCancelBlock } from '../../lib/journal'
+import { nextJournalNo } from '../../lib/journalNo'
 import RowActionMenu from '../../components/common/RowActionMenu'
 
 // การ์ดสรุปเป็นตัวกรองสถานะในตัว (กดเพื่อกรอง)
@@ -852,9 +853,8 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
   if (!isOpen) return null
 
   const today = localToday()
-  const defaultJvNo = `JV${today.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000)}`
 
-  const [entryNo, setEntryNo] = useState(defaultJvNo)
+  const [entryNo, setEntryNo] = useState('') // blank: the database gives the next number on save
   const [entryDate, setEntryDate] = useState(today)
   const [referenceType, setReferenceType] = useState('JV') // 'JV' | 'RV' | 'PV' | 'AP' | 'AR'
   const [projectId, setProjectId] = useState('')
@@ -889,12 +889,6 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
   ])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-
-  const handleRefreshJvNo = () => {
-    const ym = entryDate.replace(/-/g, '').slice(0, 6)
-    const rand = Math.floor(1000 + Math.random() * 9000)
-    setEntryNo(`${referenceType}${ym}${rand}`)
-  }
 
   const handleAddLine = () => {
     setLines([
@@ -987,7 +981,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
       const { data: header, error: headerErr } = await supabase
         .from('journal_entries')
         .insert({
-          entry_no: entryNo.trim(),
+          entry_no: entryNo.trim() || await nextJournalNo(referenceType, entryDate),
           entry_date: entryDate,
           reference_type: 'MANUAL', // the only hand-made type the DB check accepts; JV/PV/RV/AP/AR is kept as the number prefix
           project_id: projectId || null,
@@ -1086,24 +1080,16 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    เลขที่สมุดรายวัน (JV No.) *
+                    เลขที่สมุดรายวัน (JV No.)
                   </label>
                   <div className="relative">
                     <input
                       type="text"
-                      required
+                      placeholder="ออกเลขให้อัตโนมัติ"
                       value={entryNo}
                       onChange={(e) => setEntryNo(e.target.value)}
                       className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-mono font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
                     />
-                    <button
-                      type="button"
-                      onClick={handleRefreshJvNo}
-                      title="สุ่มเลขที่ใหม่"
-                      className="absolute right-2 top-2 text-slate-400 hover:text-sky-600 cursor-pointer dark:text-slate-500"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    </button>
                   </div>
                 </div>
                 <div>
@@ -1135,9 +1121,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                   <select
                     value={referenceType}
                     onChange={(e) => {
-                      const next = e.target.value
-                      setEntryNo((no) => (no.startsWith(referenceType) ? next + no.slice(referenceType.length) : no))
-                      setReferenceType(next)
+                      setReferenceType(e.target.value)
                     }}
                     className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
                   >

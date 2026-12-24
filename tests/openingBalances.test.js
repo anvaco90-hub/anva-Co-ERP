@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { createApOpening, createOpeningJournal } from '../src/lib/openingBalances.js'
+import { cancelApOpening, createApOpening, createOpeningJournal } from '../src/lib/openingBalances.js'
 import { ROLE_DEFS, validateRoleAssignment } from '../src/lib/accountRoles.js'
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
@@ -80,4 +80,10 @@ test('the 209 check script never keeps its test rows', () => {
   const sql = read('supabase/tests/209_opening_balances_checks.sql')
   assert.doesNotMatch(sql, /^\s*commit\b/im)
   assert.match(sql, /raise exception 'OK: all 209 checks passed[^\n]*\n\s*end \$\$;\s*$/)
+})
+
+test('cancelling an opening payable: one RPC with the reason', async () => {
+  const c = clientOf({ data: null, error: null })
+  await cancelApOpening('a1', 'พิมพ์ผิด', c)
+  assert.deepEqual(c.calls, [['cancel_ap_opening', { p_ap_id: 'a1', p_reason: 'พิมพ์ผิด' }]])
 })

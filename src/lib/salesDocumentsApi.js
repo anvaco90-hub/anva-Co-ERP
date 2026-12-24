@@ -26,7 +26,8 @@ const unwrap = ({ data, error }) => {
 
 /** Match unified customer and ensure valid FKs for both `customer_id` and `contact_id`. */
 export async function resolveBillingParties(quotation, client = defaultSupabase) {
-  const unifiedCustomers = await fetchUnifiedCustomers({}, client).catch(() => [])
+  // a failed lookup stops here: read as "no customer" the bill would be posted with nobody to collect from
+  const unifiedCustomers = await fetchUnifiedCustomers({}, client)
   const normCustName = normalizeName(quotation.customer_name)
   const normTax = normalizeTaxId(quotation.customer_tax_id)
 
@@ -44,7 +45,7 @@ export async function resolveBillingParties(quotation, client = defaultSupabase)
 
   if (matchedCustomer) {
     if (!customerId) {
-      customerId = await ensureLegacyCustomerId(matchedCustomer, client).catch(() => null)
+      customerId = await ensureLegacyCustomerId(matchedCustomer, client)
     }
     if (!contactId) {
       contactId = await ensureContactIdForEntity(matchedCustomer, 'customer', client).catch(() => null)
@@ -56,7 +57,7 @@ export async function resolveBillingParties(quotation, client = defaultSupabase)
       address: quotation.customer_address || null,
       postal_code: quotation.customer_postal_code || null,
     }
-    customerId = await ensureLegacyCustomerId(synthetic, client).catch(() => null)
+    customerId = await ensureLegacyCustomerId(synthetic, client)
     contactId = await ensureContactIdForEntity(synthetic, 'customer', client).catch(() => null)
   }
   return { customerId, contactId }

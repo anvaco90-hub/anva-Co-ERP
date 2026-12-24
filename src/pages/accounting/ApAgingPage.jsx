@@ -23,7 +23,12 @@ import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import { localToday } from '../../lib/dates'
-import { createApOpening } from '../../lib/openingBalances'
+import { cancelApOpening, createApOpening } from '../../lib/openingBalances'
+import { rpcErrorText } from '../../lib/rpcErrors'
+import { promptDialog } from '../../lib/confirmDialog'
+import { toast } from '../../lib/toast'
+
+const isApOpening = (ap) => !ap.po_id && String(ap.ap_no || '').startsWith('AP-OB-')
 
 export default function ApAgingPage() {
   const { profile } = useAuth()
@@ -39,6 +44,7 @@ export default function ApAgingPage() {
   const [agingMethod, setAgingMethod] = useState('due_date') // 'due_date' | 'doc_date'
   const [selectedVendorId, setSelectedVendorId] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
+  const [showPaidOpening, setShowPaidOpening] = useState(false) // the only way to reach the payment of a settled opening payable
 
   // Data
   const [apList, setApList] = useState([])
@@ -105,7 +111,7 @@ export default function ApAgingPage() {
         if (isCancelledStatus(ap.status)) return false
         if (isApAwaitingReceipt(ap, receivedPoIds)) return false // a PO with no receipt is a commitment, not an aged payable (same rule as the dashboard)
         const remaining = Number(ap.remaining_amount ?? ap.total_debt ?? 0)
-        if (remaining <= 0.01) return false // Already fully paid
+        if (remaining <= 0.01 && !(showPaidOpening && isApOpening(ap))) return false // Already fully paid
         const docDate = ap.created_at ? ap.created_at.slice(0, 10) : ap.due_date
         const targetDate = agingMethod === 'due_date' ? ap.due_date : docDate
         if (!matchesAccountingDateFilter(targetDate, dateFilter)) return false
@@ -127,6 +133,7 @@ export default function ApAgingPage() {
 
         return {
           id: ap.id,
+          is_opening: isApOpening(ap),
           doc_no: ap.po_no || ap.invoice_no || 'AP-DOC',
           doc_date: docDate,
           due_date: ap.due_date,
@@ -148,7 +155,7 @@ export default function ApAgingPage() {
           over90: bucket === 'over90' ? remaining : 0,
         }
       })
-  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate, dateFilter, receivedPoIds])
+  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate, dateFilter, receivedPoIds, showPaidOpening])
   const awaiting = useMemo(() => apAwaitingSummary(apList, receivedPoIds), [apList, receivedPoIds])
 
   // Aggregate totals
@@ -288,6 +295,10 @@ export default function ApAgingPage() {
             size="sm"
           />
         </div>
+        <label className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">
+          <input type="checkbox" checked={showPaidOpening} onChange={(e) => setShowPaidOpening(e.target.checked)} />
+          แสดงยอดยกมาที่จ่ายครบแล้ว
+        </label>
       </div>
 
       {/* Date / Month / Year Filter */}
@@ -451,7 +462,12 @@ export default function ApAgingPage() {
       {selectedApDetail && (
         <ApDetailModal
           row={selectedApDetail}
+          canWrite={() => requireWrite(profile?.role, 'accounting')}
           onClose={() => setSelectedApDetail(null)}
+          onChanged={() => {
+            setSelectedApDetail(null)
+            loadData()
+          }}
         />
       )}
 
@@ -617,7 +633,68 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
   )
 }
 
-function ApDetailModal({ row, onClose }) {
+// Payments of an opening payable have no other page: a PO payable is handled on its PO.
+function ApOpeningActions({ row, canWrite, onChanged }) {
+  const [payments, setPayments] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    supabase
+      .from('payment_transactions')
+      .select('id, transaction_no, payment_date, amount_paid, status')
+      .eq('document_type', 'AP')
+      .eq('document_id', row.id)
+      .order('payment_date')
+      .then(({ data, error: err }) => {
+        if (err) setError(rpcErrorText(err))
+        else setPayments((data || []).filter((p) => p.status !== 'cancelled'))
+      })
+  }, [row.id])
+
+  const run = async (message, title, action, done) => {
+    if (!canWrite()) return
+    const reason = await promptDialog(message, { title, danger: true, placeholder: 'เหตุผลการยกเลิก' })
+    if (!reason?.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      await action(reason.trim())
+      toast(done, 'success')
+      onChanged()
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+  const cancelPayment = (p) =>
+    run(`ยกเลิกการจ่าย ${p.transaction_no || ''} ${formatBaht(p.amount_paid)} และกลับรายการบัญชี`, 'ยกเลิกการจ่ายเงิน', async (reason) => {
+      const { error: err } = await supabase.rpc('cancel_po_payment', { p_payment_id: p.id, p_reason: reason })
+      if (err) throw new Error(rpcErrorText(err))
+    }, 'ยกเลิกการจ่ายเงินแล้ว')
+  const cancelOpening = () =>
+    run(`ยกเลิกยอดยกมา ${row.doc_no} ${formatBaht(row.total_debt)} และกลับรายการบัญชี`, 'ยกเลิกยอดยกมาเจ้าหนี้',
+      (reason) => cancelApOpening(row.id, reason), 'ยกเลิกยอดยกมาแล้ว')
+
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-bold text-slate-900 dark:text-white">ยอดยกมา: การจ่ายเงินและการยกเลิก</h4>
+      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {payments?.map((p) => (
+        <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700">
+          <span>{p.transaction_no} · {formatThaiDate(p.payment_date)} · {formatBaht(p.amount_paid)}</span>
+          <Button variant="danger" size="sm" disabled={busy} onClick={() => cancelPayment(p)}>ยกเลิกการจ่าย</Button>
+        </div>
+      ))}
+      {payments?.length === 0 && (
+        <Button variant="danger" size="sm" loading={busy} onClick={cancelOpening}>ยกเลิกยอดยกมานี้</Button>
+      )}
+      {payments?.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">ต้องยกเลิกการจ่ายทุกรายการก่อน จึงจะยกเลิกยอดยกมาได้</p>}
+    </div>
+  )
+}
+
+function ApDetailModal({ row, canWrite, onClose, onChanged }) {
   if (!row) return null
 
   const isOverdue = row.diffDays > 0
@@ -736,6 +813,8 @@ function ApDetailModal({ row, onClose }) {
               </div>
             </div>
           </div>
+
+          {row.is_opening && <ApOpeningActions row={row} canWrite={canWrite} onChanged={onChanged} />}
 
           {/* Source PO Items Breakdown */}
           {row.po_id && (

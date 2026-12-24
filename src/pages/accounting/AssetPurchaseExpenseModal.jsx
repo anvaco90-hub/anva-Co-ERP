@@ -269,8 +269,9 @@ export default function AssetPurchaseExpenseModal({
 
       const resolvedVendorObj = vendors.find((v) => v.id === vendorId)
       const legacyVendorId = resolvedVendorObj
-        ? await ensureLegacyVendorId(resolvedVendorObj).catch(() => null)
+        ? await ensureLegacyVendorId(resolvedVendorObj)
         : null
+      if (vendorId && !legacyVendorId) throw new Error('ไม่พบผู้ขายที่เลือกในทะเบียน กรุณาเลือกผู้ขายใหม่')
 
       const expDesc =
         headerDesc.trim() ||
@@ -365,7 +366,7 @@ export default function AssetPurchaseExpenseModal({
       }
       // after the register succeeds, so a voided EXP is never offered as an asset purchase
       const { error: flagErr } = await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
-      if (flagErr) console.warn('is_asset flag not saved:', flagErr)
+      if (flagErr) toast(`สร้างเอกสาร ${finalExpNo} แล้ว แต่ติดป้ายสินทรัพย์ไม่สำเร็จ: ${flagErr.message}`, 'error')
 
       if (recordPaymentNow) {
         try {
