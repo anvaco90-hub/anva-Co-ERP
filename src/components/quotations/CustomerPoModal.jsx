@@ -132,7 +132,7 @@ export default function CustomerPoModal({
           }
         } catch (stockErr) {
           console.warn('Auto stock deduction notice:', stockErr)
-          stockMsg = '\n• หมายเหตุ: สามารถกดเบิกของจากสโตร์ส่งมอบลูกค้าเพิ่มเติมได้ในหน้าใบเสนอราคา'
+          stockMsg = `\n• แต่เบิกส่งมอบไม่สำเร็จ: ${stockErr.message} (กดเบิกของจากสโตร์ส่งมอบลูกค้าได้ในหน้าใบเสนอราคา)`
         }
       }
 

@@ -15,7 +15,8 @@ export function AuthProvider({ children }) {
       .select('id, full_name, role, is_active')
       .eq('id', userId)
       .single()
-    setProfile(error ? null : data)
+    // runs again on every tab refocus: a failed request must not unmount an open form. PGRST116 = the profile row is gone
+    setProfile((prev) => (!error ? data : error.code !== 'PGRST116' && prev?.id === userId ? prev : null))
   }
 
   // ล้าง token ที่หมดอายุหรือไม่ถูกต้องออกจาก localStorage เพื่อป้องกัน 400 Bad Request ลูปซ้ำ

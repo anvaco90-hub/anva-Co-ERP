@@ -324,8 +324,12 @@ export default function PODetail() {
             supabase.from('quotation_items').select('*').eq('quotation_id', originQuotationId),
             fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
           ])
+          const loadErr = qtRes.error || qiRes.error || invRes.error
+          if (loadErr) throw loadErr
           if (qtRes.data && qiRes.data) {
             const linked = await fetchQuotationLinkedDocs(qtRes.data)
+            // an unread issue list looks like "nothing issued yet": issuing now could send the same goods twice
+            if ((linked.loadErrors || []).some((e) => e.table === 'stock_issues')) throw new Error('อ่านรายการเบิกเดิมไม่สำเร็จ จึงยังไม่เบิกซ้ำ')
             const issuedMap = buildIssuedQtyByItemId(linked.issues || [])
             const issueRes = await executeQuotationDirectStockIssue({
               quotation: qtRes.data,
@@ -340,6 +344,7 @@ export default function PODetail() {
           }
         } catch (deliverErr) {
           console.warn('Auto-deliver after RI warning:', deliverErr)
+          deliverMsg = ` แต่เบิกส่งมอบไม่สำเร็จ: ${deliverErr.message} (ของเข้าสโตร์แล้ว ไม่ต้องรับซ้ำ ให้เบิกจากหน้าเบิกของ)`
         }
       }
 

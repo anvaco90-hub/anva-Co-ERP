@@ -198,6 +198,19 @@ describe('Quotation Stock Check & Shortfall PR Helpers (src/lib/quotationStockCh
     assert.equal(prShortfall[0].price, '30') // 2400 / 80 = 30, NOT 2400 / 30 = 80
   })
 
+  it('subtracts issued stock once when the same item is on two lines', () => {
+    const items = [
+      { id: 'a', item_id: 'inv-1', item_name: 'สายไฟ', quantity: 5, unit: 'เมตร' },
+      { id: 'b', item_id: 'inv-1', item_name: 'สายไฟ', quantity: 5, unit: 'เมตร' },
+    ]
+    const inv = [{ id: 'inv-1', item_name: 'สายไฟ', qty_on_hand: 100, unit: 'เมตร' }]
+    const left = (issued) => buildIssuableStockLines(items, inv, new Map([['inv-1', issued]]))
+    assert.deepEqual(left(0), [{ item_id: 'inv-1', quantity: '10' }])
+    assert.deepEqual(left(4), [{ item_id: 'inv-1', quantity: '6' }])
+    assert.deepEqual(left(5), [{ item_id: 'inv-1', quantity: '5' }])
+    assert.deepEqual(left(10), [])
+  })
+
   it('summarizes remaining lot sources by project and central store cleanly without mixing empty or zero lots', () => {
     const stockLots = [
       { item_id: 'inv-1', source_project_id: 'pj-1', qty_remaining: 3, projects: { project_code: 'PJ-000001', project_name: 'บ้านคุณเอ' } },

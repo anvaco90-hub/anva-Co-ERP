@@ -312,7 +312,7 @@ export default function POForm() {
         received: Number(i.qty_received || 0),
       })))
     })
-  }, [id, profile])
+  }, [id]) // not profile: it is a new object on every tab refocus, and a reload would overwrite typed edits
 
   // โหลดข้อมูล PR เมื่อเลือก PR
   const loadPrData = async (prIdToLoad) => {
