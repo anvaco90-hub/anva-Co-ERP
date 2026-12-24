@@ -26,7 +26,7 @@ import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
-import { localToday, localYmd } from '../../lib/dates'
+import { localToday } from '../../lib/dates'
 
 export default function ArAgingPage() {
   const { profile } = useAuth()
@@ -49,11 +49,9 @@ export default function ArAgingPage() {
   // Data
   const [invoices, setInvoices] = useState([])
   const [customers, setCustomers] = useState([])
-  const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [showOpeningModal, setShowOpeningModal] = useState(false)
-  const [showInvoiceModal, setShowInvoiceModal] = useState(false)
   const [showCreditNoteModal, setShowCreditNoteModal] = useState(false)
   const [targetCnReceipt, setTargetCnReceipt] = useState(null)
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
@@ -63,17 +61,13 @@ export default function ArAgingPage() {
     setLoading(true)
     setLoadError('')
     try {
-      const [invRes, custRes, prjRes] = await Promise.all([
+      const [invRes, custRes] = await Promise.all([
         fetchAll(() => supabase
           .from('sales_invoices')
           .select('*, projects(id, project_code, project_name)')
           .order('issue_date', { ascending: false })
           .order('created_at', { ascending: false })),
         fetchUnifiedCustomers().catch(() => []),
-        supabase
-          .from('projects')
-          .select('id, project_code, project_name')
-          .order('project_code'),
         // a failed or truncated CN / receipt load overstates what customers owe: page through and report errors (audit G2)
         // status: cancelled CNs must not count (isCancelledStatus below needs it)
         fetchAll(() => supabase
@@ -83,7 +77,7 @@ export default function ArAgingPage() {
           .from('tax_receipts')
           .select('*')
           .neq('status', 'ยกเลิก')),
-      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnRes, rcRes]) => {
+      ]).then(async ([rawInvRes, unifiedCusts, cnRes, rcRes]) => {
         const cnList = cnRes.data || []
         const invList = rcRes.data || []
         // CN is issued only from an active INV (spec 6.5); one active INV per BL
@@ -159,17 +153,15 @@ export default function ArAgingPage() {
             cnReason: matchedCn?.reason || null,
           }
         })
-        setLoadError(loadErrorOf(rawInvRes, rawPrjRes, cnRes, rcRes, qtItemsRes))
+        setLoadError(loadErrorOf(rawInvRes, cnRes, rcRes, qtItemsRes))
         return [
           { ...rawInvRes, data: enriched },
           { data: custList, error: null },
-          rawPrjRes,
         ]
       })
 
       setInvoices(invRes.data || [])
       setCustomers(custRes.data || [])
-      setProjects(prjRes?.data || [])
     } catch (err) {
       console.error('Error loading AR aging data:', err)
       setToastMsg({ text: 'ไม่สามารถโหลดข้อมูลลูกหนี้ได้', type: 'error' })
@@ -735,21 +727,6 @@ export default function ArAgingPage() {
         />
       )}
 
-      {/* Create Sales Invoice Modal */}
-      {showInvoiceModal && (
-        <ArCreateInvoiceModal
-          isOpen={showInvoiceModal}
-          onClose={() => setShowInvoiceModal(false)}
-          onSuccess={() => {
-            setShowInvoiceModal(false)
-            loadData()
-            setToastMsg({ text: 'ออกใบแจ้งหนี้สำเร็จ', type: 'success' })
-          }}
-          customers={customers}
-          projects={projects}
-        />
-      )}
-
       {/* Opening Balance Modal */}
       {showOpeningModal && (
         <ArOpeningBalanceModal
@@ -933,250 +910,6 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
               className="px-5 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] font-semibold shadow flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving ? 'กำลังบันทึก...' : ' บันทึกยอดยกมา'}
-            </button>
-          </div>
-        </form>
-    </Modal>
-  )
-}
-
-/**
- * Modal to create a real Sales Invoice (ออกใบแจ้งหนี้จริง)
- */
-function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], projects = [] }) {
-  if (!isOpen) return null
-
-  const today = localToday()
-  const defaultDueDate = localYmd(new Date(Date.now() + 30 * 86400000))
-  const [docNo, setDocNo] = useState(`INV-${localToday().slice(0, 7).replace('-', '')}-${Math.floor(1000 + Math.random() * 9000)}`)
-  const [customerId, setCustomerId] = useState(customers[0]?.id || '')
-  const [projectId, setProjectId] = useState('')
-  const [issueDate, setIssueDate] = useState(today)
-  const [dueDate, setDueDate] = useState(defaultDueDate)
-  const [subtotal, setSubtotal] = useState('')
-  const [taxType, setTaxType] = useState('exclude') // 'exclude' (แยกนอก 7%) | 'include' (รวมใน 7%) | 'none' (ไม่มีภาษี 0%)
-  const [notes, setNotes] = useState('ใบแจ้งหนี้ค่างวดงาน / ค่าบริการ')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  // Compute VAT & Total
-  const numSubtotal = Number(subtotal) || 0
-  let finalSubtotal = numSubtotal
-  let vatAmount = 0
-  let totalAmount = numSubtotal
-
-  if (taxType === 'exclude') {
-    vatAmount = Math.round(numSubtotal * 0.07 * 100) / 100
-    totalAmount = Math.round((numSubtotal + vatAmount) * 100) / 100
-  } else if (taxType === 'include') {
-    finalSubtotal = Math.round((numSubtotal / 1.07) * 100) / 100
-    vatAmount = Math.round((numSubtotal - finalSubtotal) * 100) / 100
-    totalAmount = numSubtotal
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError('')
-    if (totalAmount <= 0) {
-      return setError('กรุณาระบุจำนวนเงินที่ถูกต้อง')
-    }
-    if (!customerId) {
-      return setError('กรุณาเลือกลูกค้า')
-    }
-
-    setSaving(true)
-    try {
-      const selectedCust = customers.find((c) => c.id === customerId)
-      const resolvedCustomerId = await ensureLegacyCustomerId(selectedCust || customerId)
-      const resolvedContactId = await ensureContactIdForEntity(selectedCust || customerId, 'customer')
-
-      const { error: insErr } = await supabase.from('sales_invoices').insert({
-        invoice_no: docNo.trim(),
-        customer_id: resolvedCustomerId || customerId,
-        contact_id: resolvedContactId || null,
-        project_id: projectId || null,
-        issue_date: issueDate,
-        due_date: dueDate,
-        subtotal: finalSubtotal,
-        vat_rate: taxType === 'none' ? 0 : 7,
-        vat_amount: vatAmount,
-        total_amount: totalAmount,
-        remaining_amount: totalAmount,
-        paid_amount: 0,
-        is_opening_balance: false,
-        is_legacy: true,
-        status: 'รอเก็บเงิน',
-        notes: notes.trim(),
-      })
-
-      if (insErr) throw insErr
-      onSuccess()
-    } catch (err) {
-      console.error('Error inserting sales invoice:', err)
-      setError(err.message || 'ออกใบแจ้งหนี้ไม่สำเร็จ')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Modal onClose={onClose} size="sm" className="p-6 zoom-in">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
-              <FileText className="h-5 w-5" />
-            </span>
-            <div>
-              <h3 className="font-bold text-slate-900 text-base dark:text-slate-100">
-                ออกใบแจ้งหนี้ใหม่
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                สร้างใบแจ้งหนี้จริงในระบบ พร้อมเชื่อมรายงานลูกหนี้ AR และคำนวณอายุหนี้อัตโนมัติ
-              </p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer dark:text-slate-500">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 font-medium">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-sm">
-          <div>
-            <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">เลือกลูกค้า *</label>
-            <SearchableSelect
-              value={customerId}
-              onChange={(val) => setCustomerId(val)}
-              options={customers.map((c) => ({
-                value: c.id,
-                label: c.company_name,
-                subLabel: c.tax_id || '',
-                keywords: `${c.company_name} ${c.tax_id || ''}`,
-              }))}
-              placeholder="พิมพ์ค้นหาชื่อลูกค้า หรือเลขผู้เสียภาษี..."
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">เลขที่ใบแจ้งหนี้ *</label>
-              <input
-                type="text"
-                required
-                value={docNo}
-                onChange={(e) => setDocNo(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:ring-1 focus:ring-sky-500 dark:text-slate-100 dark:border-slate-700"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">โครงการ</label>
-              <SearchableSelect
-                value={projectId}
-                onChange={(val) => setProjectId(val)}
-                options={[
-                  { value: '', label: '-- ไม่ระบุโครงการ --' },
-                  ...projects.map((p) => ({
-                    value: p.id,
-                    label: p.project_name,
-                    badge: p.project_code,
-                    keywords: `${p.project_code} ${p.project_name}`,
-                  })),
-                ]}
-                placeholder="พิมพ์ค้นหาโครงการ..."
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">วันที่ออกเอกสาร *</label>
-              <input
-                type="date"
-                required
-                value={issueDate}
-                onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-sky-500 dark:text-slate-100 dark:border-slate-700"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">วันครบกำหนดชำระ *</label>
-              <input
-                type="date"
-                required
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-sky-500 dark:text-slate-100 dark:border-slate-700"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">ยอดเงินก่อนภาษี (บาท) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                placeholder="0.00"
-                value={subtotal}
-                onChange={(e) => setSubtotal(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:ring-1 focus:ring-sky-500 dark:text-slate-100 dark:border-slate-700"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">การคำนวณภาษีมูลค่าเพิ่ม (VAT)</label>
-              <select
-                value={taxType}
-                onChange={(e) => setTaxType(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-sky-500 bg-white dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
-              >
-                <option value="exclude">ภาษี 7% (แยกนอก)</option>
-                <option value="include">ภาษี 7% (รวมใน)</option>
-                <option value="none">ไม่มีภาษี</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Tax summary breakdown */}
-          {numSubtotal > 0 && (
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-sm space-y-1 dark:bg-slate-800/60 dark:border-slate-700">
-              <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                <span>มูลค่าก่อน VAT:</span>
-                <span className="font-sans tabular-nums">{formatBaht(finalSubtotal)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                <span>ภาษีขาย VAT (7%):</span>
-                <span className="font-sans tabular-nums">{formatBaht(vatAmount)}</span>
-              </div>
-              <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1 dark:text-slate-100 dark:border-slate-700">
-                <span>ยอดรวมทั้งสิ้น</span>
-                <span className="font-sans tabular-nums text-sky-800">{formatBaht(totalAmount)}</span>
-              </div>
-            </div>
-          )}
-
-          <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ / คำอธิบาย" editLabel="หมายเหตุ / คำอธิบาย" />
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50 font-medium dark:text-slate-400 dark:border-slate-700"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] font-semibold shadow flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {saving ? 'กำลังออกเอกสาร...' : ' ออกใบแจ้งหนี้'}
             </button>
           </div>
         </form>

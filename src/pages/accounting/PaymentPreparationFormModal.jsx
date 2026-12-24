@@ -355,34 +355,6 @@ export default function PaymentPreparationFormModal({
     payment_preparation_items: lineItems,
   })
 
-  const insertWithFallback = async (table, payloadOrArray) => {
-    const isArr = Array.isArray(payloadOrArray)
-    let current = isArr ? payloadOrArray.map((x) => ({ ...x })) : { ...payloadOrArray }
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const q = supabase.from(table).insert(current)
-      const res = isArr ? await q : await q.select().single()
-      if (!res.error) return res
-      const colMatch =
-        res.error?.message?.match(/column "(.*?)" of relation/i) ||
-        res.error?.message?.match(/Could not find the '(.*?)' column of/i)
-      if (colMatch && colMatch[1]) {
-        const missing = colMatch[1]
-        if (isArr) {
-          current = current.map((row) => {
-            const copy = { ...row }
-            delete copy[missing]
-            return copy
-          })
-        } else {
-          delete current[missing]
-        }
-        continue
-      }
-      throw res.error
-    }
-    throw new Error(`ไม่สามารถบันทึกข้อมูลลงตาราง ${table} ได้`)
-  }
-
   const handleSave = async (mode = 'close') => {
     setFormError('')
     if (enableWht && !whtParsed.ok) {
@@ -459,17 +431,15 @@ export default function PaymentPreparationFormModal({
         currency: 'THB',
       }
 
-      const { data: docRow } = await insertWithFallback('payment_preparations', headerPayload)
+      const { data: docRow, error: docErr } = await supabase.from('payment_preparations').insert(headerPayload).select().single()
+      if (docErr) throw docErr
 
       if (docRow?.id) {
         try {
-          await insertWithFallback(
-            'payment_preparation_items',
-            linePayloads.map((it) => ({
-              payment_preparation_id: docRow.id,
-              ...it,
-            }))
-          )
+          const { error: linesErr } = await supabase
+            .from('payment_preparation_items')
+            .insert(linePayloads.map((it) => ({ payment_preparation_id: docRow.id, ...it })))
+          if (linesErr) throw linesErr
 
           if (recordPaymentNow) {
             // one atomic RPC: PV + JV + WHT record + status. Pay now = the creator approves and pays in the same call

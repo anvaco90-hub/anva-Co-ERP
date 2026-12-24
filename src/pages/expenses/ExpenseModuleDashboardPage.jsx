@@ -43,10 +43,10 @@ export default function ExpenseModuleDashboardPage() {
           .from('accounts_payable')
           .select('*, purchase_orders(po_no, project_id, projects(project_name))')
           .order('due_date', { ascending: true })),
-        supabase
+        fetchAll(() => supabase
           .from('tax_records')
           .select('*')
-          .order('document_date', { ascending: false })
+          .order('document_date', { ascending: false }))
           .then((r) => (r.error ? { data: [] } : r)),
         supabase
           .from('projects')

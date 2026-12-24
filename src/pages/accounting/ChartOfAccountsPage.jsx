@@ -16,7 +16,7 @@ import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import StatusTabs from '../../components/common/StatusTabs'
 import { localToday } from '../../lib/dates'
-import { isProtectedAccount } from '../../lib/journalGuards'
+import { approveJournalEntry, isProtectedAccount } from '../../lib/journalGuards'
 import { toast } from '../../lib/toast'
 import { accountNameCodeMismatch, budgetCategoryByCode } from '../../lib/projectFinancials'
 import { confirmDialog } from '../../lib/confirmDialog'
@@ -321,6 +321,7 @@ export default function ChartOfAccountsPage() {
       {showOpeningModal && (
         <CoaOpeningBalanceModal
           accounts={accounts}
+          approverId={profile?.id}
           onClose={() => setShowOpeningModal(false)}
           onSuccess={(jvNo) => {
             setShowOpeningModal(false)
@@ -332,7 +333,7 @@ export default function ChartOfAccountsPage() {
   )
 }
 
-function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
+function CoaOpeningBalanceModal({ accounts, approverId, onClose, onSuccess }) {
   const today = localToday()
   const [entryDate, setEntryDate] = useState(today)
   const [debitAccountId, setDebitAccountId] = useState(() => accounts.find((a) => a.account_code === '1110-02')?.id || '')
@@ -360,6 +361,7 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
     }
     setSaving(true)
     setError('')
+    let jvId = null
     try {
       const jvNo = `JV-OB-${entryDate.replace(/-/g, '').slice(2, 8)}-${String(Date.now()).slice(-4)}`
       const { data: jvRow, error: jvErr } = await supabase
@@ -375,6 +377,7 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
         .select('id')
         .single()
       if (jvErr) throw jvErr
+      jvId = jvRow.id
 
       const { error: linesErr } = await supabase.from('journal_entry_lines').insert([
         {
@@ -394,14 +397,14 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
       ])
       if (linesErr) throw linesErr
 
-      await supabase
-        .from('journal_entries')
-        .update({ accounting_status: 'อนุมัติแล้ว' })
-        .eq('id', jvRow.id)
+      await approveJournalEntry(supabase, jvId, approverId)
+      jvId = null
 
       onSuccess(jvNo)
     } catch (err) {
-      setError(err.message || 'บันทึกยอดยกมาไม่สำเร็จ')
+      // never leave a half-made entry behind: the next try would record the balance twice (its lines cascade)
+      const { error: delErr } = jvId ? await supabase.from('journal_entries').delete().eq('id', jvId) : {}
+      setError((err.message || 'บันทึกยอดยกมาไม่สำเร็จ') + (delErr ? ` (ลบ JV ที่ค้างไม่สำเร็จ: ${delErr.message} ตรวจสมุดรายวันก่อนบันทึกซ้ำ)` : ''))
     } finally {
       setSaving(false)
     }

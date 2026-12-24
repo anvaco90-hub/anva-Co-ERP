@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { PROTECTED_ACCOUNT_CODES, isProtectedAccount, reversedJournalIds, canReverseJournal } from '../src/lib/journalGuards.js'
+import { approveJournalEntry, PROTECTED_ACCOUNT_CODES, isProtectedAccount, reversedJournalIds, canReverseJournal } from '../src/lib/journalGuards.js'
 
 test('protected code list matches the trigger in migration 164', () => {
   const sql = readFileSync(new URL('../supabase/migrations/164_journal_reverse_guard.sql', import.meta.url), 'utf8')
@@ -37,4 +37,13 @@ test('canReverseJournal: approved manual journal not yet reversed only', () => {
   assert.equal(canReverseJournal({ ...ok, reference_type: 'MANUAL' }), true) // opening balance
   assert.equal(canReverseJournal({ ...ok, reference_type: null }), true) // column default is MANUAL
   assert.equal(canReverseJournal(null), false)
+})
+
+test('approveJournalEntry only touches a pending entry and reports a stale page', async () => {
+  const filters = []
+  const client = (rows) => ({ from: () => ({ update(v) { filters.push(v); return this }, eq(k, v) { filters.push([k, v]); return this }, select: async () => ({ data: rows, error: null }) }) })
+  await approveJournalEntry(client([{ id: 'j1' }]), 'j1', 'u1')
+  assert.equal(filters[0].approved_by, 'u1')
+  assert.deepEqual(filters[2], ['accounting_status', 'รอดำเนินการ'])
+  await assert.rejects(approveJournalEntry(client([]), 'j1', 'u1'), /สถานะเปลี่ยนไปแล้ว/)
 })

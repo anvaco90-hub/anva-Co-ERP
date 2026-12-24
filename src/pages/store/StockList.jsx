@@ -159,7 +159,8 @@ export default function StockList() {
           category_id: detailEditForm.category_id || null,
           unit: detailEditForm.unit?.trim() || 'ชิ้น',
           reorder_point: Math.max(0, toIntQty(detailEditForm.reorder_point)),
-          avg_unit_cost: editCost,
+          // sent only when edited: a goods receipt may have moved the average while the form was open
+          ...(editCost !== Number(selectedDetailItem.avg_unit_cost || 0) && { avg_unit_cost: editCost }),
           image_url: finalImageUrl || null,
           updated_at: nowIso,
         })

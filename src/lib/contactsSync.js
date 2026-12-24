@@ -1,4 +1,4 @@
-import { supabase as defaultSupabase } from './supabase.js'
+import { supabase as defaultSupabase, fetchAll } from './supabase.js'
 import {
   normalizeTaxId,
   normalizeName,
@@ -24,8 +24,8 @@ export {
  */
 export async function fetchUnifiedCustomers(options = {}, client = defaultSupabase) {
   const [contactsRes, customersRes] = await Promise.all([
-    client.from('contacts').select('*').order('company_name'),
-    client.from('customers').select('*').order('customer_name'),
+    fetchAll(() => client.from('contacts').select('*').order('company_name')),
+    fetchAll(() => client.from('customers').select('*').order('customer_name')),
   ])
 
   const contactRows = contactsRes.error ? [] : contactsRes.data || []
@@ -38,8 +38,8 @@ export async function fetchUnifiedCustomers(options = {}, client = defaultSupaba
  */
 export async function fetchUnifiedVendors(options = {}, client = defaultSupabase) {
   const [contactsRes, vendorsRes] = await Promise.all([
-    client.from('contacts').select('*').order('company_name'),
-    client.from('vendors').select('*').order('vendor_code'),
+    fetchAll(() => client.from('contacts').select('*').order('company_name')),
+    fetchAll(() => client.from('vendors').select('*').order('vendor_code')),
   ])
 
   const contactRows = contactsRes.error ? [] : contactsRes.data || []
@@ -52,7 +52,7 @@ function generateAutoCode(prefix) {
 }
 
 async function findExistingRowByTaxOrName(client, table, nameColumn, name, taxId, previousName = '') {
-  const { data: rows, error } = await client.from(table).select('*')
+  const { data: rows, error } = await fetchAll(() => client.from(table).select('*'))
   if (error || !Array.isArray(rows)) return null
 
   const normTax = normalizeTaxId(taxId)

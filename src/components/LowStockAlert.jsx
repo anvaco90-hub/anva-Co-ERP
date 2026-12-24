@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { supabase, fetchAll } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
 export default function LowStockAlert() {
@@ -10,7 +10,7 @@ export default function LowStockAlert() {
 
   useEffect(() => {
     if (!show) return
-    supabase.from('inventory_items').select('id, item_name, unit, qty_on_hand, reorder_point').gt('reorder_point', 0)
+    fetchAll(() => supabase.from('inventory_items').select('id, item_name, unit, qty_on_hand, reorder_point').gt('reorder_point', 0))
       .then(({ data }) => setLow((data ?? []).filter((i) => Number(i.qty_on_hand) <= Number(i.reorder_point))))
   }, [show])
 

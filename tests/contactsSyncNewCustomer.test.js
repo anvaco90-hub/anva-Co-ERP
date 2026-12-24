@@ -23,6 +23,7 @@ function fakeDb(tables = {}) {
     const b = {
       select: () => b,
       order: () => b,
+      range: () => b, // the tables here stay under one page
       eq: (c, v) => { q.filters.push([c, v]); return b },
       insert: (rows) => { q.op = 'insert'; q.payload = rows; return b },
       update: (p) => { q.op = 'update'; q.payload = p; return b },

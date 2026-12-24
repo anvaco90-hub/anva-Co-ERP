@@ -33,5 +33,17 @@ export function canReverseJournal(entry, reversedIds = new Set()) {
   return !reversedIds.has(entry.id)
 }
 
+/** Approve a pending journal. The status filter stops a stale page from approving an entry that was cancelled meanwhile. */
+export async function approveJournalEntry(client, entryId, approverId = null) {
+  const { data, error } = await client
+    .from('journal_entries')
+    .update({ accounting_status: 'อนุมัติแล้ว', approved_by: approverId, approved_at: new Date().toISOString() })
+    .eq('id', entryId)
+    .eq('accounting_status', 'รอดำเนินการ')
+    .select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('อนุมัติไม่ได้ สถานะเปลี่ยนไปแล้วหรือไม่มีสิทธิ์ กรุณาโหลดหน้าใหม่')
+}
+
 // journals typed by hand / opening balance: journal_entries_reference_type_check allows only 'MANUAL' for them
 export const MANUAL_REFERENCE_TYPES = ['MANUAL']

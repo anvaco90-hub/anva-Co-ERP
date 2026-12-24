@@ -7,26 +7,6 @@ import {
 } from './salesFlowUtils.js'
 import { createBillingForInstallment, fetchDocChain } from './salesDocumentsApi.js'
 import { installmentStatus, quotationBillingTotal, resolveInstallments } from './salesDocuments.js'
-import { localToday } from './dates.js'
-
-/**
- * Whole-QT billing kept for existing callers: delegates to the single full installment BL.
- * The BL insert fires the DB trigger that posts the journal.
- */
-export async function ensureSalesInvoiceForQuotation(
-  { quotation, issueDate = localToday(), dueDays = 30, customerPoNo = '' },
-  client = defaultSupabase
-) {
-  if (!quotation?.id) {
-    throw new Error('ไม่พบรหัสอ้างอิงใบเสนอราคาสำหรับออกใบแจ้งหนี้')
-  }
-  const [installment] = resolveInstallments({ plan: 'single', total: quotationBillingTotal(quotation) })
-  const { billing, created } = await createBillingForInstallment(
-    { quotation, installment, issueDate, dueDays, customerPoNo },
-    client
-  )
-  return { invoice: billing, created }
-}
 
 /** Installments of a QT with status and active BL, plus the receipts/BLs they derive from. */
 export async function loadQuotationInstallments(quotation, client = defaultSupabase) {

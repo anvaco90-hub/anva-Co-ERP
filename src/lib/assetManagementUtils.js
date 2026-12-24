@@ -88,8 +88,25 @@ export function canRepostPeriod(postings = [], period = {}) {
   return !hasOverlappingDepreciationPeriod(postings, period.start, period.end)
 }
 
+const DAY = 86400000
+
+/** Straight-line amount from `from` to `to` (UTC ms, both days included). Every calendar year adds days / days in that year, so a full year is exactly `annual`. */
+function straightLine(annual, from, to) {
+  let total = 0
+  for (let start = from; start <= to; ) {
+    const year = new Date(start).getUTCFullYear()
+    const end = Math.min(to, Date.UTC(year, 11, 31))
+    total += annual * (((end - start) / DAY + 1) / (isLeapYear(year) ? 366 : 365))
+    start = end + DAY
+  }
+  return total
+}
+
 /**
  * Compute Pro-rata Daily Straight-Line depreciation (supporting 365/366 leap year & salvage cap).
+ * `broughtForward` = depreciation up to the day before periodStart: the opening amount typed at registration plus every
+ * earlier period, worked out from the dates (postings keep only a total for all assets). Counting starts the day after
+ * brought_forward_date when there is an opening amount, else on the start-use date.
  */
 export function computePeriodDepreciation(asset, periodStart, periodEnd) {
   const cost = Math.max(0, Number(asset?.purchase_cost) || 0)
@@ -101,7 +118,9 @@ export function computePeriodDepreciation(asset, periodStart, periodEnd) {
   const startIso = String(asset?.start_use_date || asset?.purchase_date || periodStart || '').slice(0, 10)
   const pStart = new Date(`${String(periodStart).slice(0, 10)}T00:00:00Z`)
   const pEnd = new Date(`${String(periodEnd).slice(0, 10)}T00:00:00Z`)
-  const aStart = new Date(`${startIso}T00:00:00Z`)
+  const bfDate = broughtForward > 0 && asset?.brought_forward_date ? new Date(`${String(asset.brought_forward_date).slice(0, 10)}T00:00:00Z`) : null
+  let aStart = new Date(`${startIso}T00:00:00Z`)
+  if (bfDate && !Number.isNaN(bfDate.getTime()) && !(aStart > bfDate)) aStart = new Date(bfDate.getTime() + DAY)
 
   let activeDays = 0
   if (!Number.isNaN(pStart.getTime()) && !Number.isNaN(pEnd.getTime()) && pEnd >= pStart) {
@@ -125,25 +144,44 @@ export function computePeriodDepreciation(asset, periodStart, periodEnd) {
   }
 
   const depreciableBase = Math.max(0, cost - salvage)
-  const daysInYear = !Number.isNaN(pEnd.getTime()) && isLeapYear(pEnd.getUTCFullYear()) ? 366 : 365
   const annualDepr = depreciableBase / years
-  const rawPeriodDepr = round2(annualDepr * (activeDays / daysInYear))
   const remainingDepreciable = Math.max(0, round2(depreciableBase - broughtForward))
-  const periodDepreciation = Math.min(remainingDepreciable, rawPeriodDepr)
-  const totalAccumulated = round2(broughtForward + periodDepreciation)
-  const openingNbv = round2(Math.max(salvage, cost - broughtForward))
+  // the period is the difference of two capped running totals, so periods always add up and stop at the salvage value
+  const runningTotal = (until) => Math.min(remainingDepreciable, round2(straightLine(annualDepr, aStart.getTime(), until)))
+  const beforePeriod = activeDays > 0 ? runningTotal(pStart.getTime() - DAY) : 0
+  const periodDepreciation = activeDays > 0 ? round2(runningTotal(pEnd.getTime()) - beforePeriod) : 0
+  const openingAccumulated = round2(broughtForward + beforePeriod)
+  const totalAccumulated = round2(openingAccumulated + periodDepreciation)
+  const openingNbv = round2(Math.max(salvage, cost - openingAccumulated))
   const netBookValue = round2(Math.max(salvage, cost - totalAccumulated))
 
   return {
     activeDays,
     cost: round2(cost),
     salvage: round2(salvage),
-    broughtForward: round2(broughtForward),
+    broughtForward: openingAccumulated,
     openingNbv,
     periodDepreciation,
     totalAccumulated,
     netBookValue,
   }
+}
+
+/** Journal lines of one posting: one debit per depreciation account, one credit per accumulated account. */
+export function buildDepreciationJournalLines(rows = []) {
+  const debits = {}
+  const credits = {}
+  for (const { asset, calc } of rows) {
+    if (!(calc.periodDepreciation > 0)) continue
+    const dr = asset.depreciation_account_code || '5240-01'
+    const cr = asset.accum_depr_account_code || '1590-01'
+    debits[dr] = round2((debits[dr] || 0) + calc.periodDepreciation)
+    credits[cr] = round2((credits[cr] || 0) + calc.periodDepreciation)
+  }
+  return [
+    ...Object.entries(debits).map(([code, debit]) => ({ code, debit, credit: 0 })),
+    ...Object.entries(credits).map(([code, credit]) => ({ code, debit: 0, credit })),
+  ]
 }
 
 export function buildDepreciationCsvRows(calcList = [], periodStart = '', periodEnd = '') {

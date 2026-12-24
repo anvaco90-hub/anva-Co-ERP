@@ -415,7 +415,8 @@ export default function ItemsMaster() {
           category_id: editForm.category_id || null,
           unit: editForm.unit?.trim() || 'ชิ้น',
           reorder_point: toIntQty(editForm.reorder_point),
-          avg_unit_cost: Number(editForm.avg_unit_cost) || 0,
+          // sent only when edited: a goods receipt may have moved the average while the form was open
+          ...(editCost !== Number(editingItem.avg_unit_cost || 0) && { avg_unit_cost: editCost }),
           image_url: finalImageUrl || null,
           updated_at: nowIso,
         })

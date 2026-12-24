@@ -18,7 +18,7 @@ import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import { promptDialog } from '../../lib/confirmDialog'
 import { rpcErrorText } from '../../lib/rpcErrors'
-import { canReverseJournal, reversedJournalIds } from '../../lib/journalGuards'
+import { approveJournalEntry, canReverseJournal, reversedJournalIds } from '../../lib/journalGuards'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -81,7 +81,7 @@ export default function JournalEntriesPage() {
           .order('entry_no', { ascending: false })),
         supabase.from('chart_of_accounts').select('*').eq('is_active', true).order('account_code'),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('contacts').select('id, company_name, contact_type').order('created_at', { ascending: false }),
+        fetchAll(() => supabase.from('contacts').select('id, company_name, contact_type').order('created_at', { ascending: false })),
       ])
 
       setLoadError(loadErrorOf(jvRes, coaRes, prjRes, cntRes))
@@ -118,15 +118,7 @@ export default function JournalEntriesPage() {
     if (!(await confirmDialog(`อนุมัติ ${entry.entry_no} ยอด ${formatBaht(total)} ลงบัญชี?\nอนุมัติแล้วรายการจะถูกล็อก แก้ไขไม่ได้`))) return
     setActionLoading(entry.id)
     try {
-      const { error } = await supabase
-        .from('journal_entries')
-        .update({
-          accounting_status: 'อนุมัติแล้ว',
-          approved_at: new Date().toISOString(),
-        })
-        .eq('id', entry.id)
-
-      if (error) throw error
+      await approveJournalEntry(supabase, entry.id, profile?.id)
 
       toast(`อนุมัติลงบัญชีรายการ ${entry.entry_no} เรียบร้อยแล้ว`, 'success')
       loadData()

@@ -12,6 +12,8 @@ import { WHT_FORMS } from '../../lib/whtUtils'
 import { RD_FORMS } from '../../lib/rdFile'
 import RdExportModal from './RdExportModal'
 import { toast } from '../../lib/toast'
+import { can } from '../../lib/permissions'
+import { useAuth } from '../../context/AuthContext'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import {
@@ -26,6 +28,7 @@ import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 
 export default function TaxReportsPage() {
+  const { profile } = useAuth()
   const company = useCompanyProfile()
   const [searchParams] = useSearchParams()
   const initialTab = searchParams.get('tab')
@@ -49,21 +52,37 @@ export default function TaxReportsPage() {
   const [rdRows, setRdRows] = useState(null)
 
   // เครดิตภาษียกมาจากเดือนก่อน (ภ.พ.30)
-  const carryKey = `anva_vat_carryforward_${selectedYear}_${selectedMonth}`
-  const [vatCarryForward, setVatCarryForward] = useState(() => {
-    try {
-      return Number(window.localStorage.getItem(`anva_vat_carryforward_${currentYear}_${currentMonth}`) || 0)
-    } catch {
-      return 0
-    }
-  })
+  const [vatCarryForward, setVatCarryForward] = useState(0)
+  const [savedCarry, setSavedCarry] = useState(null) // null until loaded: typing then would be overwritten
+  const [carryError, setCarryError] = useState('')
+  const [carryReload, setCarryReload] = useState(0)
   useEffect(() => {
-    try {
-      setVatCarryForward(Number(window.localStorage.getItem(carryKey) || 0))
-    } catch {
-      setVatCarryForward(0)
+    let active = true
+    setVatCarryForward(0)
+    setSavedCarry(null)
+    setCarryError('')
+    supabase.from('vat_carry_forwards').select('amount').eq('year', selectedYear).eq('month', selectedMonth).maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setCarryError(`โหลดเครดิตภาษียกมาไม่สำเร็จ ยอดภาษีที่ต้องจ่ายจึงยังไม่ถูกต้อง: ${error.message}`)
+          return
+        }
+        setVatCarryForward(Number(data?.amount || 0))
+        setSavedCarry(Number(data?.amount || 0))
+      })
+    return () => { active = false }
+  }, [selectedYear, selectedMonth, carryReload])
+  const saveCarryForward = async () => {
+    if (vatCarryForward === savedCarry) return
+    const { error } = await supabase.from('vat_carry_forwards').upsert({ year: selectedYear, month: selectedMonth, amount: vatCarryForward })
+    if (error) {
+      toast(`บันทึกเครดิตภาษียกมาไม่สำเร็จ: ${error.message}`, 'error')
+      setCarryReload((n) => n + 1) // show what is really stored
+      return
     }
-  }, [carryKey])
+    setSavedCarry(vatCarryForward)
+  }
 
   const loadData = async () => {
     setLoading(true)
@@ -381,7 +400,7 @@ export default function TaxReportsPage() {
             </div>
         }
       />
-      <LoadError error={loadError} onRetry={loadData} loading={loading} />
+      <LoadError error={loadError || carryError} onRetry={() => { loadData(); setCarryReload((n) => n + 1) }} loading={loading} />
 
       {/* Company tax identity */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-slate-500 dark:text-slate-400">
@@ -413,12 +432,10 @@ export default function TaxReportsPage() {
             value={vatCarryForward || ''}
             placeholder="0.00"
             onChange={(e) => {
-              const v = Math.max(0, Number(e.target.value || 0))
-              setVatCarryForward(v)
-              try {
-                window.localStorage.setItem(carryKey, String(v))
-              } catch {}
+              setVatCarryForward(Math.max(0, Number(e.target.value || 0)))
             }}
+            onBlur={saveCarryForward}
+            disabled={savedCarry === null || !can(profile?.role, 'accounting')}
             className="w-32 px-2 py-1 text-right border border-slate-300 rounded-lg dark:border-slate-600 bg-white text-slate-900 font-semibold tabular-nums dark:text-slate-100 dark:bg-slate-900"
           />
         </label>

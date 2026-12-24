@@ -138,7 +138,7 @@ const SITES = [
   ['accounting/AssetManagementPage', 'setShowCatModal(true)', 'accounting', 'if'],
   ['accounting/AssetManagementPage', 'setShowBuyAssetExpModal(true)', 'accounting', 'if'],
   ['accounting/AssetManagementPage', 'const handlePostDepreciationGL = async', 'accounting', 'guard'],
-  ['accounting/AssetManagementPage', 'onSelect={async (nextStatus) => {', 'accounting', 'guard'],
+  ['accounting/AssetManagementPage', 'const setAssetStatus = async', 'accounting', 'guard'],
   ['accounting/AssetManagementPage', 'onClick: async () => {', 'accounting', 'guard'],
   ['accounting/AssetManagementPage', 'onClick={async () => {', 'accounting', 'guard'],
   ['accounting/ChartOfAccountsPage', 'setShowOpeningModal(true)', 'accounting', 'wrap'],

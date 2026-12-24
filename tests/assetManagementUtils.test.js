@@ -6,6 +6,7 @@ import {
   hasOverlappingDepreciationPeriod,
   calcMonthsUsed,
   canRepostPeriod,
+  buildDepreciationJournalLines,
 } from '../src/lib/assetManagementUtils.js'
 
 test('generateAssetCode matches AST-YYYYMM-XXX', () => {
@@ -30,6 +31,42 @@ test('computePeriodDepreciation calculates exact active days, leap-year, and sal
 
   const disabled = computePeriodDepreciation({ ...asset, depreciate_enabled: false }, '2026-12-01', '2026-12-10')
   assert.equal(disabled.periodDepreciation, 0)
+})
+
+test('yearly depreciation stops at the salvage value and carries the earlier years', () => {
+  const asset = { purchase_cost: 100001, salvage_value: 1, useful_life_years: 5, start_use_date: '2021-01-01' }
+  const years = [2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028].map((y) => computePeriodDepreciation(asset, `${y}-01-01`, `${y}-12-31`))
+  assert.deepEqual(years.map((r) => r.periodDepreciation), [20000, 20000, 20000, 20000, 20000, 0, 0, 0])
+  assert.equal(years[2].broughtForward, 40000)
+  assert.equal(years[2].netBookValue, 40001)
+  assert.equal(years[7].netBookValue, 1)
+})
+
+test('monthly periods add up to the yearly amount, and a period before first use is zero', () => {
+  const asset = { purchase_cost: 10000, salvage_value: 1, useful_life_years: 3, start_use_date: '2024-02-10' }
+  const month = (m) => computePeriodDepreciation(asset, `2024-${String(m).padStart(2, '0')}-01`, new Date(Date.UTC(2024, m, 0)).toISOString().slice(0, 10)).periodDepreciation
+  const sum = Array.from({ length: 12 }, (_, i) => month(i + 1)).reduce((a, b) => a + b, 0)
+  assert.equal(month(1), 0)
+  assert.equal(Math.round(sum * 100) / 100, computePeriodDepreciation(asset, '2024-01-01', '2024-12-31').periodDepreciation)
+})
+
+test('an opening asset counts from the day after its opening date, not from first use again', () => {
+  const asset = { purchase_cost: 100001, salvage_value: 1, useful_life_years: 5, start_use_date: '2023-01-01', brought_forward_depreciation: 60000, brought_forward_date: '2025-12-31' }
+  const now = computePeriodDepreciation(asset, '2023-01-01', '2026-12-31')
+  assert.equal(now.periodDepreciation, 20000)
+  assert.equal(now.netBookValue, 20001)
+  assert.equal(computePeriodDepreciation(asset, '2025-01-01', '2025-12-31').periodDepreciation, 0)
+  assert.equal(computePeriodDepreciation(asset, '2028-01-01', '2028-12-31').periodDepreciation, 0)
+})
+
+test('buildDepreciationJournalLines posts to the accounts of each asset and balances', () => {
+  const row = (dr, cr, amount) => ({ asset: { depreciation_account_code: dr, accum_depr_account_code: cr }, calc: { periodDepreciation: amount } })
+  const lines = buildDepreciationJournalLines([row('5240-01', '1590-01', 10.1), row('5241-01', '1590-01', 20.2), row(null, null, 5), row('5299-01', '1599-01', 0)])
+  assert.deepEqual(lines, [
+    { code: '5240-01', debit: 15.1, credit: 0 },
+    { code: '5241-01', debit: 20.2, credit: 0 },
+    { code: '1590-01', debit: 0, credit: 35.3 },
+  ])
 })
 
 test('hasOverlappingDepreciationPeriod detects overlapping active postings only', () => {

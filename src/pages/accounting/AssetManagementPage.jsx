@@ -4,6 +4,7 @@ import CollapsibleDetailField from '../../components/common/CollapsibleDetailFie
 import { toast } from '../../lib/toast'
 import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
 import { tryDeleteDocument } from '../../lib/deleteFlow'
+import { approveJournalEntry } from '../../lib/journalGuards'
 import { rpcErrorText } from '../../lib/rpcErrors'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { localToday } from '../../lib/dates'
@@ -28,6 +29,7 @@ import {
   canRepostPeriod,
   computePeriodDepreciation,
   buildDepreciationCsvRows,
+  buildDepreciationJournalLines,
 } from '../../lib/assetManagementUtils'
 import {
   Landmark,
@@ -87,17 +89,6 @@ const ASSET_STATUS_META = {
   },
 }
 
-const ASSET_COA_OPTIONS = [
-  { code: '1510-01', name: '1510-01 อาคารสำนักงานและสโตร์' },
-  { code: '1520-01', name: '1520-01 ยานพาหนะและเครื่องจักรกลหนัก' },
-  { code: '12612', name: '12612 คอมพิวเตอร์และอุปกรณ์' },
-  { code: '1590-01', name: '1590-01 ค่าเสื่อมราคาสะสม' },
-  { code: '18612', name: '18612 ค่าเสื่อมราคาสะสม คอมพิวเตอร์' },
-  { code: '5240-01', name: '5240-01 ค่าเสื่อมราคาและค่าตัดจำหน่าย' },
-  { code: '58612', name: '58612 ค่าเสื่อมราคา คอมพิวเตอร์' },
-  { code: '58711', name: '58711 ค่าตัดจำหน่าย ซอฟต์แวร์' },
-]
-
 export default function AssetManagementPage() {
   const { profile } = useAuth()
   const today = localToday()
@@ -110,6 +101,7 @@ export default function AssetManagementPage() {
   const [projects, setProjects] = useState([])
   const [categories, setCategories] = useState(DEFAULT_ASSET_CATEGORIES)
   const [postings, setPostings] = useState([])
+  const [coaAccounts, setCoaAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [formError, setFormError] = useState('') // of whichever dialog is open
@@ -182,7 +174,7 @@ export default function AssetManagementPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [assetRes, expRes, catRes, postRes, venList, prjRes] = await Promise.all([
+      const [assetRes, expRes, catRes, postRes, venList, prjRes, coaRes] = await Promise.all([
         fetchAll(() => supabase.from('company_assets').select('*').order('created_at', { ascending: false })),
         fetchAll(() => supabase
           .from('expenses')
@@ -200,9 +192,13 @@ export default function AssetManagementPage() {
           .order('period_end', { ascending: false })),
         fetchUnifiedVendors().catch(() => []),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
+        // 15xx fixed assets and accumulated depreciation, 52xx expenses
+        supabase.from('chart_of_accounts').select('account_code, account_name_th').eq('is_active', true)
+          .or('account_code.like.15*,account_code.like.52*').order('account_code'),
       ])
 
-      setLoadError(loadErrorOf(assetRes, expRes, catRes, postRes, prjRes))
+      setLoadError(loadErrorOf(assetRes, expRes, catRes, postRes, prjRes, coaRes))
+      setCoaAccounts(coaRes.data || [])
       setAssets(assetRes.data || [])
       setAssetExpenses(expRes.data || [])
       if (Array.isArray(catRes.data) && catRes.data.length > 0) {
@@ -219,6 +215,13 @@ export default function AssetManagementPage() {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  // a code saved earlier but missing from the chart stays visible, so it can be seen and replaced
+  const coaOptions = useMemo(() => {
+    const known = coaAccounts.map((a) => ({ code: a.account_code, name: `${a.account_code} ${a.account_name_th || ''}`.trim() }))
+    const saved = [catAssetAcc, catDeprAcc, catAccumAcc].filter((code, i, all) => code && all.indexOf(code) === i && !known.some((k) => k.code === code))
+    return [...known, ...saved.map((code) => ({ code, name: `${code} (ไม่มีในผังบัญชี)` }))]
+  }, [coaAccounts, catAssetAcc, catDeprAcc, catAccumAcc])
 
   const hasActivePostings = postings.some((p) => p.status !== 'cancelled')
 
@@ -306,7 +309,7 @@ export default function AssetManagementPage() {
     try {
       const catObj = categories.find((c) => c.name === categoryName) || categories[0]
       const yearsNum = Math.max(0.1, Number(usefulLifeYears) || catObj?.useful_life_years || 5)
-      let payload = {
+      const payload = {
         asset_code: assetCode.trim() || generateAssetCode(purchaseDate),
         asset_name: assetName.trim(),
         description: description.trim() || null,
@@ -338,21 +341,10 @@ export default function AssetManagementPage() {
         status: 'in_use',
       }
 
-      for (let i = 0; i < 16; i++) {
-        const query = editingAssetId
-          ? supabase.from('company_assets').update(payload).eq('id', editingAssetId)
-          : supabase.from('company_assets').insert(payload)
-        const { error: saveErr } = await query
-        if (!saveErr) break
-        const colMatch =
-          saveErr?.message?.match(/column "(.*?)" of relation "company_assets" does not exist/i) ||
-          saveErr?.message?.match(/Could not find the '(.*?)' column of 'company_assets'/i)
-        if (colMatch && colMatch[1]) {
-          delete payload[colMatch[1]]
-          continue
-        }
-        throw saveErr
-      }
+      const { error: saveErr } = editingAssetId
+        ? await supabase.from('company_assets').update(payload).eq('id', editingAssetId)
+        : await supabase.from('company_assets').insert(payload)
+      if (saveErr) throw saveErr
 
       discardUnusedFile('company_assets', assets.find((a) => a.id === editingAssetId)?.image_url, imageUrl)
       setShowRegisterModal(false)
@@ -378,6 +370,7 @@ export default function AssetManagementPage() {
       salvage_value: formSalvageNum,
       useful_life_years: formYearsNum,
       brought_forward_depreciation: hasBroughtForward ? Number(broughtForwardDepr) || 0 : 0,
+      brought_forward_date: hasBroughtForward ? broughtForwardDate : null,
       start_use_date: startUseDate,
       depreciate_enabled: depreciateEnabled,
     },
@@ -523,6 +516,17 @@ export default function AssetManagementPage() {
     setPeriodEnd(`${y}-12-31`)
   }
 
+  // shortcut: no disposal date or journal entry is made here; add them once accounting decides the gain/loss accounts
+  const setAssetStatus = async (asset, status) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    if (status === 'disposed' && !(await confirmDialog(
+      `จำหน่าย ${asset.asset_code} ${asset.asset_name}?\nระบบเปลี่ยนเฉพาะสถานะ และหยุดคิดค่าเสื่อมทั้งงวดที่ยังไม่ได้บันทึก\nก่อนกดยืนยัน ให้บันทึกค่าเสื่อมถึงวันจำหน่าย แล้วลงสมุดรายวันตัดราคาทุนและค่าเสื่อมสะสมเอง`
+    ))) return
+    const { error } = await supabase.from('company_assets').update({ status }).eq('id', asset.id)
+    if (error) return toast(`เปลี่ยนสถานะไม่สำเร็จ: ${error.message}`, 'error')
+    setAssets((prev) => prev.map((x) => (x.id === asset.id ? { ...x, status } : x)))
+  }
+
   const handlePostDepreciationGL = async () => {
     if (!requireWrite(profile?.role, 'accounting')) return
     if (isPeriodLocked) {
@@ -550,13 +554,19 @@ export default function AssetManagementPage() {
         throw new Error(`ช่วงเวลา ${periodStart} ถึง ${periodEnd} มีการบันทึกบัญชีค่าเสื่อมราคาไปแล้ว (กรุณายกเลิกงวดเดิมในแท็บประวัติก่อนหากต้องการคำนวณใหม่)`)
       }
       const totalDepr = Math.round(deprTotals.periodDepr * 100) / 100
-      const jvNo = await nextJournalNo('DEP', periodEnd, supabase)
-      const { data: coaRows } = await supabase
+      const jvLines = buildDepreciationJournalLines(depreciationRows)
+      const codes = [...new Set(jvLines.map((l) => l.code))]
+      const { data: coaRows, error: coaErr } = await supabase
         .from('chart_of_accounts')
         .select('id, account_code')
-        .in('account_code', ['5240-01', '1590-01'])
-
+        .in('account_code', codes)
+      if (coaErr) throw coaErr
       const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
+      const missingCodes = codes.filter((code) => !coaMap[code])
+      if (missingCodes.length) {
+        throw new Error(`ไม่พบบัญชี ${missingCodes.join(', ')} ในผังบัญชี จึงยังไม่บันทึกค่าเสื่อมราคา กรุณาเพิ่มบัญชี หรือแก้บัญชีในหมวดแล้วบันทึกสินทรัพย์ใหม่`)
+      }
+      const jvNo = await nextJournalNo('DEP', periodEnd, supabase)
       const { data: jvRow, error: jvErr } = await supabase
         .from('journal_entries')
         .insert({
@@ -578,26 +588,17 @@ export default function AssetManagementPage() {
         await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', jvRow.id)
         await supabase.from('journal_entries').delete().eq('id', jvRow.id)
       }
-      if (!jvRow?.id || !coaMap['5240-01'] || !coaMap['1590-01']) {
-        await rollbackDeprJv()
-        throw new Error('ไม่พบผังบัญชี 5240-01 / 1590-01 จึงยกเลิกการบันทึกค่าเสื่อมราคา')
-      }
-      const { error: linesErr } = await supabase.from('journal_entry_lines').insert([
-        {
+      const { error: linesErr } = await supabase.from('journal_entry_lines').insert(
+        jvLines.map((l) => ({
           journal_entry_id: jvRow.id,
-          account_id: coaMap['5240-01'],
-          debit: totalDepr,
-          credit: 0,
-          line_description: `ค่าเสื่อมราคาสินทรัพย์ (${depreciationRows.length} รายการ)`,
-        },
-        {
-          journal_entry_id: jvRow.id,
-          account_id: coaMap['1590-01'],
-          debit: 0,
-          credit: totalDepr,
-          line_description: `ค่าเสื่อมราคาสะสม (${periodStart} - ${periodEnd})`,
-        },
-      ])
+          account_id: coaMap[l.code],
+          debit: l.debit,
+          credit: l.credit,
+          line_description: l.debit > 0
+            ? `ค่าเสื่อมราคาสินทรัพย์ (${depreciationRows.length} รายการ)`
+            : `ค่าเสื่อมราคาสะสม (${periodStart} - ${periodEnd})`,
+        }))
+      )
       if (linesErr) {
         await rollbackDeprJv()
         throw linesErr
@@ -619,8 +620,9 @@ export default function AssetManagementPage() {
         throw postErr
       }
 
-      const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', jvRow.id)
-      if (approveErr) throw new Error(`บันทึกงวดค่าเสื่อม ${jvNo} แล้ว แต่อนุมัติรายการบัญชีไม่สำเร็จ: ${approveErr.message} (ห้ามบันทึกซ้ำ ให้อนุมัติ JV เอง)`)
+      await approveJournalEntry(supabase, jvRow.id, profile?.id).catch((approveErr) => {
+        throw new Error(`บันทึกงวดค่าเสื่อม ${jvNo} แล้ว แต่อนุมัติรายการบัญชีไม่สำเร็จ: ${approveErr.message} (ห้ามบันทึกซ้ำ ให้อนุมัติ JV เอง)`)
+      })
 
       setPostingMsg(`บันทึกบัญชีค่าเสื่อมราคาเลขที่ ${jvNo} ยอด ${baht(totalDepr)} บาท ลงสมุดรายวันเรียบร้อยแล้ว`)
       await loadData()
@@ -872,17 +874,7 @@ export default function AssetManagementPage() {
                                 currentMeta={ASSET_STATUS_META[curKey]}
                                 currentValue={curKey}
                                 options={Object.values(ASSET_STATUS_META)}
-                                onSelect={async (nextStatus) => {
-                                  if (!requireWrite(profile?.role, 'accounting')) return
-                                  const { error: stErr } = await supabase
-                                    .from('company_assets')
-                                    .update({ status: nextStatus })
-                                    .eq('id', a.id)
-                                  if (stErr) { toast(`เปลี่ยนสถานะไม่สำเร็จ: ${stErr.message}`, 'error'); return }
-                                  setAssets((prev) =>
-                                    prev.map((x) => (x.id === a.id ? { ...x, status: nextStatus } : x))
-                                  )
-                                }}
+                                onSelect={(nextStatus) => setAssetStatus(a, nextStatus)}
                               />
                             )
                           })()}
@@ -905,12 +897,7 @@ export default function AssetManagementPage() {
                                 icon: Ban,
                                 warning: true,
                                 hidden: a.status === 'disposed',
-                                onClick: async () => {
-                                  if (!requireWrite(profile?.role, 'accounting')) return
-                                  const { error: dispErr } = await supabase.from('company_assets').update({ status: 'disposed' }).eq('id', a.id)
-                                  if (dispErr) { toast(`จำหน่ายสินทรัพย์ไม่สำเร็จ: ${dispErr.message}`); return }
-                                  await loadData()
-                                },
+                                onClick: () => setAssetStatus(a, 'disposed'),
                               },
                               {
                                 label: 'ลบรายการ',
@@ -1226,9 +1213,9 @@ export default function AssetManagementPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {categories.map((cat) => {
-                  const assetAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.asset_account_code)?.name || cat.asset_account_code
-                  const deprAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.depreciation_account_code)?.name || cat.depreciation_account_code
-                  const accumAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.accum_depr_account_code)?.name || cat.accum_depr_account_code
+                  const assetAcc = coaOptions.find((c) => c.code === cat.asset_account_code)?.name || cat.asset_account_code
+                  const deprAcc = coaOptions.find((c) => c.code === cat.depreciation_account_code)?.name || cat.depreciation_account_code
+                  const accumAcc = coaOptions.find((c) => c.code === cat.accum_depr_account_code)?.name || cat.accum_depr_account_code
                   return (
                     <tr key={cat.id || cat.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => openCategoryModal(cat))}>
                       <td className="py-1.5 px-3">
@@ -1631,7 +1618,7 @@ export default function AssetManagementPage() {
                     onChange={(e) => setCatAssetAcc(e.target.value)}
                     className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
-                    {ASSET_COA_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                    {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                   </select>
                 </div>
 
@@ -1645,7 +1632,7 @@ export default function AssetManagementPage() {
                     onChange={(e) => setCatDeprAcc(e.target.value)}
                     className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
-                    {ASSET_COA_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                    {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                   </select>
                 </div>
 
@@ -1659,7 +1646,7 @@ export default function AssetManagementPage() {
                     onChange={(e) => setCatAccumAcc(e.target.value)}
                     className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
-                    {ASSET_COA_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                    {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                   </select>
                 </div>
               </div>

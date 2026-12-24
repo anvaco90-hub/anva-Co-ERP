@@ -42,7 +42,7 @@ export default function ListToolbar({
   viewModes = null, // e.g. ['table', 'cards']
   activeViewMode = 'table',
   onViewModeChange = null,
-  onExport = null, // (type: 'excel' | 'csv' | 'pdf') => void
+  onExport = null, // (type: 'csv' | 'pdf') => void
   columns = null, // [{ key, label, visible }]
   onToggleColumn = null,
   activeChips = [], // [{ key, label, onRemove }]
@@ -300,17 +300,6 @@ export default function ListToolbar({
                   onClick={(e) => e.stopPropagation()}
                   className="absolute right-0 mt-1 w-36 rounded-card bg-[var(--surface)] border border-[var(--border)] shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-100 text-sm"
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onExport('excel')
-                      setShowExportMenu(false)
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer text-left"
-                  >
-                    <span></span>
-                    <span>Excel (.xlsx)</span>
-                  </button>
                   <button
                     type="button"
                     onClick={() => {

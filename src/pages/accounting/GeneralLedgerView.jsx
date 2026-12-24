@@ -9,6 +9,8 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import { approveJournalEntry } from '../../lib/journalGuards'
+import { confirmDialog } from '../../lib/confirmDialog'
 import Modal from '../../components/common/Modal'
 
 export default function GeneralLedgerView() {
@@ -66,18 +68,11 @@ export default function GeneralLedgerView() {
   // Approve Journal Entry (Post GL)
   const handleApproveEntry = async (entry) => {
     if (!requireWrite(profile?.role, 'accounting')) return
+    if (!(await confirmDialog(`อนุมัติ ${entry.entry_no} ลงบัญชี?\nอนุมัติแล้วรายการจะถูกล็อก แก้ไขไม่ได้`))) return
     setActionLoading(entry.id)
     setMsg({ text: '', type: '' })
     try {
-      const { error } = await supabase
-        .from('journal_entries')
-        .update({
-          accounting_status: 'อนุมัติแล้ว',
-          approved_at: new Date().toISOString(),
-        })
-        .eq('id', entry.id)
-
-      if (error) throw error
+      await approveJournalEntry(supabase, entry.id, profile?.id)
 
       setMsg({ text: `ผ่านรายการสมุดรายวัน ${entry.entry_no} เรียบร้อยแล้ว`, type: 'success' })
       loadData()
@@ -263,7 +258,7 @@ export default function GeneralLedgerView() {
                                 >
                                   {isExpanded ? 'ซ่อน' : 'ผัง Dr/Cr'}
                                 </button>
-                                {entry.accounting_status !== 'อนุมัติแล้ว' && (
+                                {entry.accounting_status === 'รอดำเนินการ' && (
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation()

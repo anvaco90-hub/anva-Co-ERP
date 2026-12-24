@@ -40,7 +40,6 @@ import { getQuotationTypeMeta, getQuotationRowAmountMeta } from '../../lib/quota
 import Button from '../../components/common/Button'
 import {
   buildQuotationStatusTransitionPayload,
-  saveQuotationWithFallback,
 } from '../../lib/boqToQuotation'
 import { formatIntQty } from '../../lib/store'
 import { openFile } from '../../lib/files'
@@ -339,6 +338,11 @@ export default function QuotationDetail() {
 
   const renamed = findRenamedCustomer(customers, quotation)
 
+  const updateQuotation = async (patch) => {
+    const { error } = await supabase.from('quotations').update(patch).eq('id', quotation.id)
+    if (error) throw error
+  }
+
   const handleUseLatestCustomer = async () => {
     const latest = renamed?.customer
     if (!latest || updatingCustomer) return
@@ -353,7 +357,7 @@ export default function QuotationDetail() {
     setUpdatingCustomer(true)
     try {
       const patch = quotationCustomerPatch(latest)
-      await saveQuotationWithFallback(supabase, patch, quotation.id)
+      await updateQuotation(patch)
       setQuotation((prev) => ({ ...prev, ...patch }))
       toast('ปรับข้อมูลลูกค้าในใบเสนอราคาแล้ว')
     } catch (err) {
@@ -372,7 +376,7 @@ export default function QuotationDetail() {
         nextStatus: newStatus,
         actor: profile,
       })
-      await saveQuotationWithFallback(supabase, updatePayload, quotation.id)
+      await updateQuotation(updatePayload)
       setQuotation((prev) => ({ ...prev, ...updatePayload }))
     } catch (err) {
       toast('เปลี่ยนสถานะไม่สำเร็จ: ' + err.message)
@@ -394,7 +398,7 @@ export default function QuotationDetail() {
     setUpdatingVat(true)
     try {
       const updatePayload = buildQuotationTaxUpdatePayload(quotation, nextTaxType)
-      await saveQuotationWithFallback(supabase, updatePayload, quotation.id)
+      await updateQuotation(updatePayload)
       setQuotation((prev) => (prev ? { ...prev, ...updatePayload } : prev))
     } catch (err) {
       toast('เปลี่ยนรูปแบบ VAT ไม่สำเร็จ: ' + (err.message || ''))

@@ -5,7 +5,7 @@ import DocItemsEditor from './DocItemsEditor'
 import { baht } from '../../lib/projects'
 import { lineTotal } from '../../lib/salesDocForm'
 import { backfillBillingItems } from '../../lib/salesDocumentsApi'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { round2 } from '../../lib/tax'
 import Modal from '../common/Modal'
 
@@ -79,10 +79,10 @@ export default function BackfillBillingItemsModal({
         .neq('status', 'cancelled')
         .order('created_at', { ascending: false })
         .limit(200),
-      supabase
+      fetchAll(() => supabase
         .from('inventory_items')
         .select('*, item_categories(name)') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
-        .order('item_name'),
+        .order('item_name')),
     ])
       .then(([qtRes, itemRes]) => {
         if (!active) return

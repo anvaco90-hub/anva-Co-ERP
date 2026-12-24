@@ -13,8 +13,6 @@ import {
   buildQuotationPayloadFromBoq,
   buildQuotationStatusTransitionPayload,
   syncDraftItemsFromStore,
-  saveQuotationWithFallback,
-  saveQuotationItemsWithFallback,
 } from '../src/lib/boqToQuotation.js'
 
 describe('Unified Markup & Document Pricing Engine (src/lib/tax.js)', () => {
@@ -275,150 +273,9 @@ describe('BOQ <-> Project Quotation Parity, Snapshot Sync & Fallback Saves (src/
     const frozenApproved = syncDraftItemsFromStore(draftItems, updatedStore, 'approved')
     assert.equal(frozenApproved[0].base_cost, '3000')
   })
-
-  it('preserves QT-S prefix on duplicate quotation_no retry and strips missing item columns in fallback insert', async () => {
-    const insertedPayloads = []
-    const mockQtClient = {
-      from() {
-        return {
-          insert(rows) {
-            insertedPayloads.push(rows[0].quotation_no)
-            return {
-              select() {
-                return {
-                  async single() {
-                    if (insertedPayloads.length === 1) {
-                      return { data: null, error: { message: 'duplicate key value violates unique constraint "quotations_quotation_no_key"' } }
-                    }
-                    return { data: { id: 'qt-new', quotation_no: rows[0].quotation_no }, error: null }
-                  },
-                }
-              },
-            }
-          },
-        }
-      },
-    }
-
-    const res = await saveQuotationWithFallback(mockQtClient, {
-      quotation_no: 'QT-S-202611-1111',
-      type: 'product',
-    })
-    assert.equal(insertedPayloads.length, 2)
-    assert.match(res.quotation_no, /^QT-S-\d{6}-\d{4,5}$/)
-
-    let attempt = 0
-    const mockItemClient = {
-      from() {
-        return {
-          async insert(rows) {
-            attempt += 1
-            if (attempt === 1) {
-              return { error: { message: 'Could not find the \'base_cost\' column of \'quotation_items\'' } }
-            }
-            assert.equal('base_cost' in rows[0], false)
-            return { error: null }
-          },
-        }
-      },
-    }
-
-    const itemRes = await saveQuotationItemsWithFallback(mockItemClient, [
-      { quotation_id: 'qt-new', item_name: 'Cable', quantity: 2, unit: 'เส้น', base_cost: 50, unit_price: 60, total_amount: 120 },
-    ])
-    assert.equal(attempt, 2)
-    assert.equal(itemRes.error, null)
-  })
 })
 
-describe('Fix Pass Guardrails: Retries/Throw on Failure & Accurate Issuance Tracking', () => {
-  it('throws on exhausted retries instead of returning null id and handles >12 stripped columns cleanly', async () => {
-    const missingCols = [
-      'type',
-      'markup_percent',
-      'discount_mode',
-      'header_discount_type',
-      'header_discount_value',
-      'total_cost',
-      'issued_by',
-      'issued_by_name',
-      'issued_at',
-      'tax_type',
-      'boq_id',
-      'created_by',
-      'project_id',
-    ]
-
-    const resilientClient = {
-      from() {
-        return {
-          insert(rows) {
-            return {
-              select() {
-                return {
-                  async single() {
-                    const row = rows[0]
-                    const missing = missingCols.find((col) => col in row)
-                    if (missing) {
-                      return {
-                        data: null,
-                        error: { message: `Could not find the '${missing}' column of 'quotations'` },
-                      }
-                    }
-                    return { data: { id: 'qt-uuid-ok', quotation_no: row.quotation_no }, error: null }
-                  },
-                }
-              },
-            }
-          },
-        }
-      },
-    }
-
-    const fullPayload = { quotation_no: 'QT-S-202611-9999' }
-    for (const c of missingCols) fullPayload[c] = 'val'
-    const okRes = await saveQuotationWithFallback(resilientClient, fullPayload)
-    assert.equal(okRes.id, 'qt-uuid-ok')
-
-    const failingClient = {
-      from() {
-        return {
-          insert() {
-            return {
-              select() {
-                return {
-                  async single() {
-                    return { data: null, error: { message: 'foreign key violation on boq_id' } }
-                  },
-                }
-              },
-            }
-          },
-        }
-      },
-    }
-
-    await assert.rejects(
-      () => saveQuotationWithFallback(failingClient, { quotation_no: 'QT-S-202611-1111' }),
-      { message: /foreign key violation/ }
-    )
-
-    const failingItemsClient = {
-      from() {
-        return {
-          async insert() {
-            return { error: { message: 'permission denied for relation quotation_items' } }
-          },
-        }
-      },
-    }
-    const itemsErrRes = await saveQuotationItemsWithFallback(failingItemsClient, [
-      { quotation_id: 'qt-1', item_name: 'Item', quantity: 1, unit: 'pcs', unit_price: 10, total_amount: 10 },
-    ])
-    assert.ok(itemsErrRes.error)
-    assert.match(itemsErrRes.error.message, /permission denied/)
-  })
-
+describe('Fix Pass Guardrails: Accurate Issuance Tracking', () => {
   it('keeps draft issuer blank on BOQ conversion and stamps actual issuer on draft -> sent transition', () => {
     const { payload } = buildQuotationPayloadFromBoq({
       boq: { id: 'boq-2', boq_no: 'BOQ-202611-2222', markup_percent: 10 },

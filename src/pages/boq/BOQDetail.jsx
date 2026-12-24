@@ -3,7 +3,7 @@ import { tryDeleteDocument } from '../../lib/deleteFlow'
 import { can } from '../../lib/permissions'
 import { useEffect, useState, useMemo, Fragment, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { fetchUnifiedCustomers, ensureLegacyCustomerId } from '../../lib/contactsSync'
@@ -11,8 +11,7 @@ import {
   buildQuotationPayloadFromBoq,
   findLiveBoqQuotation,
   matchBoqCustomer,
-  saveQuotationWithFallback,
-  saveQuotationItemsWithFallback,
+  saveQuotationDocument,
 } from '../../lib/boqToQuotation'
 import { categoryName } from '../../lib/boqPresets'
 import { QUOTATION_TYPES, calculateTaxBreakdown, generateTypedQuotationNo } from '../../lib/tax'
@@ -106,9 +105,9 @@ export default function BOQDetail() {
           .select('*')
           .eq('boq_id', id)
           .order('sort_order', { ascending: true }),
-        supabase
+        fetchAll(() => supabase
           .from('inventory_items')
-          .select('item_code, item_name, item_categories(name)'),
+          .select('item_code, item_name, item_categories(name)')),
         fetchUnifiedCustomers().catch(() => []),
       ])
 
@@ -246,17 +245,11 @@ export default function BOQDetail() {
         quotationPayload.created_by = profile.id
       }
 
-      const qData = await saveQuotationWithFallback(supabase, quotationPayload)
-
       // spread ทั้งแถว: เลือกคัดลอกทีละช่องเคยทำให้หมวดและลำดับหาย
-      const qItemRows = itemRows.map((row) => ({
-        ...row,
-        quotation_id: qData.id,
-        description: row.description || null,
-      }))
-
-      const { error: itemsErr } = await saveQuotationItemsWithFallback(supabase, qItemRows)
-      if (itemsErr) throw itemsErr
+      const qData = await saveQuotationDocument(supabase, {
+        header: quotationPayload,
+        itemRows: itemRows.map((row) => ({ ...row, description: row.description || null })),
+      })
 
       // งวดชำระตั้งต้นตามใบตัวอย่าง พลาดก็ไม่ล้มการแปลง แก้งวดเองในใบเสนอราคาได้
       try {

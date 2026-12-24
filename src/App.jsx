@@ -1,69 +1,72 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useSearchParams, useParams } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
-import PurchasingLayout from './pages/purchasing/PurchasingLayout'
-import PurchasingHub from './pages/purchasing/PurchasingHub'
-import PRForm from './pages/purchasing/PRForm'
-import PRDetail from './pages/purchasing/PRDetail'
-import POForm from './pages/purchasing/POForm'
-import PODetail from './pages/purchasing/PODetail'
-import Vendors from './pages/purchasing/Vendors'
-import StoreLayout from './pages/store/StoreLayout'
-import StockList from './pages/store/StockList'
-import IssueForm from './pages/store/IssueForm'
-import IssueList from './pages/store/IssueList'
-import ReceiptsList from './pages/store/ReceiptsList'
-import AdjustStock from './pages/store/AdjustStock'
-import ItemsMaster from './pages/store/ItemsMaster'
-import ProjectList from './pages/projects/ProjectList'
-import ProjectForm from './pages/projects/ProjectForm'
-import ProjectDetail from './pages/projects/ProjectDetail'
-import SalesLayout from './pages/quotations/SalesLayout'
-import QuotationList from './pages/quotations/QuotationList'
-import QuotationForm from './pages/quotations/QuotationForm'
-import QuotationDetail from './pages/quotations/QuotationDetail'
-import BOQList from './pages/boq/BOQList'
-import BOQForm from './pages/boq/BOQForm'
-import BOQDetail from './pages/boq/BOQDetail'
-import AccountingDashboard from './pages/accounting/AccountingDashboard'
-import AccountingLayout from './pages/accounting/AccountingLayout'
-import JournalEntriesPage from './pages/accounting/JournalEntriesPage'
-import ArAgingPage from './pages/accounting/ArAgingPage'
-import SalesDocListPage from './pages/sales/SalesDocListPage'
-import SalesDocFormPage from './pages/sales/SalesDocFormPage'
-import SalesDocDetailPage from './pages/sales/SalesDocDetailPage'
-import LegacySalesRedirect from './pages/sales/LegacySalesRedirect'
-import ApAgingPage from './pages/accounting/ApAgingPage'
-import ExpensesPage from './pages/accounting/ExpensesPage'
-import ExpenseModalFormPage from './pages/accounting/ExpenseModalFormPage'
-import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
-import ExpenseListPage from './pages/expenses/ExpenseListPage'
-import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
-import ExpenseDetailPage from './pages/expenses/ExpenseDetailPage'
-import WithholdingTaxPage from './pages/accounting/WithholdingTaxPage'
-import PaymentPreparationPage from './pages/accounting/PaymentPreparationPage'
-import AssetManagementPage from './pages/accounting/AssetManagementPage'
-import JobCostReportPage from './pages/accounting/JobCostReportPage'
-import DailyLaborPage from './pages/accounting/DailyLaborPage'
-import FleetCardPage from './pages/accounting/FleetCardPage'
-import RetentionPage from './pages/accounting/RetentionPage'
-import PoTaxFilingPage from './pages/accounting/PoTaxFilingPage'
-import ApByPoPage from './pages/accounting/ApByPoPage'
-import SiteAllocationPage from './pages/accounting/SiteAllocationPage'
-import JobCostSheetPage from './pages/accounting/JobCostSheetPage'
-import ExpenseLayout from './pages/expenses/ExpenseLayout'
-import ExpenseModuleDashboardPage from './pages/expenses/ExpenseModuleDashboardPage'
-import TaxReportsPage from './pages/accounting/TaxReportsPage'
-import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
-import AccountSettingsPage from './pages/accounting/AccountSettingsPage'
-import AuditLogPage from './pages/accounting/AuditLogPage'
-import PeriodLockPage from './pages/accounting/PeriodLockPage'
-import HRDashboard from './pages/hr/HRDashboard'
-import ContactsPage from './pages/contacts/ContactsPage'
-import ContactsLayout from './pages/contacts/ContactsLayout'
 import { NAV_ITEMS, ROLE_LABELS } from './lib/roles'
+
+// one file per page, so opening the app does not download every module
+const PurchasingLayout = lazy(() => import('./pages/purchasing/PurchasingLayout'))
+const PurchasingHub = lazy(() => import('./pages/purchasing/PurchasingHub'))
+const PRForm = lazy(() => import('./pages/purchasing/PRForm'))
+const PRDetail = lazy(() => import('./pages/purchasing/PRDetail'))
+const POForm = lazy(() => import('./pages/purchasing/POForm'))
+const PODetail = lazy(() => import('./pages/purchasing/PODetail'))
+const Vendors = lazy(() => import('./pages/purchasing/Vendors'))
+const StoreLayout = lazy(() => import('./pages/store/StoreLayout'))
+const StockList = lazy(() => import('./pages/store/StockList'))
+const IssueForm = lazy(() => import('./pages/store/IssueForm'))
+const IssueList = lazy(() => import('./pages/store/IssueList'))
+const ReceiptsList = lazy(() => import('./pages/store/ReceiptsList'))
+const AdjustStock = lazy(() => import('./pages/store/AdjustStock'))
+const ItemsMaster = lazy(() => import('./pages/store/ItemsMaster'))
+const ProjectList = lazy(() => import('./pages/projects/ProjectList'))
+const ProjectForm = lazy(() => import('./pages/projects/ProjectForm'))
+const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'))
+const SalesLayout = lazy(() => import('./pages/quotations/SalesLayout'))
+const QuotationList = lazy(() => import('./pages/quotations/QuotationList'))
+const QuotationForm = lazy(() => import('./pages/quotations/QuotationForm'))
+const QuotationDetail = lazy(() => import('./pages/quotations/QuotationDetail'))
+const BOQList = lazy(() => import('./pages/boq/BOQList'))
+const BOQForm = lazy(() => import('./pages/boq/BOQForm'))
+const BOQDetail = lazy(() => import('./pages/boq/BOQDetail'))
+const AccountingDashboard = lazy(() => import('./pages/accounting/AccountingDashboard'))
+const AccountingLayout = lazy(() => import('./pages/accounting/AccountingLayout'))
+const JournalEntriesPage = lazy(() => import('./pages/accounting/JournalEntriesPage'))
+const ArAgingPage = lazy(() => import('./pages/accounting/ArAgingPage'))
+const SalesDocListPage = lazy(() => import('./pages/sales/SalesDocListPage'))
+const SalesDocFormPage = lazy(() => import('./pages/sales/SalesDocFormPage'))
+const SalesDocDetailPage = lazy(() => import('./pages/sales/SalesDocDetailPage'))
+const LegacySalesRedirect = lazy(() => import('./pages/sales/LegacySalesRedirect'))
+const ApAgingPage = lazy(() => import('./pages/accounting/ApAgingPage'))
+const ExpensesPage = lazy(() => import('./pages/accounting/ExpensesPage'))
+const ExpenseModalFormPage = lazy(() => import('./pages/accounting/ExpenseModalFormPage'))
+const InternalExpensesPage = lazy(() => import('./pages/accounting/InternalExpensesPage'))
+const ExpenseListPage = lazy(() => import('./pages/expenses/ExpenseListPage'))
+const ExpenseFormPage = lazy(() => import('./pages/expenses/ExpenseFormPage'))
+const ExpenseDetailPage = lazy(() => import('./pages/expenses/ExpenseDetailPage'))
+const WithholdingTaxPage = lazy(() => import('./pages/accounting/WithholdingTaxPage'))
+const PaymentPreparationPage = lazy(() => import('./pages/accounting/PaymentPreparationPage'))
+const AssetManagementPage = lazy(() => import('./pages/accounting/AssetManagementPage'))
+const JobCostReportPage = lazy(() => import('./pages/accounting/JobCostReportPage'))
+const DailyLaborPage = lazy(() => import('./pages/accounting/DailyLaborPage'))
+const FleetCardPage = lazy(() => import('./pages/accounting/FleetCardPage'))
+const RetentionPage = lazy(() => import('./pages/accounting/RetentionPage'))
+const PoTaxFilingPage = lazy(() => import('./pages/accounting/PoTaxFilingPage'))
+const ApByPoPage = lazy(() => import('./pages/accounting/ApByPoPage'))
+const SiteAllocationPage = lazy(() => import('./pages/accounting/SiteAllocationPage'))
+const JobCostSheetPage = lazy(() => import('./pages/accounting/JobCostSheetPage'))
+const ExpenseLayout = lazy(() => import('./pages/expenses/ExpenseLayout'))
+const ExpenseModuleDashboardPage = lazy(() => import('./pages/expenses/ExpenseModuleDashboardPage'))
+const TaxReportsPage = lazy(() => import('./pages/accounting/TaxReportsPage'))
+const ChartOfAccountsPage = lazy(() => import('./pages/accounting/ChartOfAccountsPage'))
+const AccountSettingsPage = lazy(() => import('./pages/accounting/AccountSettingsPage'))
+const AuditLogPage = lazy(() => import('./pages/accounting/AuditLogPage'))
+const PeriodLockPage = lazy(() => import('./pages/accounting/PeriodLockPage'))
+const HRDashboard = lazy(() => import('./pages/hr/HRDashboard'))
+const ContactsPage = lazy(() => import('./pages/contacts/ContactsPage'))
+const ContactsLayout = lazy(() => import('./pages/contacts/ContactsLayout'))
 
 const ALL_ROLES = Object.keys(ROLE_LABELS)
 const rolesOf = (path) => {
@@ -87,6 +90,7 @@ const guard = (path, el) => <ProtectedRoute roles={rolesOf(path)}>{el}</Protecte
 
 export default function App() {
   return (
+    <Suspense fallback={<div className="p-8 text-slate-500 dark:text-slate-400">กำลังโหลด...</div>}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
@@ -185,5 +189,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

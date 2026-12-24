@@ -2,11 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  computeReturnWeightedAvgCost,
-  computeIssueTotalCost,
-} from '../src/lib/storeAccounting.js'
-
-import {
   resolvePoReceiveUnitCost,
   buildReceivePayloadItems,
 } from '../src/lib/goodsReceiptUtils.js'
@@ -26,35 +21,6 @@ import {
 } from '../src/lib/poPaymentAccounting.js'
 
 import { BUDGET_CATEGORIES } from '../src/lib/projects.js'
-
-test('Store Accounting: computeReturnWeightedAvgCost recalculates accurately', () => {
-  // 10 units @ 100 baht, return 5 units @ 160 baht -> (1000 + 800) / 15 = 120 baht
-  const avg = computeReturnWeightedAvgCost({
-    curQty: 10,
-    curAvgCost: 100,
-    returnQty: 5,
-    returnUnitCost: 160,
-  })
-  assert.equal(avg, 120)
-
-  // Empty stock return: 0 units @ 0 baht, return 4 units @ 250 baht -> 250 baht
-  const emptyStockAvg = computeReturnWeightedAvgCost({
-    curQty: 0,
-    curAvgCost: 0,
-    returnQty: 4,
-    returnUnitCost: 250,
-  })
-  assert.equal(emptyStockAvg, 250)
-
-  // Zero return qty keeps current avg cost
-  const zeroReturnAvg = computeReturnWeightedAvgCost({
-    curQty: 20,
-    curAvgCost: 85.5,
-    returnQty: 0,
-    returnUnitCost: 100,
-  })
-  assert.equal(zeroReturnAvg, 85.5)
-})
 
 test('Goods Receipt Valuation: resolvePoReceiveUnitCost correctly strips VAT for vat_included POs', () => {
   // PO vat_included @ 107 baht/unit -> inventory pre-VAT cost should be 100 baht

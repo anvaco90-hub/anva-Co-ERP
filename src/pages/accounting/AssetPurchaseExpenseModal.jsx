@@ -237,34 +237,6 @@ export default function AssetPurchaseExpenseModal({
     setTimeout(() => setToastMsg(''), 2600)
   }
 
-  const insertWithFallback = async (table, payloadOrArray) => {
-    const isArr = Array.isArray(payloadOrArray)
-    let current = isArr ? payloadOrArray.map((x) => ({ ...x })) : { ...payloadOrArray }
-    for (let attempt = 0; attempt < 14; attempt++) {
-      const q = supabase.from(table).insert(current)
-      const res = isArr ? await q : await q.select().single()
-      if (!res.error) return res
-      const colMatch =
-        res.error?.message?.match(/column "(.*?)" of relation/i) ||
-        res.error?.message?.match(/Could not find the '(.*?)' column of/i)
-      if (colMatch && colMatch[1]) {
-        const missing = colMatch[1]
-        if (isArr) {
-          current = current.map((row) => {
-            const copy = { ...row }
-            delete copy[missing]
-            return copy
-          })
-        } else {
-          delete current[missing]
-        }
-        continue
-      }
-      throw res.error
-    }
-    throw new Error(`ไม่สามารถบันทึกข้อมูลลงตาราง ${table} ได้`)
-  }
-
   const handleSave = async (mode = 'close') => {
     setFormError('')
     if (whtEnabled && !whtParsed.ok) {
@@ -381,7 +353,8 @@ export default function AssetPurchaseExpenseModal({
 
       if (assetPayloads.length > 0) {
         try {
-          await insertWithFallback('company_assets', assetPayloads)
+          const { error: regErr } = await supabase.from('company_assets').insert(assetPayloads)
+          if (regErr) throw regErr
         } catch (assetErr) {
           // nothing is paid yet, so the EXP and its journal can still be voided
           await cancelExpense(saved.id, 'ขึ้นทะเบียนสินทรัพย์ไม่สำเร็จ').catch((e) => {

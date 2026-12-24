@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { saveQuotationDocument } from '../src/lib/boqToQuotation.js'
+import { buildQuotationPayloadFromBoq, saveQuotationDocument } from '../src/lib/boqToQuotation.js'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const fakeClient = (...results) => {
@@ -38,4 +38,20 @@ test('every header key QuotationForm sends is written by migration 200', () => {
     assert.ok(update.includes(`${k} = h.${k}`), `update misses ${k}`)
     assert.equal(sql.split(`h.${k},`).length > 1, true, `insert misses ${k}`)
   }
+})
+
+test('every header and item key a BOQ conversion sends is written by migration 200', () => {
+  const boq = { id: 'b1', boq_no: 'BOQ-1', project_id: 'p1', customer_name: 'ก', grand_total: 100, total_cost: 80 }
+  const { payload, itemRows } = buildQuotationPayloadFromBoq({
+    boq,
+    boqItems: [{ id: 'i1', category: 'งานปูน', description: 'ปูน', quantity: 2, unit: 'ถุง', material_unit_price: 50, labor_unit_price: 0, sort_order: 1 }],
+    quotationNo: 'QT-P-1',
+    customerId: 'c1',
+  })
+  assert.ok(itemRows.length > 0)
+  assert.equal(payload.status, 'draft') // the function always inserts a draft
+  const sql = read('supabase/migrations/200_save_quotation.sql')
+  const headerMissing = [...Object.keys(payload)].filter((k) => !['status', 'updated_at'].includes(k) && !new RegExp(`\\bh\\.${k}\\b|p_header\\s*->>?\\s*'${k}'`).test(sql))
+  const itemMissing = [...new Set(itemRows.flatMap(Object.keys))].filter((k) => !new RegExp(`\\b\\w+\\.${k}\\b|->>?\\s*'${k}'`).test(sql))
+  assert.deepEqual({ headerMissing, itemMissing }, { headerMissing: [], itemMissing: [] })
 })
