@@ -20,9 +20,8 @@ import {
   buildQuotationItemsFromBoq,
   matchBoqCustomer,
   syncDraftItemsFromStore,
-  saveQuotationWithFallback,
-  saveQuotationItemsWithFallback,
 } from '../../lib/boqToQuotation'
+import { saveQuotation } from '../../lib/saveQuotation'
 import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
 import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { categoryName } from '../../lib/boqPresets'
@@ -229,6 +228,7 @@ export default function QuotationForm() {
   const [showCustomerErrors, setShowCustomerErrors] = useState(false)
   const [showItemErrors, setShowItemErrors] = useState(false)
   const fileInputRef = useRef(null)
+  const loadedUpdatedAtRef = useRef(null)
   const savedFilesRef = useRef({}) // file keys as loaded, to delete the replaced ones after a save
   const sigInputRef = useRef(null)
 
@@ -493,6 +493,7 @@ export default function QuotationForm() {
         setSignatureUrl(q.signature_url || '')
         setAttachmentUrl(q.attachment_url || '')
         savedFilesRef.current = { signature: q.signature_url, attachment: q.attachment_url }
+        loadedUpdatedAtRef.current = q.updated_at || null
         setIssuedBy(q.issued_by || '')
         setIssuedByName(q.issued_by_name || '')
         setIssuedAt(q.issued_at || '')
@@ -998,52 +999,43 @@ export default function QuotationForm() {
 
     try {
       const currentId = isUUID(id) ? id : null
-      const savedHeader = await saveQuotationWithFallback(supabase, payload, currentId)
-      const savedId = savedHeader?.id || currentId || id || quotationNo.trim()
+      // รายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`); null = ล็อกแล้ว ไม่แตะรายการ
+      const itemRows = planLocked ? null : validItems.map((it, idx) => {
+        const lineCalc = savePricing.lineRows[idx]
+        const qty = isProductMode
+          ? Math.max(1, parseInt(it.quantity, 10) || 1)
+          : Number(it.quantity) > 0
+            ? Number(it.quantity)
+            : 1
+        return {
+          id: isUUID(it.id) ? it.id : null,
+          item_id: isUUID(it.item_id) ? it.item_id : null,
+          item_code: it.item_code || null,
+          item_name: it.item_name.trim(),
+          description: it.description?.trim() || null,
+          quantity: qty,
+          unit: it.unit?.trim() || 'ชิ้น',
+          base_cost: lineCalc?.baseUnitCost ?? round2(it.base_cost || 0),
+          unit_price: lineCalc?.unitSellingPrice ?? round2(it.unit_price || 0),
+          discount_percent: lineCalc?.itemDiscountPercent ?? 0,
+          total_amount: lineCalc?.lineTotal ?? 0,
+          category: isProductMode ? null : categoryName(it.category) || null,
+          sort_order: idx,
+          print_hidden: !isProductMode && Boolean(it.print_hidden),
+        }
+      })
+
+      const savedHeader = await saveQuotation(supabase, { id: currentId, header: payload, items: itemRows, expectedUpdatedAt: loadedUpdatedAtRef.current })
+      const savedId = savedHeader.id
+      loadedUpdatedAtRef.current = savedHeader.updated_at
       discardUnusedFile('quotations', savedFilesRef.current.signature, signatureUrl)
       discardUnusedFile('quotations', savedFilesRef.current.attachment, attachmentUrl)
-      if (savedHeader?.quotation_no) {
+      if (savedHeader.quotation_no) {
         setQuotationNo(savedHeader.quotation_no)
       }
 
       if (!id && quotationType === QUOTATION_TYPES.PROJECT && isUUID(boqId)) {
         await supabase.from('boqs').update({ status: 'converted_to_quotation' }).eq('id', boqId)
-      }
-
-      // บันทึกรายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`)
-      if (savedId && isUUID(savedId) && !planLocked) {
-        try {
-          await supabase.from('quotation_items').delete().eq('quotation_id', savedId).throwOnError()
-          const itemRows = validItems.map((it, idx) => {
-            const lineCalc = savePricing.lineRows[idx]
-            const qty = isProductMode
-              ? Math.max(1, parseInt(it.quantity, 10) || 1)
-              : Number(it.quantity) > 0
-                ? Number(it.quantity)
-                : 1
-            return {
-              quotation_id: savedId,
-              item_id: isUUID(it.item_id) ? it.item_id : null,
-              item_code: it.item_code || null,
-              item_name: it.item_name.trim(),
-              description: it.description?.trim() || null,
-              quantity: qty,
-              unit: it.unit?.trim() || 'ชิ้น',
-              base_cost: lineCalc?.baseUnitCost ?? round2(it.base_cost || 0),
-              unit_price: lineCalc?.unitSellingPrice ?? round2(it.unit_price || 0),
-              discount_percent: lineCalc?.itemDiscountPercent ?? 0,
-              total_amount: lineCalc?.lineTotal ?? 0,
-              category: isProductMode ? null : categoryName(it.category) || null,
-              sort_order: idx,
-              print_hidden: !isProductMode && Boolean(it.print_hidden),
-            }
-          })
-          const { error: itErr } = await saveQuotationItemsWithFallback(supabase, itemRows)
-          if (itErr) throw itErr
-        } catch (itEx) {
-          console.error('Items insert exception:', itEx)
-          throw itEx
-        }
       }
 
       // locked QT: plan save still runs; the API keeps billed rows and only rewrites unbilled ones
@@ -1057,6 +1049,9 @@ export default function QuotationForm() {
         } catch (planErr) {
           // QT already saved: send user to its edit page (avoids duplicate create on re-save)
           toast('บันทึกใบเสนอราคาแล้ว แต่บันทึกแผนงวดไม่สำเร็จ: ' + (planErr.message || ''))
+          // the plan save may have touched the row; the page stays mounted, so read the version again
+          const { data: fresh } = await supabase.from('quotations').select('updated_at').eq('id', savedId).maybeSingle()
+          loadedUpdatedAtRef.current = fresh?.updated_at || null
           navigate(`/quotations/${savedId}/edit`)
           return
         }

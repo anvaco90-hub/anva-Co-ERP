@@ -171,6 +171,23 @@ function expenseSplit(e, amount) {
   })
 }
 
+/**
+ * Project costs that are not a PO, an expense or a store movement. One rule for the project sheet,
+ * the monthly report and the dashboard.
+ */
+export function siteCostLines({ fleet = [], laborLines = [], retentionPayments = [], payrollEntries = [] }) {
+  const line = (row, source, bucket, cat, amount, no, date, label) =>
+    ({ source, bucket, cat, amount: r2(amount), id: row.id, no, date, label, project_id: row.project_id || null })
+  return [
+    ...fleet.map((f) => line(f, 'fleet', 'fuel', 4, fleetVat(f).base, f.slip_no, f.transaction_date, f.vehicle_plate || 'ค่าน้ำมัน')),
+    ...laborLines.filter((l) => l.sheet_status === 'จ่ายแล้ว').map((l) => line(l, 'labor', 'labor', 1, l.amount, null, l.end_date, l.worker_name || 'ค่าแรงรายวัน')),
+    ...retentionPayments.map((p) => line(p, 'retention', 'labor', 3, p.amount, p.retention_no, p.pay_date, p.contractor_name || 'ค่าประกันงาน')),
+    // payroll runs: employer cost = gross pay + employer social security (payroll posts no JV)
+    ...payrollEntries.filter((x) => x.status === 'paid' || x.status === 'approved')
+      .map((e) => line(e, 'payroll', 'labor', 1, Number(e.gross_pay || 0) + Number(e.ssf_employer || 0), e.run_code, e.pay_date, e.emp_name || 'เงินเดือนพนักงาน')),
+  ]
+}
+
 export function buildJobCostSheet({
   budgetItems = [],
   stockIssues = [],
@@ -279,14 +296,7 @@ export function buildJobCostSheet({
     if (k === 'materials') addVendor(e.vendor_name || e.expense_category || 'ไม่ระบุร้าน', r2(preVat(e)))
   }
   for (const r of charged) add('stock', 'stock', 0, r.amount, r.id, r.no, r.date, r.itemName)
-  for (const f of fleet) add('fleet', 'fuel', 4, fleetVat(f).base, f.id, f.slip_no, f.transaction_date, f.vehicle_plate || 'ค่าน้ำมัน')
-  const laborPaid = laborLines.filter((l) => l.sheet_status === 'จ่ายแล้ว')
-  for (const l of laborPaid) add('labor', 'labor', 1, l.amount, l.id, null, l.end_date, l.worker_name || 'ค่าแรงรายวัน')
-  for (const p of retentionPayments) add('retention', 'labor', 3, p.amount, p.id, p.retention_no, p.pay_date, p.contractor_name || 'ค่าประกันงาน')
-  // payroll runs saved with this project: employer cost = gross pay + employer social security (payroll posts no JV)
-  for (const e of payrollEntries.filter((x) => x.status === 'paid' || x.status === 'approved')) {
-    add('payroll', 'labor', 1, Number(e.gross_pay || 0) + Number(e.ssf_employer || 0), e.id, e.run_code, e.pay_date, e.emp_name || 'เงินเดือนพนักงาน')
-  }
+  for (const x of siteCostLines({ fleet, laborLines, retentionPayments, payrollEntries })) add(x.source, x.bucket, x.cat, x.amount, x.id, x.no, x.date, x.label)
 
   const total = (rows) => sum(rows, (l) => l.amount)
   const buckets = Object.fromEntries(COST_BUCKETS.map(([k]) => [k, total(lines.filter((l) => l.bucket === k))]))

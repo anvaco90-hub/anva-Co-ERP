@@ -163,3 +163,11 @@ export function buildDepreciationCsvRows(calcList = [], periodStart = '', period
     มูลค่าคงเหลือตามบัญชี_NBV: row.calc.netBookValue,
   }))
 }
+
+/** Posts one depreciation period in one transaction (RPC, 205). Returns the journal number. */
+export async function postDepreciation(client, { start, end, total, assetCount }) {
+  const amount = Math.round((Number(total) + Number.EPSILON) * 100) / 100
+  const { data, error } = await client.rpc('post_asset_depreciation', { p_start: start, p_end: end, p_total: amount, p_asset_count: assetCount })
+  if (error) throw new Error(error.message)
+  return data
+}

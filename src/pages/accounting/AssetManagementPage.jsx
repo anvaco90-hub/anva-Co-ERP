@@ -28,6 +28,7 @@ import {
   canRepostPeriod,
   computePeriodDepreciation,
   buildDepreciationCsvRows,
+  postDepreciation,
 } from '../../lib/assetManagementUtils'
 import {
   Landmark,
@@ -64,7 +65,6 @@ import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
-import { nextJournalNo } from '../../lib/journalNo'
 
 const ASSET_STATUS_META = {
   in_use: {
@@ -539,93 +539,15 @@ export default function AssetManagementPage() {
     setPostingDepr(true)
     setPostingMsg('')
     try {
-      // fresh read: another tab/user may have posted this period after the page loaded
-      // shortcut: check-then-insert, no DB unique constraint on the period; add one if concurrent posting happens
-      const { data: freshPostings, error: freshErr } = await supabase
-        .from('asset_depreciation_postings')
-        .select('period_start, period_end, status')
-      if (freshErr) throw freshErr
-      if (!canRepostPeriod(freshPostings || [], { start: periodStart, end: periodEnd })) {
-        await loadData()
-        throw new Error(`ช่วงเวลา ${periodStart} ถึง ${periodEnd} มีการบันทึกบัญชีค่าเสื่อมราคาไปแล้ว (กรุณายกเลิกงวดเดิมในแท็บประวัติก่อนหากต้องการคำนวณใหม่)`)
-      }
+      // one transaction (205): the database refuses an overlapping period and leaves no half-posted journal
       const totalDepr = Math.round(deprTotals.periodDepr * 100) / 100
-      const jvNo = await nextJournalNo('DEP', periodEnd, supabase)
-      const { data: coaRows } = await supabase
-        .from('chart_of_accounts')
-        .select('id, account_code')
-        .in('account_code', ['5240-01', '1590-01'])
-
-      const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
-      const { data: jvRow, error: jvErr } = await supabase
-        .from('journal_entries')
-        .insert({
-          entry_no: jvNo,
-          entry_date: periodEnd,
-          source_module: 'manual',
-          reference_type: 'ADJ',
-          description: `บันทึกค่าเสื่อมราคาสินทรัพย์ถาวร งวด ${periodStart} ถึง ${periodEnd}`,
-          // อนุมัติเป็นขั้นสุดท้าย: JV ที่อนุมัติแล้วลบบรรทัดไม่ได้ (trigger) ทำให้ rollback ไม่ได้
-          accounting_status: 'รอดำเนินการ',
-        })
-        .select()
-        .single()
-
-      if (jvErr) throw jvErr
-
-      const rollbackDeprJv = async () => {
-        if (!jvRow?.id) return
-        await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', jvRow.id)
-        await supabase.from('journal_entries').delete().eq('id', jvRow.id)
-      }
-      if (!jvRow?.id || !coaMap['5240-01'] || !coaMap['1590-01']) {
-        await rollbackDeprJv()
-        throw new Error('ไม่พบผังบัญชี 5240-01 / 1590-01 จึงยกเลิกการบันทึกค่าเสื่อมราคา')
-      }
-      const { error: linesErr } = await supabase.from('journal_entry_lines').insert([
-        {
-          journal_entry_id: jvRow.id,
-          account_id: coaMap['5240-01'],
-          debit: totalDepr,
-          credit: 0,
-          line_description: `ค่าเสื่อมราคาสินทรัพย์ (${depreciationRows.length} รายการ)`,
-        },
-        {
-          journal_entry_id: jvRow.id,
-          account_id: coaMap['1590-01'],
-          debit: 0,
-          credit: totalDepr,
-          line_description: `ค่าเสื่อมราคาสะสม (${periodStart} - ${periodEnd})`,
-        },
-      ])
-      if (linesErr) {
-        await rollbackDeprJv()
-        throw linesErr
-      }
-
-      const { error: postErr } = await supabase
-        .from('asset_depreciation_postings')
-        .insert({
-          posting_no: jvNo,
-          period_start: periodStart,
-          period_end: periodEnd,
-          total_depreciation: totalDepr,
-          asset_count: depreciationRows.length,
-          journal_entry_id: jvRow?.id || null,
-          status: 'posted',
-        })
-      if (postErr) {
-        await rollbackDeprJv()
-        throw postErr
-      }
-
-      const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', jvRow.id)
-      if (approveErr) throw new Error(`บันทึกงวดค่าเสื่อม ${jvNo} แล้ว แต่อนุมัติรายการบัญชีไม่สำเร็จ: ${approveErr.message} (ห้ามบันทึกซ้ำ ให้อนุมัติ JV เอง)`)
+      const jvNo = await postDepreciation(supabase, { start: periodStart, end: periodEnd, total: totalDepr, assetCount: depreciationRows.length })
 
       setPostingMsg(`บันทึกบัญชีค่าเสื่อมราคาเลขที่ ${jvNo} ยอด ${baht(totalDepr)} บาท ลงสมุดรายวันเรียบร้อยแล้ว`)
       await loadData()
     } catch (err) {
       toast(err.message || 'บันทึกบัญชีค่าเสื่อมราคาไม่สำเร็จ')
+      await loadData()
     } finally {
       setPostingDepr(false)
     }

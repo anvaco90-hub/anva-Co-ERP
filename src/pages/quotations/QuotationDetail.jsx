@@ -190,9 +190,7 @@ export default function QuotationDetail() {
             alreadyIssuedQtyByItemId: latestIssuedMap,
             actor: profile,
           })
-          if (issueRes?.ok) {
-            issueSummaryMsg = `\nและ${issueRes.message}`
-          }
+          issueSummaryMsg = issueRes?.ok ? `\nและ${issueRes.message}` : `\nแต่ยังไม่ได้เบิกส่งมอบ: ${issueRes?.message || 'ไม่ทราบสาเหตุ'}`
         } catch (issueErr) {
           // the receipt is already committed: reporting this as a failed receipt invites a second one
           issueSummaryMsg = `\nแต่เบิกส่งมอบไม่สำเร็จ: ${issueErr.message} (ของเข้าสโตร์แล้ว ไม่ต้องรับซ้ำ ให้เบิกจากหน้าเบิกของ)`

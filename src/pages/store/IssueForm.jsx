@@ -6,7 +6,8 @@ import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { ISSUE_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
-import { buildIssuableStockLines, buildIssuedQtyByItemId } from '../../lib/quotationStockCheck'
+import { buildIssuableStockLines } from '../../lib/quotationStockCheck'
+import { readIssuedQty } from '../../lib/autoIssue'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -154,15 +155,12 @@ export default function IssueForm() {
         setLinkedQuotation(qt)
 
         let alreadyIssuedQtyByItemId = new Map()
-        if (qt?.quotation_no) {
+        let issuedUnknown = Boolean(qtRes.error || qItemsRes.error)
+        if (!issuedUnknown && qt?.quotation_no) {
           try {
-            const { data: matchedIssues } = await supabase
-              .from('stock_issues')
-              .select('id, approval_status, stock_issue_items(item_id, quantity)')
-              .ilike('notes', `%${qt.quotation_no}%`)
-            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(matchedIssues || [])
+            alreadyIssuedQtyByItemId = await readIssuedQty(qt.quotation_no)
           } catch {
-            // keep safe empty map
+            issuedUnknown = true
           }
         }
 
@@ -172,7 +170,10 @@ export default function IssueForm() {
           alreadyIssuedQtyByItemId
         ).filter((line) => fetchedItems.some((inv) => inv.id === line.item_id))
 
-        if (issuableLines.length > 0) {
+        if (issuedUnknown) {
+          // prefilling the full quantity now could send the same goods twice
+          setError('อ่านใบเสนอราคาหรือรายการเบิกเดิมไม่สำเร็จ จึงไม่เติมรายการให้ กรุณารีเฟรชหน้าแล้วลองใหม่')
+        } else if (issuableLines.length > 0) {
           setLines(issuableLines)
         } else if (alreadyIssuedQtyByItemId.size > 0) {
           setError(`สินค้าตามใบเสนอราคา ${qt.quotation_no} ได้รับการเบิกจ่ายส่งมอบลูกค้าครบถ้วนแล้ว ไม่สามารถเบิกซ้ำได้`)

@@ -16,6 +16,8 @@ import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import StatusTabs from '../../components/common/StatusTabs'
 import { localToday } from '../../lib/dates'
+import { fetchAccountRoles } from '../../lib/accountRoles'
+import { createOpeningJournal } from '../../lib/openingBalances'
 import { isProtectedAccount } from '../../lib/journalGuards'
 import { toast } from '../../lib/toast'
 import { accountNameCodeMismatch, budgetCategoryByCode } from '../../lib/projectFinancials'
@@ -336,11 +338,20 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
   const today = localToday()
   const [entryDate, setEntryDate] = useState(today)
   const [debitAccountId, setDebitAccountId] = useState(() => accounts.find((a) => a.account_code === '1110-02')?.id || '')
-  const [creditAccountId, setCreditAccountId] = useState(() => accounts.find((a) => a.account_code === '3100-01' || a.account_category === 'Equity')?.id || '')
+  const [creditAccountId, setCreditAccountId] = useState('')
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('ยอดยกมาต้นงวด (Opening Balance)')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    fetchAccountRoles()
+      .then((roles) => {
+        const contra = roles.find((r) => r.role_key === 'opening_balance_equity')
+        if (contra) setCreditAccountId((current) => current || contra.account_id)
+      })
+      .catch(() => {}) // only a default: the user can still pick the account
+  }, [])
 
   const accountOptions = accounts.map((a) => ({
     value: a.id,
@@ -361,43 +372,13 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
     setSaving(true)
     setError('')
     try {
-      const jvNo = `JV-OB-${entryDate.replace(/-/g, '').slice(2, 8)}-${String(Date.now()).slice(-4)}`
-      const { data: jvRow, error: jvErr } = await supabase
-        .from('journal_entries')
-        .insert({
-          entry_no: jvNo,
-          entry_date: entryDate,
-          source_module: 'manual',
-          reference_type: 'MANUAL',
-          description: description.trim() || 'ยอดยกมาต้นงวด',
-          accounting_status: 'รอดำเนินการ',
-        })
-        .select('id')
-        .single()
-      if (jvErr) throw jvErr
-
-      const { error: linesErr } = await supabase.from('journal_entry_lines').insert([
-        {
-          journal_entry_id: jvRow.id,
-          account_id: debitAccountId,
-          debit: numAmt,
-          credit: 0,
-          line_description: description.trim() || 'ยอดยกมาต้นงวด (Dr)',
-        },
-        {
-          journal_entry_id: jvRow.id,
-          account_id: creditAccountId,
-          debit: 0,
-          credit: numAmt,
-          line_description: description.trim() || 'ยอดยกมาต้นงวด (Cr)',
-        },
-      ])
-      if (linesErr) throw linesErr
-
-      await supabase
-        .from('journal_entries')
-        .update({ accounting_status: 'อนุมัติแล้ว' })
-        .eq('id', jvRow.id)
+      const jvNo = await createOpeningJournal({
+        date: entryDate,
+        debitAccountId,
+        creditAccountId,
+        amount: numAmt,
+        description,
+      })
 
       onSuccess(jvNo)
     } catch (err) {
@@ -419,7 +400,7 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
               ตั้งยอดยกมาต้นงวด
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              บันทึกยอดเงินสด ธนาคาร หรือบัญชีทุนยกมาจากงวดก่อนลงสมุดรายวันอัตโนมัติ
+              บันทึกยอดเงินสด ธนาคาร หรือบัญชีทุนยกมาจากงวดก่อนลงสมุดรายวันอัตโนมัติ (ยอดลูกหนี้ เจ้าหนี้ และวัสดุ ให้บันทึกที่หน้าของรายการนั้น ไม่เช่นนั้นจะนับซ้ำ)
             </p>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer dark:text-slate-500">

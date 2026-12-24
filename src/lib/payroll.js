@@ -57,6 +57,15 @@ export async function savePayrollRun(entries, db = supabase) {
   if (error) throw error
 }
 
+/** ยกเลิกทั้งรอบ (run_code + วันที่จ่าย) ผ่าน RPC 203: แถวเปลี่ยนเป็น cancelled ไม่ถูกลบ */
+export async function cancelPayrollRun({ runCode, payDate, reason }, db = supabase) {
+  const why = String(reason || '').trim()
+  if (!why) throw new Error('กรุณาระบุเหตุผลที่ยกเลิก')
+  const { data, error } = await db.rpc('cancel_payroll_run', { p_run_code: runCode, p_pay_date: payDate, p_reason: why })
+  if (error) throw new Error(error.message)
+  return data
+}
+
 /**
  * โหลดประวัติ payroll_entries ทั้งหมด หรือเฉพาะโครงการ / ช่วงวันที่จ่าย / สถานะ
  * @param {{ projectId?: string, from?: string, to?: string, status?: string }} opts

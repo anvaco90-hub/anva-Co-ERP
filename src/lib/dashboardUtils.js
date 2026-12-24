@@ -1,5 +1,5 @@
 import { round2 } from './tax.js'
-import { preVat } from './jobCostSheet.js'
+import { preVat, siteCostLines } from './jobCostSheet.js'
 import { isCancelledStatus } from './projectFinancials.js'
 
 /** Expenses that are a cost of their own; the cost of a PO-linked expense is already in its PO. */
@@ -30,8 +30,12 @@ export function dashboardRevenueRows({ invoices = [], cashSales = [], creditNote
 }
 
 /** Cost before VAT, one dated row per document: expenses without a PO, and POs in the month they are ordered. */
-export function dashboardCostRows({ expenses = [], purchaseOrders = [] }) {
+export function dashboardCostRows({ expenses = [], purchaseOrders = [], stockIns = [], fleet = [], laborLines = [], retentionPayments = [], payrollEntries = [] }) {
   return [
+    ...siteCostLines({ fleet, laborLines, retentionPayments, payrollEntries }).map((l) => ({ date: l.date, amount: l.amount })),
+    // 177: bought straight into the store for a project, no PO and no expense
+    ...stockIns.filter((j) => j.accounting_status === 'อนุมัติแล้ว')
+      .map((j) => ({ date: j.entry_date, amount: round2((j.journal_entry_lines || []).reduce((s, l) => s + Number(l.debit || 0), 0)) })),
     ...expenses.filter(isCostExpense).map((e) => ({ date: e.expense_date, amount: round2(preVat(e)) })),
     ...purchaseOrders.filter((po) => !isCancelledStatus(po.status)).map((po) => ({ date: po.order_date, amount: round2(preVat(po)) })),
   ]
