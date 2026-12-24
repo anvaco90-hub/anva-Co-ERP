@@ -2,7 +2,7 @@
 import { retentionPaymentCosts } from './retention.js'
 import { buildJobCostSheet } from './jobCostSheet.js'
 import { fetchAll, supabase as defaultSupabase } from './supabase.js'
-import { allocateOfficeCost, allocateSalaries, officeCost } from './siteAllocation.js'
+import { OFFICE_EXPENSE_COLUMNS, allocateOfficeCost, allocateSalaries, officeCost } from './siteAllocation.js'
 
 // one source failing (e.g. a migration not applied yet) must not blank the whole sheet;
 // paged, so a source past 1000 rows is read whole instead of cut short (audit G4)
@@ -44,12 +44,12 @@ async function officeShares(client, siteMonths, projectIds, warn) {
   const after = last === 12 ? `${y + 1}-01-01` : `${y}-${String(last + 1).padStart(2, '0')}-01`
   const [logs, officeExp, sal] = await Promise.all([
     safe('ลงหน้างาน', () => client.from('staff_site_logs').select('staff_id, month, project_id, days').in('month', months), warn),
-    safe('ค่าใช้จ่ายออฟฟิศ', () => client.from('expenses').select('expense_date, status, is_asset, subtotal, total_amount, project_id').is('project_id', null).gte('expense_date', `${months[0]}-01`).lt('expense_date', after), warn),
+    safe('ค่าใช้จ่ายออฟฟิศ', () => client.from('expenses').select(OFFICE_EXPENSE_COLUMNS).is('project_id', null).gte('expense_date', `${months[0]}-01`).lt('expense_date', after), warn),
     safe('เงินเดือนออฟฟิศ', () => client.from('staff_salaries').select('staff_id, month, amount').in('month', months), warn),
   ])
   for (const m of months) {
     const monthLogs = logs.filter((l) => l.month === m)
-    const office = allocateOfficeCost(officeCost(officeExp.filter((e) => String(e.expense_date).startsWith(m))), monthLogs)
+    const office = allocateOfficeCost(officeCost(officeExp.filter((e) => String(e.expense_date).startsWith(m))).byAccount, monthLogs)
     const salary = allocateSalaries(Object.fromEntries(sal.filter((x) => x.month === m).map((x) => [x.staff_id, x.amount])), monthLogs)
     for (const [id, share] of shares) {
       if (!monthsOf.get(id).has(m)) continue

@@ -25,27 +25,51 @@ export function siteShares(logs = []) {
   return personShares(logs.map((l) => ({ ...l, staff_id: 'all' }))).all || { total: 0, sites: {} }
 }
 
-/** Office cost basis: pre-VAT amount of non-cancelled, non-asset expenses with no project. */
+/** Columns officeCost needs from `expenses`. */
+export const OFFICE_EXPENSE_COLUMNS =
+  'expense_date, status, is_asset, project_id, journal_entries(accounting_status, journal_entry_lines(debit, credit, chart_of_accounts(account_code)))'
+
+/**
+ * Office cost basis: what live, non-asset expenses with no project have in cost accounts (5xxx) of their approved journal.
+ * Read from the journal, so the allocation never moves more out of an account than was booked there.
+ * { total, byAccount: { [code]: amount }, count, unposted } - unposted = expenses without an approved journal, not in total.
+ */
 export function officeCost(expenses = []) {
-  return r2(
-    expenses
-      .filter((e) => !e.project_id && !isCancelledStatus(e.status) && !e.is_asset)
-      .reduce((s, e) => s + Number(e.subtotal ?? e.total_amount ?? 0), 0)
-  )
+  const byAccount = {}
+  let count = 0
+  let unposted = 0
+  for (const e of expenses) {
+    if (e.project_id || isCancelledStatus(e.status) || e.is_asset) continue
+    const jv = e.journal_entries
+    if (jv?.accounting_status !== 'อนุมัติแล้ว') { unposted++; continue }
+    const lines = (jv.journal_entry_lines || []).filter((l) => l.chart_of_accounts?.account_code?.startsWith('5'))
+    if (lines.length) count++
+    for (const l of lines) {
+      const code = l.chart_of_accounts.account_code
+      byAccount[code] = r2((byAccount[code] || 0) + Number(l.debit || 0) - Number(l.credit || 0))
+    }
+  }
+  return { total: r2(Object.values(byAccount).reduce((s, n) => s + n, 0)), byAccount, count, unposted }
 }
 
 /**
- * Splits cost over sites by staff-day share. Office days keep their part (not charged to a project).
- * Rounding remainder goes to the largest share so parts sum to the cost.
+ * Splits each account's cost over sites by staff-day share. Office days keep their part (not charged to a project).
+ * Rounding remainder goes to the largest share so the parts of an account sum to its cost.
+ * byAccount: officeCost().byAccount. Returns [{ key, days, pct, amount, accounts: { [code]: amount } }].
  */
-export function allocateOfficeCost(cost, logs = []) {
+export function allocateOfficeCost(byAccount = {}, logs = []) {
   const { total, sites } = siteShares(logs)
-  if (!total || !cost) return []
+  const costs = Object.entries(byAccount).filter(([, cost]) => cost)
+  if (!total || !costs.length) return []
   const rows = Object.entries(sites)
-    .map(([key, s]) => ({ key, days: s.days, pct: s.pct, amount: r2((cost * s.days) / total) }))
+    .map(([key, s]) => ({ key, days: s.days, pct: s.pct, amount: 0, accounts: {} }))
     .sort((a, b) => b.days - a.days)
-  const diff = r2(cost - rows.reduce((s, r) => s + r.amount, 0))
-  if (rows.length && diff) rows[0].amount = r2(rows[0].amount + diff)
+  for (const [code, cost] of costs) {
+    for (const r of rows) r.accounts[code] = r2((cost * r.days) / total)
+    const diff = r2(cost - rows.reduce((s, r) => s + r.accounts[code], 0))
+    rows[0].accounts[code] = r2(rows[0].accounts[code] + diff)
+  }
+  for (const r of rows) r.amount = r2(Object.values(r.accounts).reduce((s, n) => s + n, 0))
   return rows
 }
 

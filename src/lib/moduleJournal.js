@@ -1,4 +1,4 @@
-// Journal entries for the new modules (daily labor, fleet card, office/salary allocation).
+// Journal entries for the new modules (daily labor, fleet card, office cost allocation).
 // Each builder returns entries for RPC post_module_jvs(prefix, entries): one JV per project.
 // shortcut: account codes are fixed here, move to account settings if the chart differs per company.
 import { OFFICE } from './siteAllocation.js'
@@ -9,10 +9,7 @@ export const JV_ACCOUNTS = {
   fuel: '5220-01', // ค่าน้ำมันเชื้อเพลิง (Fleet Card)
   inputVat: '1150-01', // ภาษีซื้อ
   whtPnd3: '2120-01', // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.3
-  salary: '5210-01', // เงินเดือนพนักงาน
-  office: '5270-01', // ค่าใช้จ่ายอื่น ๆ (ออฟฟิศ)
   officeAlloc: '5150-01', // ค่าใช้จ่ายออฟฟิศปันส่วนเข้าโครงการ (seed ใน 113)
-  salaryAlloc: '5120-01', // เงินเดือนที่ปันเข้าหน้างาน = ต้นทุนค่าแรงหน้างาน
 }
 export const PAY_ACCOUNTS = [
   ['1110-02', 'ธนาคารกสิกรไทย (1110-02)'],
@@ -99,27 +96,21 @@ export function fleetEntries(rows, month, payCode) {
   })
 }
 
-/** officeRows / salaryRows: [{ key, amount }] from allocateOfficeCost / allocateSalaries. Office share stays put. */
+/** officeRows: allocateOfficeCost(). Each project's share leaves the accounts it was booked in. Office share stays put. */
 export const allocPrefix = (month) => `ALLOC:${month}:`
-export function allocationEntries(month, officeRows = [], salaryRows = []) {
-  const keys = new Set([...officeRows, ...salaryRows].map((r) => r.key).filter((k) => k !== OFFICE))
-  const amt = (rows, k) => r2(rows.find((r) => r.key === k)?.amount)
-  return [...keys]
-    .map((pid) => {
-      const office = amt(officeRows, pid)
-      const salary = amt(salaryRows, pid)
-      return {
-        key: `${allocPrefix(month)}${pid}`,
-        date: monthEnd(month),
-        project_id: pid,
-        description: `ปันส่วนค่าใช้จ่ายออฟฟิศและเงินเดือนเข้าโครงการ เดือน ${month}`,
-        lines: [
-          ...(office > 0 ? pair(JV_ACCOUNTS.officeAlloc, JV_ACCOUNTS.office, office, `ปันส่วนค่าใช้จ่ายออฟฟิศ ${month}`) : []),
-          ...(salary > 0 ? pair(JV_ACCOUNTS.salaryAlloc, JV_ACCOUNTS.salary, salary, `ปันส่วนเงินเดือนออฟฟิศ ${month}`) : []),
-        ],
-      }
-    })
-    .filter((e) => e.lines.length)
+export function allocationEntries(month, officeRows = []) {
+  const desc = `ปันส่วนค่าใช้จ่ายออฟฟิศ ${month}`
+  return officeRows
+    .filter((r) => r.key !== OFFICE && r.amount > 0)
+    .map((r) => ({
+      key: `${allocPrefix(month)}${r.key}`,
+      date: monthEnd(month),
+      project_id: r.key,
+      description: `ปันส่วนค่าใช้จ่ายออฟฟิศเข้าโครงการ เดือน ${month}`,
+      lines: Object.entries(r.accounts)
+        .filter(([, amount]) => amount > 0)
+        .flatMap(([code, amount]) => pair(JV_ACCOUNTS.officeAlloc, code, amount, desc)),
+    }))
 }
 
 /** Debit total of a set of entries (for the confirm message). */

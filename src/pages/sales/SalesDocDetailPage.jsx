@@ -631,7 +631,7 @@ export default function SalesDocDetailPage({ docType }) {
           {docType === 'BL' && (
             <div className="flex justify-between font-bold text-slate-700 dark:text-slate-200 border-t border-slate-200 dark:border-slate-700 pt-2">
               <span>ยอดคงค้างชำระ:</span>
-              <span className="font-sans tabular-nums">{baht(doc.remaining_amount)} บาท</span>
+              <span className="font-sans tabular-nums">{baht(doc.status === 'ยกเลิก' ? 0 : doc.remaining_amount)} บาท</span>
             </div>
           )}
           {isMultiInstallment && qt && (

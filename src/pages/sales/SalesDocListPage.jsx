@@ -163,8 +163,9 @@ export default function SalesDocListPage({ docType }) {
   }
 
   const statuses = STATUS_OPTIONS[docType]
-  const all = Object.values(data.summary || {}).reduce(
-    (a, s) => ({ count: a.count + s.count, total: Math.round((a.total + s.total) * 100) / 100 }),
+  // cancelled documents are listed, but their amounts are not part of the total
+  const all = Object.entries(data.summary || {}).reduce(
+    (a, [st, s]) => ({ count: a.count + s.count, total: st === 'ยกเลิก' ? a.total : Math.round((a.total + s.total) * 100) / 100 }),
     { count: 0, total: 0 }
   )
   const tabs = [{ key: '', label: 'ทั้งหมด', tone: 'neutral', ...all }, ...statuses.map((s) => ({

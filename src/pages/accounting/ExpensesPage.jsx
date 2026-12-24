@@ -198,7 +198,7 @@ export default function ExpensesPage() {
   // Keyboard shortcut Alt+N to open Create New Expense
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.altKey && (e.key === 'n' || e.key === 'N')) {
+      if (e.altKey && e.code === 'KeyN') { // the physical key: with a Thai layout e.key is not 'n'
         e.preventDefault()
         navigate('/accounting/expenses/form')
       }

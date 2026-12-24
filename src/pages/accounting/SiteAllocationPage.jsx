@@ -6,7 +6,7 @@ import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { OFFICE, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, personShares } from '../../lib/siteAllocation'
+import { OFFICE, OFFICE_EXPENSE_COLUMNS, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, personShares } from '../../lib/siteAllocation'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -119,7 +119,7 @@ export default function SiteAllocationPage() {
       )}
       {tab === 'log' && <LogTab {...{ staff, projects, logs, month, setMonth, canWrite, logsReady, reload: load }} />}
       {tab === 'report' && <ReportTab {...{ staff, logs, siteName }} />}
-      {(tab === 'alloc' || tab === 'salary') && <PostAllocationBar {...{ logs, logsReady, month, canPost: () => requireWrite(profile?.role, 'accounting') }} />}
+      {tab === 'alloc' && <PostAllocationBar {...{ logs, logsReady, month, canPost: () => requireWrite(profile?.role, 'accounting') }} />}
       {tab === 'alloc' && <AllocTab {...{ logs, month, setMonth, siteName }} />}
       {tab === 'salary' && <SalaryTab {...{ staff, logs, month, setMonth, siteName, canWrite }} />}
     </div>
@@ -328,18 +328,17 @@ function ReportTab({ staff, logs, siteName }) {
   )
 }
 
+const fetchOfficeExpenses = (month) =>
+  fetchAll(() => supabase.from('expenses').select(OFFICE_EXPENSE_COLUMNS).is('project_id', null)
+    .gte('expense_date', `${month}-01`).lt('expense_date', nextMonthStart(month)))
+
 function AllocTab({ logs, month, setMonth, siteName }) {
   const [expenses, setExpenses] = useState([])
   const [loading, setLoading] = useState(false)
   useEffect(() => {
     let alive = true
     setLoading(true)
-    supabase
-      .from('expenses')
-      .select('id, project_id, status, is_asset, subtotal, total_amount')
-      .is('project_id', null)
-      .gte('expense_date', `${month}-01`)
-      .lt('expense_date', nextMonthStart(month))
+    fetchOfficeExpenses(month)
       .then(({ data, error }) => {
         if (!alive) return
         if (error) toast(`โหลดค่าใช้จ่ายออฟฟิศไม่สำเร็จ: ${error.message}`, 'error')
@@ -349,16 +348,16 @@ function AllocTab({ logs, month, setMonth, siteName }) {
     return () => { alive = false }
   }, [month])
 
-  const cost = officeCost(expenses)
-  const rows = useMemo(() => allocateOfficeCost(cost, logs.filter((l) => l.month === month)), [cost, logs, month])
+  const { total: cost, byAccount, count, unposted } = useMemo(() => officeCost(expenses), [expenses])
+  const rows = useMemo(() => allocateOfficeCost(byAccount, logs.filter((l) => l.month === month)), [byAccount, logs, month])
   const charged = rows.filter((r) => r.key !== OFFICE).reduce((s, r) => s + r.amount, 0)
 
   return (
     <div className={`${card} space-y-3 p-4 text-sm`}>
       <SectionTitle icon={Building2}>ปันส่วนค่าใช้จ่ายออฟฟิศ · {thaiMonth(month)}</SectionTitle>
-      <Hint>ค่าใช้จ่ายที่ไม่ระบุโครงการในเดือนนี้ (ก่อน VAT) จะถูกแบ่งเข้าแต่ละหน้างานตาม % วันทำงานจากขั้นที่ 1</Hint>
+      <Hint>ค่าใช้จ่ายที่ไม่ระบุโครงการในเดือนนี้ เฉพาะส่วนที่ลงบัญชีต้นทุน/ค่าใช้จ่าย (หมวด 5) แล้ว จะถูกแบ่งเข้าแต่ละหน้างานตาม % วันทำงานจากขั้นที่ 1{unposted > 0 && ` · ไม่รวม ${unposted} ใบที่ไม่มีรายการบัญชีที่อนุมัติแล้ว`}</Hint>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Kpi label={`ค่าใช้จ่ายออฟฟิศ (${expenses.length} รายการ)`} value={loading ? '...' : baht(cost)} />
+        <Kpi label={`ค่าใช้จ่ายออฟฟิศ (${count} รายการ)`} value={loading ? '...' : baht(cost)} />
         <Kpi label="ปันเข้าต้นทุนหน้างาน" value={baht(charged)} accent />
         <Kpi label="คงอยู่ที่ออฟฟิศ" value={baht(cost - charged)} />
       </div>
@@ -427,7 +426,7 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
           <SectionTitle icon={Wallet}>เงินเดือนรายคน · {thaiMonth(month)}</SectionTitle>
           <Button size="sm" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเงินเดือน</Button>
         </div>
-        <Hint>เงินเดือนแต่ละคนแบ่งเข้าหน้างานตาม % วันที่คนนั้นลงหน้างานในเดือนเดียวกัน เว้นว่าง = ไม่มีเงินเดือนเดือนนี้</Hint>
+        <Hint>เงินเดือนแต่ละคนแบ่งเข้าหน้างานตาม % วันที่คนนั้นลงหน้างานในเดือนเดียวกัน เว้นว่าง = ไม่มีเงินเดือนเดือนนี้ · ใช้ในรายงานต้นทุนเท่านั้น ไม่ลงบัญชี</Hint>
         <table className="w-full text-sm">
           <thead className="erp-thead">
             <tr><th className="px-3 py-2">ชื่อ-สกุล</th><th className="px-3 py-2">ลงหน้างาน</th><th className="px-3 py-2 w-40 text-right">เงินเดือน</th></tr>
@@ -484,7 +483,8 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
   )
 }
 
-// Posts one JV per project for the month: office cost share + salary share (office's own share is not moved).
+// Posts one JV per project for the month: its office cost share (office's own share is not moved).
+// Salaries are report only: payroll posts no journal, so there is no salary balance to move.
 function PostAllocationBar({ logs, logsReady, month, canPost }) {
   const [isPosted, setIsPosted] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -496,18 +496,9 @@ function PostAllocationBar({ logs, logsReady, month, canPost }) {
     if (!logsReady) return toast('ข้อมูลวันลงหน้างานยังโหลดไม่สำเร็จ จึงยังลงบัญชีไม่ได้ กดลองใหม่ก่อน', 'error')
     setBusy(true)
     try {
-      const [exp, sal] = await Promise.all([
-        supabase.from('expenses').select('project_id, status, is_asset, subtotal, total_amount').is('project_id', null)
-          .gte('expense_date', `${month}-01`).lt('expense_date', nextMonthStart(month)),
-        supabase.from('staff_salaries').select('staff_id, amount').eq('month', month),
-      ])
-      if (exp.error || sal.error) return toast(errorMessage(exp.error || sal.error), 'error')
-      const monthLogs = logs.filter((l) => l.month === month)
-      const entries = allocationEntries(
-        month,
-        allocateOfficeCost(officeCost(exp.data || []), monthLogs),
-        allocateSalaries(Object.fromEntries((sal.data || []).map((r) => [r.staff_id, r.amount])), monthLogs)
-      )
+      const { data, error } = await fetchOfficeExpenses(month)
+      if (error) return toast(errorMessage(error), 'error')
+      const entries = allocationEntries(month, allocateOfficeCost(officeCost(data).byAccount, logs.filter((l) => l.month === month)))
       if (await postModuleJvs(allocPrefix(month), entries, `ปันส่วนเดือน ${month}`)) refresh()
     } finally {
       setBusy(false)
@@ -525,7 +516,7 @@ function PostAllocationBar({ logs, logsReady, month, canPost }) {
           ลงบัญชีปันส่วน {thaiMonth(month)}
           <StatusBadge status={isPosted ? 'paid' : 'draft'} label={isPosted ? 'ลงบัญชีแล้ว' : 'ยังไม่ลงบัญชี'} />
         </div>
-        <div className="text-xs text-slate-500 dark:text-slate-400">ค่าใช้จ่ายออฟฟิศ Dr 5150-01 / Cr 5270-01 · เงินเดือน Dr 5120-01 / Cr 5210-01 แยกตามหน้างาน</div>
+        <div className="text-xs text-slate-500 dark:text-slate-400">ค่าใช้จ่ายออฟฟิศ Dr 5150-01 / Cr บัญชีที่ค่าใช้จ่ายแต่ละใบลงไว้ แยกตามหน้างาน</div>
       </div>
       <div className="ml-auto flex gap-2">
         <Button loading={busy} icon={<BookCheck className="h-4 w-4" />} onClick={post}>{isPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชีปันส่วน'}</Button>

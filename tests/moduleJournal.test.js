@@ -23,11 +23,17 @@ test('fleet: dated month end, grouped by project', () => {
   assert.equal(es[0].key, 'FLEET:2026-02:p1')
 })
 
-test('allocation: skips office share, merges office + salary per project', () => {
-  const es = allocationEntries('2026-12', [{ key: 'p1', amount: 100 }, { key: 'office', amount: 50 }], [{ key: 'p1', amount: 300 }, { key: 'p2', amount: 20 }])
-  assert.deepEqual(es.map((e) => [e.key, e.lines.length]), [['ALLOC:2026-12:p1', 4], ['ALLOC:2026-12:p2', 2]])
+test('allocation: skips office share, credits the accounts the cost was booked in', () => {
+  const es = allocationEntries('2026-12', [
+    { key: 'p1', amount: 100, accounts: { '5270-01': 70, '5110-01': 30 } },
+    { key: 'office', amount: 50, accounts: { '5270-01': 50 } },
+    { key: 'p2', amount: 0, accounts: { '5270-01': 0 } },
+  ])
+  assert.deepEqual(es.map((e) => e.key), ['ALLOC:2026-12:p1'])
+  assert.deepEqual(es[0].lines.filter((l) => l.credit).map((l) => [l.code, l.credit]).sort(), [['5110-01', 30], ['5270-01', 70]])
+  assert.ok(es[0].lines.filter((l) => l.debit).every((l) => l.code === JV_ACCOUNTS.officeAlloc))
   assert.ok(es.every(balanced))
-  assert.equal(entriesTotal(es), 420)
+  assert.equal(entriesTotal(es), 100)
 })
 
 test('retention: balanced recognition + one JV per payment', () => {
