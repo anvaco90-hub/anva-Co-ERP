@@ -212,9 +212,10 @@ export default function AssetManagementPage() {
     return [...known, ...saved.map((code) => ({ code, name: `${code} (ไม่มีในผังบัญชี)` }))]
   }, [coaAccounts, catAssetAcc, catDeprAcc, catAccumAcc])
 
-  // posted depreciation is worked out from these figures again on disposal, so they are locked (also in the DB, 207)
+  // posted depreciation is worked out from these figures again on disposal, so they are locked (also in the DB, 207 and 208)
   const editingAsset = editingAssetId && assets.find((a) => a.id === editingAssetId)
-  const figuresLocked = Boolean(editingAsset && assetPostings(editingAsset, postings).length)
+  const figuresLocked = Boolean(editingAsset && (editingAsset.disposal_journal_entry_id || assetPostings(editingAsset, postings).length))
+  const editingStatus = ASSET_STATUS[editingAsset?.status] || ASSET_STATUS.in_use
 
   const resetAssetForm = (mode = 'opening_balance') => {
     setEditingAssetId(null)
@@ -366,6 +367,7 @@ export default function AssetManagementPage() {
       brought_forward_date: hasBroughtForward ? broughtForwardDate : null,
       start_use_date: startUseDate,
       depreciate_enabled: depreciateEnabled,
+      status: editingStatus.value,
     },
     startUseDate || today,
     today
@@ -667,7 +669,7 @@ export default function AssetManagementPage() {
                       วันที่เริ่มใช้งาน: formatThaiDate(a.start_use_date || a.purchase_date),
                       ราคาซื้อ: Number(a.purchase_cost || 0),
                       มูลค่าทางบัญชี: calc.netBookValue,
-                      สถานะสินทรัพย์: a.status === 'disposed' ? 'จำหน่ายแล้ว' : a.status === 'inactive' ? 'ชำรุด/ตัดจำหน่าย' : 'ใช้งานอยู่',
+                      สถานะสินทรัพย์: (ASSET_STATUS[a.status] || ASSET_STATUS.in_use).label,
                     }
                   })
                   exportToCSV(`Assets_${today}`, rows)
@@ -1324,8 +1326,8 @@ export default function AssetManagementPage() {
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">{assetName || 'สินทรัพย์ใหม่'}</h3>
                   <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                    <span className="rounded-md bg-emerald-100 text-emerald-800 px-2 py-0.5 font-semibold">ใช้งานอยู่</span>
-                    <span>ระยะเวลาที่ใช้งาน: <strong>{calcMonthsUsed(startUseDate, today)} เดือน</strong></span>
+                    <StatusBadge status={editingStatus.tone} label={editingStatus.label} />
+                    <span>ระยะเวลาที่ใช้งาน: <strong>{calcMonthsUsed(startUseDate, editingAsset?.disposal_date || today)} เดือน</strong></span>
                   </div>
                 </div>
               </div>
@@ -1429,7 +1431,7 @@ export default function AssetManagementPage() {
                     </div>
                     {figuresLocked && (
                       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-800 flex items-center gap-1.5">
-                        <Lock className="h-3.5 w-3.5 shrink-0" /> ล็อกตัวเลขที่ใช้คิดค่าเสื่อมและบัญชี เพราะลงค่าเสื่อมราคาของสินทรัพย์นี้แล้ว ถ้าต้องแก้ ให้ยกเลิกงวดค่าเสื่อมก่อน
+                        <Lock className="h-3.5 w-3.5 shrink-0" /> {editingAsset.disposal_journal_entry_id ? 'ล็อกตัวเลขที่ใช้คิดค่าเสื่อมและบัญชี เพราะจำหน่ายสินทรัพย์นี้และลงบัญชีแล้ว ถ้าต้องแก้ ให้ยกเลิกการจำหน่ายก่อน' : 'ล็อกตัวเลขที่ใช้คิดค่าเสื่อมและบัญชี เพราะลงค่าเสื่อมราคาของสินทรัพย์นี้แล้ว ถ้าต้องแก้ ให้ยกเลิกงวดค่าเสื่อมก่อน'}
                       </div>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
