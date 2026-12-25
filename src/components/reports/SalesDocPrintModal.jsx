@@ -42,7 +42,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
   const [qtSupp, setQtSupp] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
   const q = chain?.quotation
   const bl = docType === 'BL' ? doc : chain?.billings?.find((b) => b.id === doc.billing_id || b.id === doc.invoice_id)
-  const title = printTitle(docType, doc, chain)
+  const title = printTitle(docType, doc)
   const no = docNo(docType, doc)
   const rawParty = chain ? partyOf(docType, doc, chain) : q || {}
   const pr = qtSupp.partyRecord || {}

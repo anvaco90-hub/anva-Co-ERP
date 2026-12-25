@@ -35,7 +35,7 @@ describe('VAT point', () => {
     })
     assert.deepEqual(docTitles('bl'), {
       bl: 'ใบแจ้งหนี้/ใบกำกับภาษี',
-      inv: 'ใบเสร็จรับเงิน',
+      inv: 'ใบกำกับภาษี/ใบเสร็จรับเงิน',
     })
   })
 
@@ -217,32 +217,18 @@ describe('installmentStatus legacy BL', () => {
 })
 
 describe('printTitle', () => {
-  const chain = { billings: [{ id: 'b1', vat_point: 'bl' }, { id: 'b2', vat_point: 'inv' }] }
-  it('BL follows its own vat_point', () => {
-    assert.equal(printTitle('BL', { vat_point: 'inv' }, chain), 'ใบแจ้งหนี้/ใบวางบิล')
-    assert.equal(printTitle('BL', { vat_point: 'bl' }, chain), 'ใบแจ้งหนี้/ใบกำกับภาษี')
+  it('BL follows its own vat_point; a legacy BL is a tax invoice', () => {
+    assert.equal(printTitle('BL', { vat_point: 'inv' }), 'ใบแจ้งหนี้/ใบวางบิล')
+    assert.equal(printTitle('BL', { vat_point: 'bl' }), 'ใบแจ้งหนี้/ใบกำกับภาษี')
+    assert.equal(printTitle('BL', { vat_point: 'inv', is_legacy: true }), 'ใบแจ้งหนี้/ใบกำกับภาษี')
   })
-  it('INV follows its BL vat_point', () => {
-    assert.equal(printTitle('INV', { billing_id: 'b1' }, chain), 'ใบเสร็จรับเงิน')
-    assert.equal(printTitle('INV', { billing_id: 'b2' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+  it('INV has the same title with or without a BL', () => {
+    assert.equal(printTitle('INV', { billing_id: 'b1' }), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+    assert.equal(printTitle('INV', { billing_id: null }), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
   })
-  it('cash INV (no BL) is a tax invoice: VAT is posted at the INV', () => {
-    assert.equal(printTitle('INV', { billing_id: null }, { billings: [] }), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
-  })
-  it('INV with billing not in chain never claims to be a tax invoice', () => {
-    assert.equal(printTitle('INV', { billing_id: 'zzz' }, chain), 'ใบเสร็จรับเงิน')
-  })
-  it('legacy BL (VAT already at BL) titles BL as tax invoice and its INV as receipt only', () => {
-    const legacy = { billings: [{ id: 'L', vat_point: 'inv', is_legacy: true }, { id: 'N', vat_point: null }] }
-    assert.equal(printTitle('BL', legacy.billings[0], legacy), 'ใบแจ้งหนี้/ใบกำกับภาษี')
-    assert.equal(printTitle('INV', { billing_id: 'L' }, legacy), 'ใบเสร็จรับเงิน')
-    assert.equal(printTitle('INV', { billing_id: 'N' }, legacy), 'ใบเสร็จรับเงิน')
-  })
-  it('CN ignores vat_point', () => {
-    assert.equal(printTitle('CN', { vat_point: 'bl' }, chain), 'ใบลดหนี้/ใบกำกับภาษี')
-  })
-  it('CN is fixed', () => {
-    assert.equal(printTitle('CN', {}, chain), 'ใบลดหนี้/ใบกำกับภาษี')
+  it('CN is fixed and ignores vat_point', () => {
+    assert.equal(printTitle('CN', {}), 'ใบลดหนี้/ใบกำกับภาษี')
+    assert.equal(printTitle('CN', { vat_point: 'bl' }), 'ใบลดหนี้/ใบกำกับภาษี')
   })
 })
 

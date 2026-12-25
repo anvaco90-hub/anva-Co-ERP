@@ -10,25 +10,24 @@ export function defaultVatPoint(quotationType) {
   return quotationType === 'product' ? 'bl' : 'inv'
 }
 
+/** INV has one title whatever the VAT point (owner's decision 2026-12-25); only the BL title follows it. */
 export function docTitles(vatPoint) {
-  return vatPoint === 'bl'
-    ? { bl: 'ใบแจ้งหนี้/ใบกำกับภาษี', inv: 'ใบเสร็จรับเงิน' }
-    : { bl: 'ใบแจ้งหนี้/ใบวางบิล', inv: 'ใบกำกับภาษี/ใบเสร็จรับเงิน' }
+  return {
+    bl: vatPoint === 'bl' ? 'ใบแจ้งหนี้/ใบกำกับภาษี' : 'ใบแจ้งหนี้/ใบวางบิล',
+    inv: 'ใบกำกับภาษี/ใบเสร็จรับเงิน',
+  }
 }
 
-/** Legacy / pre-feature BLs (or an unknown BL) posted VAT at BL: never title their INV a tax invoice. */
+/** Legacy / pre-feature BLs (or an unknown BL) posted VAT at BL. */
 export function effectiveVatPoint(billing) {
   return billing?.is_legacy || billing?.vat_point == null ? 'bl' : billing.vat_point
 }
 
-/** Printed title: BL by own vat_point, INV by its BL's vat_point, CN fixed. */
-export function printTitle(docType, doc, chain) {
+/** Printed title: BL by own vat_point, INV and CN fixed. */
+export function printTitle(docType, doc) {
   if (docType === 'CN') return 'ใบลดหนี้/ใบกำกับภาษี'
   if (docType === 'BL') return docTitles(effectiveVatPoint(doc)).bl
-  // cash sale INV (053): no BL, output VAT is posted by the INV itself
-  if (doc && doc.billing_id == null) return docTitles('inv').inv
-  const bl = chain?.billings?.find((b) => b.id === doc.billing_id)
-  return docTitles(effectiveVatPoint(bl)).inv
+  return docTitles().inv
 }
 
 /**

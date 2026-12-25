@@ -145,7 +145,7 @@ export default function SalesDocDetailPage({ docType }) {
   }
 
   const st = docStatus(doc)
-  const title = printTitle(docType, doc, chain)
+  const title = printTitle(docType, doc)
   const rawParty = partyOf(docType, doc, chain)
   const pr = qtDetails.partyRecord || {}
   const party = {
