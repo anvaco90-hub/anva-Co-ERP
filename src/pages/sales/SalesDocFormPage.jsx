@@ -18,7 +18,8 @@ import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentA
 import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
 import { normalizeName } from '../../lib/contactsUtils'
-import { NO_REFERENCE, buildDocHeader, computeDocTotals, emptyItem, referenceOptions, validateSalesDocForm } from '../../lib/salesDocForm'
+import { NO_REFERENCE, buildDocHeader, computeDocTotals, emptyItem, referenceOptions, validateSalesDocForm, zeroPriceWarning } from '../../lib/salesDocForm'
+import { confirmDialog } from '../../lib/confirmDialog'
 import { computeReceiptAmounts, defaultVatPoint, docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import {
   createBillingForInstallment,
@@ -296,6 +297,9 @@ export default function SalesDocFormPage({ docType }) {
       return
     }
     if (docType === 'CN') return setCnOpen(true)
+    // only typed lines: a referenced document takes its prices from the source
+    const zeroPrice = unreferenced ? zeroPriceWarning(form.items) : ''
+    if (zeroPrice && !(await confirmDialog(zeroPrice, { title: 'ราคาต่อหน่วยเป็น 0', confirmLabel: 'บันทึกต่อ', cancelLabel: 'กลับไปแก้' }))) return
 
     setSaving(true)
     try {

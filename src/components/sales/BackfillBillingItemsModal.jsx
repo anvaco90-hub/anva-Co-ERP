@@ -3,7 +3,8 @@ import { AlertCircle, CheckCircle2, FileText, Link2, Package, X } from 'lucide-r
 import SearchableSelect from '../SearchableSelect'
 import DocItemsEditor from './DocItemsEditor'
 import { baht } from '../../lib/projects'
-import { lineTotal } from '../../lib/salesDocForm'
+import { lineTotal, zeroPriceWarning } from '../../lib/salesDocForm'
+import { confirmDialog } from '../../lib/confirmDialog'
 import { backfillBillingItems } from '../../lib/salesDocumentsApi'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { round2 } from '../../lib/tax'
@@ -201,6 +202,8 @@ export default function BackfillBillingItemsModal({
     setError('')
     const payload = validateAndBuildItems()
     if (!payload) return
+    const zeroPrice = zeroPriceWarning(payload)
+    if (zeroPrice && !(await confirmDialog(zeroPrice, { title: 'ราคาต่อหน่วยเป็น 0', confirmLabel: 'บันทึกต่อ', cancelLabel: 'กลับไปแก้' }))) return
     setSaving(true)
     try {
       await backfillBillingItems({
