@@ -599,7 +599,7 @@ export default function SalesDocDetailPage({ docType }) {
           {displayDiscount > 0 && (
             <div className="flex justify-between text-rose-600 dark:text-rose-400">
               <span>ส่วนลดท้ายบิล:</span>
-              <span className="font-sans tabular-nums font-bold">- {baht(displayDiscount)} บาท</span>
+              <span className="font-sans tabular-nums font-bold">{baht(displayDiscount)} บาท</span>
             </div>
           )}
           <div className="flex justify-between text-slate-600 dark:text-slate-300">
@@ -609,14 +609,14 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex justify-between text-slate-600 dark:text-slate-300">
             <span>ภาษีมูลค่าเพิ่ม (VAT {displayTaxType === 'vat_exempt' ? 'ยกเว้น 0%' : `${Number(doc.vat_rate ?? 7)}%`}):</span>
             <span className="font-sans tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
-              {displayTaxType === 'vat_included' ? '' : '+ '}{baht(doc.vat_amount)} บาท
+              {baht(doc.vat_amount)} บาท
             </span>
           </div>
           <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
             <span>ยอดเงินรวมทั้งสิ้น (Grand Total):</span>
             <span className="font-sans tabular-nums text-lg">{baht(doc.total_amount)} บาท</span>
           </div>
-          {docType === 'INV' && Number(doc.wht_amount) > 0 && (
+          {Number(doc.wht_amount) > 0 && (
             <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
               <span>หักภาษี ณ ที่จ่าย ({Number(doc.wht_rate)}%):</span>
               <span className="font-sans tabular-nums font-bold">{baht(Number(doc.wht_amount))} บาท</span>
