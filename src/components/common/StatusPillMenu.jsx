@@ -2,10 +2,14 @@ import { useState, useRef, useEffect, useLayoutEffect, Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, Check } from 'lucide-react'
 import { STATUS_TONES } from './StatusBadge'
+import { toneFromClass } from '../../lib/statusTone'
 
-// meta: { label, Icon, tone } สีมาจาก StatusBadge · หรือส่ง chip เองถ้าหน้านั้นมีชุดสีเฉพาะ
+// meta: { label, Icon, tone } สีมาจาก StatusBadge · หรือส่ง pill / iconColor เองถ้าหน้านั้นมีชุดสีเฉพาะ
+const DOT_TEXT = { draft: 'text-slate-500', progress: 'text-sky-500', success: 'text-emerald-500', warning: 'text-amber-500', danger: 'text-rose-500' }
+const iconCls = (meta) => meta.iconColor ?? DOT_TEXT[meta.tone] ?? ''
+
 const Chip = ({ meta }) => (
-  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.chip ?? STATUS_TONES[meta.tone]?.badgeCls ?? 'bg-slate-100 dark:bg-slate-800'}`}>
+  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.chip ?? STATUS_TONES[meta.tone]?.badgeCls ?? 'bg-slate-100 dark:bg-slate-800'} ${meta.chip ? '' : iconCls(meta)}`}>
     <meta.Icon className="h-3.5 w-3.5" />
   </span>
 )
@@ -104,7 +108,7 @@ export default function StatusPillMenu({
       >
         {field
           ? <Chip meta={currentMeta} />
-          : <span className={`erp-dot ${STATUS_TONES[currentMeta.tone]?.dotCls}`} />}
+          : <span className={`erp-dot ${STATUS_TONES[currentMeta.tone ?? toneFromClass(currentMeta.pill)]?.dotCls}`} />}
         <span className={field ? 'flex-1 truncate' : undefined}>{currentMeta.label}</span>
         <ChevronDown className={field ? 'h-4 w-4 shrink-0 opacity-70' : 'h-3 w-3 opacity-70'} />
       </button>
