@@ -7,7 +7,8 @@ const between = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)))
 
 test('site log month is not deleted, nor posted, before the saved rows were loaded', () => {
   const src = read('accounting/SiteAllocationPage.jsx')
-  assert.match(between(src, 'const save = async', ".from('staff_site_logs').delete()"), /if \(!logsReady\) return/)
+  assert.match(between(src, 'const save = async', ".rpc('replace_site_logs'"), /if \(!logsReady\) return/)
+  assert.doesNotMatch(src, /from\('staff_site_logs'\)\s*\.(delete|insert)\(/) // 221: a failed insert after the delete lost the month
   assert.match(between(src, 'const post = async', 'postModuleJvs('), /if \(!logsReady\) return/)
   assert.match(src, /fetchAll\(\(\) => supabase\.from\('staff_site_logs'\)/) // over 1,000 rows the newest month was cut
 })

@@ -160,15 +160,12 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, logsReady, r
     if (Object.values(perPerson).some((d) => d > 31)) return toast('วันรวมของบางคนเกิน 31 วันในเดือนนี้', 'error')
     setSaving(true)
     try {
-      // shortcut: the month is replaced as a whole (not one transaction); move to an RPC if edited concurrently
-      const del = await supabase.from('staff_site_logs').delete().eq('month', month)
-      if (del.error) throw del.error
-      if (rows.length) {
-        const ins = await supabase.from('staff_site_logs').insert(
-          rows.map((r) => ({ staff_id: r.staff_id, month, project_id: r.project_id || null, days: Number(r.days), note: r.note.trim() || null }))
-        )
-        if (ins.error) throw ins.error
-      }
+      // 221: the month is replaced in one transaction
+      const { error } = await supabase.rpc('replace_site_logs', {
+        p_month: month,
+        p_rows: rows.map((r) => ({ staff_id: r.staff_id, project_id: r.project_id || null, days: Number(r.days), note: r.note.trim() || null })),
+      })
+      if (error) throw error
       toast(`บันทึกเดือน ${month} แล้ว`, 'success')
       reload()
     } catch (err) {
