@@ -89,7 +89,7 @@ export default function BOQDetail() {
     }
   }, [showMoreMenu])
 
-  const findLinkedQuotation = (boqRecord) => findLiveBoqQuotation(supabase, boqRecord).catch(() => null)
+  const findLinkedQuotation = (boqRecord) => findLiveBoqQuotation(supabase, boqRecord)
 
   const fetchDetail = async () => {
     setLoading(true)
@@ -157,7 +157,8 @@ export default function BOQDetail() {
       setBoq(boqData)
       setItems(enrichedItems)
 
-      const linkedQt = await findLinkedQuotation(boqData)
+      // the convert button looks again and stops on an error, so the page itself may open without this link
+      const linkedQt = await findLinkedQuotation(boqData).catch(() => null)
       setExistingQuotation(linkedQt)
     } catch (err) {
       console.error('Failed to load BOQ detail:', err)
@@ -200,7 +201,12 @@ export default function BOQDetail() {
       return
     }
 
-    const alreadyQ = await findLinkedQuotation(boq)
+    let alreadyQ
+    try {
+      alreadyQ = await findLinkedQuotation(boq)
+    } catch (err) {
+      return toast('ตรวจใบเสนอราคาเดิมไม่สำเร็จ ลองอีกครั้ง: ' + err.message, 'error')
+    }
     if (alreadyQ) {
       toast(`เอกสาร BOQ นี้มีใบเสนอราคาเลขที่ "${alreadyQ.quotation_no}" ในระบบอยู่แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาเดิม`)
       setExistingQuotation(alreadyQ)
@@ -249,6 +255,7 @@ export default function BOQDetail() {
 
       // หัวและรายการเข้าพร้อมกัน ล้มแล้วไม่เหลือใบเปล่า; spread ทั้งแถว: เลือกคัดลอกทีละช่องเคยทำให้หมวดและลำดับหาย
       const qData = await saveQuotation(supabase, {
+        boqId: boq.id,
         header: quotationPayload,
         items: itemRows.map((row) => ({ ...row, description: row.description || null })),
       })
@@ -269,7 +276,7 @@ export default function BOQDetail() {
       setShowConvertModal(false)
       navigate(`/quotations/${qData.id}`)
     } catch (err) {
-      toast('แปลงเป็นใบเสนอราคาไม่สำเร็จ: ' + err.message)
+      toast('แปลงเป็นใบเสนอราคาไม่สำเร็จ: ' + err.message, 'error')
     } finally {
       setConverting(false)
     }

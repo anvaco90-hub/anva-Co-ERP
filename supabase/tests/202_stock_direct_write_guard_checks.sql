@@ -10,11 +10,12 @@ begin
   if v_store is null or v_acc is null then raise exception 'SKIP: needs an active store user and an active accounting user'; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_store, 'role', 'authenticated')::text, true);
-  set local role authenticated;
+  -- since 215 a page cannot create stock directly, so the item and its lot are made as the owner, like an RPC
   insert into inventory_items (item_code, item_name, unit, qty_on_hand, avg_unit_cost)
     values ('CHECK-202', 'CHECK 202 ' || gen_random_uuid(), 'ชิ้น', 5, 10) returning id into v_item;
   insert into stock_lots (item_id, qty_received, qty_remaining, unit_cost) values (v_item, 5, 5, 10);
-  update inventory_items set avg_unit_cost = 11, unit = 'กล่อง' where id = v_item;
+  set local role authenticated;
+  update inventory_items set unit = 'กล่อง' where id = v_item;
   begin
     update inventory_items set qty_on_hand = 99 where id = v_item;
     raise exception 'FAIL 1: store changed qty_on_hand directly';

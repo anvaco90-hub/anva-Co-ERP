@@ -5,6 +5,7 @@ import { baht } from '../../lib/projects'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { loadErrorOf } from '../../lib/loadError'
 import { stockMovementsOf } from '../../lib/stockMovements'
+import { needsReorder } from '../../lib/lowStock'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
 import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
@@ -150,11 +151,11 @@ export default function InventoryReportModal({
       // กรองหมวดหมู่
       if (catFilter && it.category_id !== catFilter) return false
 
-      const isLow = Number(it.reorder_point) > 0 && Number(it.qty_on_hand) <= Number(it.reorder_point)
+      const isLow = needsReorder(it)
       const isOut = Number(it.qty_on_hand) <= 0
 
       // กรองโหมด Reorder
-      if (reportType === 'reorder' && !isLow && !isOut) return false
+      if (reportType === 'reorder' && (it.is_active === false || (!isLow && !isOut))) return false
 
       // กรองสถานะ
       if (statusFilter === 'in_stock' && Number(it.qty_on_hand) <= 0) return false
@@ -184,9 +185,7 @@ export default function InventoryReportModal({
     return filteredItems.reduce((s, i) => s + Number(movements[i.id]?.outQty || 0), 0)
   }, [filteredItems, movements])
 
-  const lowCount = filteredItems.filter(
-    (i) => Number(i.reorder_point) > 0 && Number(i.qty_on_hand) <= Number(i.reorder_point)
-  ).length
+  const lowCount = filteredItems.filter(needsReorder).length
 
   const outCount = filteredItems.filter((i) => Number(i.qty_on_hand) <= 0).length
 
@@ -489,7 +488,7 @@ export default function InventoryReportModal({
                     </tr>
                   ) : (
                     filteredItems.map((it, idx) => {
-                      const isLow = Number(it.reorder_point) > 0 && Number(it.qty_on_hand) <= Number(it.reorder_point)
+                      const isLow = needsReorder(it)
                       const isOut = Number(it.qty_on_hand) <= 0
                       const itemVal = Number(it.qty_on_hand || 0) * Number(it.avg_unit_cost || 0)
                       const itemMove = movements[it.id] || { inQty: 0, outQty: 0, adjQty: 0 }

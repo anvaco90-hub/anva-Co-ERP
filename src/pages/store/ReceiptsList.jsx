@@ -369,7 +369,6 @@ export default function ReceiptsList() {
       }
       setReceivingPo(null)
       loadData()
-      window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
     } catch (err) {
       console.error('Confirm goods receipt failed:', err)
       setReceiveModalError(err.message || 'บันทึกตรวจรับของไม่สำเร็จ')
@@ -523,7 +522,7 @@ export default function ReceiptsList() {
       <PageHeader
         icon={ArrowDownToLine}
         title="รับของเข้า (RI)"
-        subtitle="ล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง (ลงบัญชีเฉพาะการรับตาม PO)"
+        subtitle="ล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง (ลงบัญชีให้ทั้งสองแบบ)"
         actions={canEdit && (
           <Button size="sm" icon={showStockInForm ? <ChevronUp className="h-4 w-4" /> : <Plus className="h-4 w-4" />} onClick={() => setShowStockInForm(!showStockInForm)}>
             {showStockInForm ? 'ซ่อนแบบฟอร์ม' : 'รับวัสดุเข้าโดยตรง'}
@@ -629,7 +628,6 @@ export default function ReceiptsList() {
               <CurrencyInput
                 value={unitPrice}
                 onChange={setUnitPrice}
-                maxDecimals={4}
                 showScaleHelper={false}
                 ariaLabel="ราคาต่อหน่วย"
                 className="h-[38px]"

@@ -1,6 +1,6 @@
 -- Checks for migration 217. Run in the SQL Editor after 217. Needs one active accounting user.
 -- Expected result: ERROR "OK: all 217 checks passed". Any other message is what failed. Always rolls back.
--- It replaces 214_post_asset_depreciation_checks.sql, which calls the signature that 217 drops.
+-- It replaces the check file of 214 (deleted), which called the signature that 217 drops.
 do $$
 declare
   v_acc uuid := (select id from public.profiles where role = 'accounting' and is_active limit 1);

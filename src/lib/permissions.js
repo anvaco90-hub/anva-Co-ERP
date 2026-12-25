@@ -35,5 +35,14 @@ export function requireWrite(role, module) {
   return ok
 }
 
+export const PURCHASING_PO_ONLY_MESSAGE = 'ฝ่ายจัดซื้อบันทึกได้เฉพาะค่าใช้จ่ายที่สร้างจาก PO'
+
+/** An expense without a PO: purchasing is refused by the database too (expense_check_role, migration 058). */
+export function requireExpenseWithoutPo(role) {
+  if (role !== 'purchasing') return requireWrite(role, 'expenses')
+  toast(PURCHASING_PO_ONLY_MESSAGE, 'error')
+  return false
+}
+
 export const errorMessage = (err) =>
   err?.code === '42501' ? DENIED_MESSAGE : (err?.message ?? String(err))

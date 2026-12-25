@@ -19,6 +19,7 @@ import TableSortFilter from '../../components/TableSortFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import { discardFile } from '../../lib/files'
 import { createItemWithOpening } from '../../lib/openingLot'
+import { needsReorder } from '../../lib/lowStock'
 import { localToday } from '../../lib/dates'
 import { costLocked, costPatch } from '../../lib/itemCost'
 import { nextItemCode } from '../../lib/nextItemCode'
@@ -79,11 +80,7 @@ const STOCK_SORT_OPTIONS = [
   { value: 'cost_desc', label: 'ต้นทุนเฉลี่ย (มาก  น้อย)' },
 ]
 
-const isLow = (item) => {
-  const q = Number(item.qty_on_hand || 0)
-  const rop = Number(item.reorder_point || 0)
-  return q > 0 && q <= rop
-}
+const isLow = (item) => needsReorder(item) && Number(item.qty_on_hand) > 0
 
 const isOut = (item) => Number(item.qty_on_hand || 0) <= 0
 
@@ -824,7 +821,6 @@ export default function ItemsMaster() {
                     setNewItem({ ...newItem, avg_unit_cost: v })
                     if (errors.avg_unit_cost) setErrors((prev) => ({ ...prev, avg_unit_cost: '' }))
                   }}
-                  maxDecimals={4}
                   showScaleHelper={false}
                   ariaLabel="ต้นทุน/หน่วย"
                   className={fieldErrorClass(errors.avg_unit_cost, 'h-[38px]')}
@@ -1134,10 +1130,7 @@ export default function ItemsMaster() {
                 emptyText={loadError ? 'โหลดรายการวัสดุไม่สำเร็จ' : 'ไม่พบรายการวัสดุตรงตามเงื่อนไขค้นหา'}
               >
                 {paginatedItems.map((it) => {
-                  const isLow =
-                    Number(it.reorder_point) > 0 &&
-                    Number(it.qty_on_hand) <= Number(it.reorder_point) &&
-                    Number(it.qty_on_hand) > 0
+                  const itemLow = isLow(it)
                   const isOut = Number(it.qty_on_hand) <= 0
                   const catObj = cats.find((c) => c.id === it.category_id)
                   const ts = it.updated_at || it.created_at
@@ -1196,7 +1189,7 @@ export default function ItemsMaster() {
                             className={`font-bold text-sm ${
                               isOut
                                 ? 'text-rose-600 dark:text-rose-400 font-black'
-                                : isLow
+                                : itemLow
                                 ? 'text-amber-600 dark:text-amber-400'
                                 : 'text-slate-900 dark:text-slate-100'
                             }`}
@@ -1205,7 +1198,7 @@ export default function ItemsMaster() {
                           </span>
                           {isOut ? (
                             <StatusBadge group="danger" label="หมด" />
-                          ) : isLow ? (
+                          ) : itemLow ? (
                             <StatusBadge group="warning" label="ใกล้หมด" />
                           ) : null}
                         </div>
@@ -1353,10 +1346,6 @@ export default function ItemsMaster() {
         /* การ์ดวัสดุ (Engineering Grid View) */
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {paginatedItems.map((it) => {
-            const isLow =
-              Number(it.reorder_point) > 0 &&
-              Number(it.qty_on_hand) <= Number(it.reorder_point) &&
-              Number(it.qty_on_hand) > 0
             const isOut = Number(it.qty_on_hand) <= 0
             const catObj = cats.find((c) => c.id === it.category_id)
 
@@ -1775,7 +1764,6 @@ export default function ItemsMaster() {
                   <CurrencyInput
                     value={editForm.avg_unit_cost}
                     onChange={(v) => setEditForm({ ...editForm, avg_unit_cost: v })}
-                    maxDecimals={4}
                     showScaleHelper={false}
                     ariaLabel="ต้นทุน/หน่วย"
                     className="h-[38px]"

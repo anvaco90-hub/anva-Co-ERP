@@ -143,7 +143,6 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       <CurrencyInput
                         ariaLabel={`ราคาต่อหน่วยรายการที่ ${i + 1}`}
                         showScaleHelper={false}
-                        maxDecimals={4}
                         value={it.unit_price}
                         onChange={(v) => update(i, 'unit_price', v)}
                         className={fieldErrorClass(err(i, 'unit_price'), '')}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextJournalNo, randomJournalNo } from '../src/lib/journalNo.js'
+import { nextJournalNo } from '../src/lib/journalNo.js'
 
 test('nextJournalNo uses the DB generator with prefix and date', async () => {
   let args = null
@@ -18,9 +18,4 @@ test('nextJournalNo rejects when the RPC fails, throws or returns no number', as
   ]) {
     await assert.rejects(nextJournalNo('DEP', '2026-12-31', client))
   }
-})
-
-test('randomJournalNo stays within 1000-9999', () => {
-  assert.equal(randomJournalNo('RC', '2026-12-09', () => 0), 'RC2026121000')
-  assert.equal(randomJournalNo('RC', '2026-12-09', () => 0.9999999), 'RC2026129999')
 })

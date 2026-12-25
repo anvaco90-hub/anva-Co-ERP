@@ -473,7 +473,7 @@ export default function InternalExpensesPage() {
 
             <button
               type="button"
-              onClick={() => setShowCategoryModal(true)}
+              onClick={() => requireWrite(profile?.role, 'expenses') && setShowCategoryModal(true)}
               className="rounded-full px-3 py-1 text-sm font-semibold border border-dashed border-amber-400 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer inline-flex items-center gap-1"
             >
               <Plus className="h-3.5 w-3.5" />

@@ -43,6 +43,7 @@ export async function executePoGoodsReceipt({
     p_items: receiveItems,
   })
   if (rpcErr) throw rpcErr
+  globalThis.window?.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts on every page that receives goods
 
   // confirm_goods_receipt posts stock, JV, INPUT_VAT and AP in one DB transaction (post_goods_receipt_accounting_and_ap); no client writer
   return { ok: true, grnId: rpcGrnId || null, grnNo: null, accountingError: null }

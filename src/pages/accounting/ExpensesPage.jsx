@@ -66,7 +66,7 @@ import {
   parseBillCsv,
 } from '../../lib/expenseFormUtils'
 import { useAuth } from '../../context/AuthContext'
-import { requireWrite } from '../../lib/permissions'
+import { requireExpenseWithoutPo, requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import StatusBadge, { STATUS_TONES } from '../../components/common/StatusBadge'
@@ -597,7 +597,7 @@ export default function ExpensesPage() {
         title="ค่าใช้จ่าย (EXP)"
         subtitle="บันทึกค่าใช้จ่ายหน้างานและสำนักงาน แหล่งเงินบริษัท และการคืนเงินสำรองจ่าย"
         actions={<>
-          <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => requireWrite(profile?.role, 'expenses') && setShowImportModal(true)}>นำเข้าบิลและใบเสร็จ</Button>
+          <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => requireExpenseWithoutPo(profile?.role) && setShowImportModal(true)}>นำเข้าบิลและใบเสร็จ</Button>
           <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} tooltip="พิมพ์รายงานค่าใช้จ่ายตามตัวกรองปัจจุบัน" onClick={handlePrintExpensesReport}>พิมพ์รายงาน (PDF)</Button>
           <div className="relative">
             <div className="inline-flex h-8 rounded-lg shadow-2xs overflow-hidden">

@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'rea
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { costLocked, costPatch } from '../../lib/itemCost'
+import { needsReorder } from '../../lib/lowStock'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
@@ -167,7 +168,7 @@ export default function StockList() {
           updated_at: nowIso,
         })
         .eq('id', selectedDetailItem.id)
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
+        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
         .single()
 
       if (updErr) throw updErr
@@ -207,7 +208,7 @@ export default function StockList() {
       fetchAll(() => supabase
         .from('inventory_items')
         .select(
-          'id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)'
+          'id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)'
         )
         .order('item_code')
         .order('item_name')),
@@ -244,10 +245,7 @@ export default function StockList() {
     loadData()
   }, [loadData])
 
-  const isLow = (i) =>
-    Number(i?.reorder_point) > 0 &&
-    Number(i?.qty_on_hand) <= Number(i?.reorder_point) &&
-    Number(i?.qty_on_hand) > 0
+  const isLow = (i) => needsReorder(i) && Number(i.qty_on_hand) > 0
   const isOut = (i) => Number(i?.qty_on_hand) <= 0
 
   // กรองหมวดหมู่ตามคำค้นหาหมวดหมู่ (Search Categories)
@@ -1111,7 +1109,6 @@ export default function StockList() {
                       <CurrencyInput
                         value={detailEditForm.avg_unit_cost}
                         onChange={(v) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: v })}
-                        maxDecimals={4}
                         showScaleHelper={false}
                         ariaLabel="ราคาเฉลี่ย / ต้นทุน"
                         className="h-9"

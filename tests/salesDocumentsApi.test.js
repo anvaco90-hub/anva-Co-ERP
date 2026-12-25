@@ -14,6 +14,7 @@ import {
   fetchReferenceCandidates,
   isSummaryInstallmentLine,
   backfillBillingItems,
+  resolveBillingParties,
 } from '../src/lib/salesDocumentsApi.js'
 
 // Chainable thenable fake: records calls, resolves to config[table] (reads) or the inserted row.
@@ -556,5 +557,13 @@ describe('fetchReferenceCandidates paging', () => {
       },
     }
     assert.equal((await fetchReferenceCandidates('CN', c)).length, 1003)
+  })
+})
+
+describe('resolveBillingParties', () => {
+  it('stops when the customer list cannot be read, instead of billing nobody', async () => {
+    const down = { data: null, error: { message: 'network down' } }
+    const client = fakeClient({ contacts: down, customers: down })
+    await assert.rejects(resolveBillingParties({ customer_name: 'A' }, client), /network down/)
   })
 })

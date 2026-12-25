@@ -43,6 +43,9 @@ union all select '1 migration', '203 timezone Bangkok', (current_setting('timezo
 union all select '1 migration', '204 office supplies account', exists (select 1 from pg_proc where proname = '_finalize_stock_issue_posting' and prosrc like '%office-account-204%')::text
 union all select '1 migration', '206 disposal with invoice', exists (select 1 from pg_proc where proname = 'dispose_asset' and prosrc like '%invoice-206%')::text
 union all select '1 migration', '208 asset guard fixes', exists (select 1 from pg_proc where proname = 'company_assets_posted_figures_guard' and prosrc like '%old.disposal_journal_entry_id is not null%')::text
+union all select '1 migration', '218 stock value leftover', (select count(*) = 6 from pg_proc where prosrc like '%stock-value-218%')::text
+union all select '1 migration', '219 cancel and numbering fixes', (select count(*) = 5 from pg_proc where prosrc like '%cancel-fixes-219%')::text
+union all select '1 migration', '220 closed data guards', (select count(*) = 7 from pg_trigger where tgname = 'trg_closed_data_guard')::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

@@ -291,7 +291,8 @@ export default function ProjectDetail() {
   const totalBudget = sheet.budget;
   const budgetFromItemsOnly = !(Number(project?.budget_total) > 0) && sheet.budget > 0;
   const allocatedBudget = items.reduce((s, i) => s + Number(i.budgeted_amount || 0), 0);
-  const poTotalSpent = sheet.sources.po + sheet.sources.stockIn;
+  const poTotalSpent = sheet.sources.po;
+  const stockInTotal = sheet.sources.stockIn;
   const expTotalSpent = sheet.sources.expense;
   const siteTotalSpent = sheet.sources.fleet + sheet.sources.labor + sheet.sources.retention + sheet.sources.payroll;
   const { netStoreCost, netStoreDelta, issuedTotal: storeIssuedTotal, returnedTotal: storeReturnedTotal, transferredOut: storeTransferredOut } = sheet.store;
@@ -688,7 +689,7 @@ export default function ProjectDetail() {
           <Figure label="วางบิลแล้ว (ก่อน VAT)" value={baht(billedTotal)} note={`รับเงินแล้ว ${baht(collectedTotal)}`} />
         </div>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          ใช้จริงมาจาก: PO {baht(poTotalSpent)} · ค่าใช้จ่าย {baht(expTotalSpent)} · สโตร์ {signedStore} · หน้างาน {baht(siteTotalSpent)}
+          ใช้จริงมาจาก: PO {baht(poTotalSpent)}{stockInTotal > 0 && ` · รับเข้าสโตร์ตรง ${baht(stockInTotal)}`} · ค่าใช้จ่าย {baht(expTotalSpent)} · สโตร์ {signedStore} · หน้างาน {baht(siteTotalSpent)}
           {(pendingPo > 0 || pendingExp > 0) && (
             <span className="text-amber-700 dark:text-amber-400">
               {" "}| ในยอดนี้ค้าง: {[pendingPo > 0 && `PO ยังรับของไม่ครบ ${baht(pendingPo)}`, pendingExp > 0 && `ค่าใช้จ่ายยังไม่จ่าย ${baht(pendingExp)}`].filter(Boolean).join(" · ")}

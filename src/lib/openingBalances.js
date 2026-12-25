@@ -18,6 +18,10 @@ export const createApOpening = (ap, client = defaultSupabase) =>
     p_amount: ap.amount,
   })
 
+/** Migration 219. Refused while the opening payable still has a live payment. */
+export const cancelApOpening = (apId, reason, client = defaultSupabase) =>
+  call(client, 'cancel_ap_opening', { p_ap_id: apId, p_reason: reason })
+
 /** Returns the journal number. */
 export const createOpeningJournal = (jv, client = defaultSupabase) =>
   call(client, 'create_opening_journal', {

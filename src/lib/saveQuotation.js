@@ -4,15 +4,17 @@ const LINK_NAMES = { customer_id: 'ลูกค้า', project_id: 'โคร�
 
 /**
  * Saves a quotation header and its items in one transaction (RPC save_quotation_with_items, 213 and 217).
- * items omitted = leave the stored items alone. Returns { id, quotation_no, updated_at }, plus `warning` when a link had to be dropped.
+ * items omitted = leave the stored items alone. boqId = convert that BOQ: refused when it already has a live quotation (220). Returns { id, quotation_no, updated_at }, plus `warning` when a link had to be dropped.
  */
-export async function saveQuotation(client, { id = null, header, items = null, expectedUpdatedAt = null, expectedStatus = null }) {
+export async function saveQuotation(client, { id = null, header, items = null, expectedUpdatedAt = null, expectedStatus = null, boqId = null }) {
   // on an edit the database only compares this status (217); it never writes it
   let head = expectedStatus ? { ...header, status: expectedStatus } : { ...header }
   let rows = items
   const dropped = []
   for (let attempt = 0; attempt < 8; attempt++) {
-    const { data, error } = await client.rpc('save_quotation_with_items', { p_id: id, p_header: head, p_items: rows, p_expected_updated_at: expectedUpdatedAt })
+    const { data, error } = boqId
+      ? await client.rpc('convert_boq_to_quotation', { p_boq_id: boqId, p_header: head, p_items: rows })
+      : await client.rpc('save_quotation_with_items', { p_id: id, p_header: head, p_items: rows, p_expected_updated_at: expectedUpdatedAt })
     if (!error) {
       if (!dropped.length) return data
       return { ...data, warning: `บันทึกแล้ว แต่ไม่ได้ผูก${dropped.map((k) => LINK_NAMES[k]).join(', ')} เพราะไม่พบข้อมูลในระบบ กรุณาเลือกใหม่แล้วบันทึกอีกครั้ง` }

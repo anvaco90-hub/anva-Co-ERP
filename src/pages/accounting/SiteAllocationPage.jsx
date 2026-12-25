@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, Save, MapPin, Calendar, ClipboardList, Users, PieChart, Building2, Wallet, BookCheck, ChevronRight, Info } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
@@ -64,18 +64,20 @@ export default function SiteAllocationPage() {
   const [logs, setLogs] = useState([])
   const [month, setMonth] = useState(() => localToday().slice(0, 7))
   const [loadError, setLoadError] = useState('')
+  const [logsReady, setLogsReady] = useState(false) // saving replaces the whole month, so it needs the saved rows on screen first
 
   const load = useCallback(async () => {
     const [s, p, l] = await Promise.all([
       supabase.from('site_staff').select('*').order('name'),
       supabase.from('projects').select('id, project_code, project_name').order('project_name'),
-      supabase.from('staff_site_logs').select('*').order('month'),
+      fetchAll(() => supabase.from('staff_site_logs').select('*').order('month')),
     ])
     const err = s.error || l.error
     setLoadError(err ? `${loadErrorOf({ error: err })} (รัน migration 109 แล้วหรือยัง)` : loadErrorOf(p))
     setStaff(s.data || [])
     setProjects(p.data || [])
     setLogs(l.data || [])
+    setLogsReady(!err)
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -115,16 +117,16 @@ export default function SiteAllocationPage() {
           <div className="text-slate-500 dark:text-slate-400">กำลังทำงานกับเดือน <span className="font-semibold text-slate-900 dark:text-slate-100">{thaiMonth(month)}</span></div>
         </div>
       )}
-      {tab === 'log' && <LogTab {...{ staff, projects, logs, month, setMonth, canWrite, reload: load }} />}
+      {tab === 'log' && <LogTab {...{ staff, projects, logs, month, setMonth, canWrite, logsReady, reload: load }} />}
       {tab === 'report' && <ReportTab {...{ staff, logs, siteName }} />}
-      {(tab === 'alloc' || tab === 'salary') && <PostAllocationBar {...{ logs, month, canPost: () => requireWrite(profile?.role, 'accounting') }} />}
+      {(tab === 'alloc' || tab === 'salary') && <PostAllocationBar {...{ logs, logsReady, month, canPost: () => requireWrite(profile?.role, 'accounting') }} />}
       {tab === 'alloc' && <AllocTab {...{ logs, month, setMonth, siteName }} />}
       {tab === 'salary' && <SalaryTab {...{ staff, logs, month, setMonth, siteName, canWrite }} />}
     </div>
   )
 }
 
-function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
+function LogTab({ staff, projects, logs, month, setMonth, canWrite, logsReady, reload }) {
   const [rows, setRows] = useState([])
   const [newName, setNewName] = useState('')
   const [newDiv, setNewDiv] = useState('โยธา')
@@ -151,6 +153,7 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
 
   const save = async () => {
     if (!canWrite()) return
+    if (!logsReady) return toast('ข้อมูลเดิมยังโหลดไม่สำเร็จ จึงยังบันทึกไม่ได้ กดลองใหม่ก่อน', 'error')
     if (rows.some((r) => !r.staff_id || !(Number(r.days) > 0) || Number(r.days) > 31)) return toast('ทุกแถวต้องมีชื่อ และจำนวนวัน 0-31', 'error')
     const perPerson = {}
     for (const r of rows) perPerson[r.staff_id] = (perPerson[r.staff_id] || 0) + Number(r.days)
@@ -184,7 +187,7 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
             <Button variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setRows((rs) => [...rs, { staff_id: rs.at(-1)?.staff_id || '', project_id: '', days: '', note: '' }])}>
               เพิ่มแถว
             </Button>
-            <Button size="sm" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเดือนนี้</Button>
+            <Button size="sm" loading={saving} disabled={!logsReady} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเดือนนี้</Button>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-3">
@@ -482,7 +485,7 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
 }
 
 // Posts one JV per project for the month: office cost share + salary share (office's own share is not moved).
-function PostAllocationBar({ logs, month, canPost }) {
+function PostAllocationBar({ logs, logsReady, month, canPost }) {
   const [isPosted, setIsPosted] = useState(false)
   const [busy, setBusy] = useState(false)
   const refresh = useCallback(() => postedKeys(allocPrefix(month)).then((k) => setIsPosted(k.size > 0)), [month])
@@ -490,6 +493,7 @@ function PostAllocationBar({ logs, month, canPost }) {
 
   const post = async () => {
     if (!canPost()) return
+    if (!logsReady) return toast('ข้อมูลวันลงหน้างานยังโหลดไม่สำเร็จ จึงยังลงบัญชีไม่ได้ กดลองใหม่ก่อน', 'error')
     setBusy(true)
     try {
       const [exp, sal] = await Promise.all([

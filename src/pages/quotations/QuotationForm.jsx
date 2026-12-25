@@ -890,7 +890,10 @@ export default function QuotationForm() {
     // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่ (รายเก่าที่ยังไม่อยู่ในสมุดรายชื่อก็เพิ่มให้ครบ)
     let resolvedCustomerId = null
     if (matchedCust?.contactId) {
-      resolvedCustomerId = await ensureLegacyCustomerId(matchedCust).catch(() => null)
+      resolvedCustomerId = await ensureLegacyCustomerId(matchedCust).catch((err) => {
+        toast(`บันทึกใบเสนอราคาได้ แต่ยังไม่ผูกกับทะเบียนลูกค้า: ${err.message}`, 'error')
+        return null
+      })
     } else {
       const created = await ensureCustomerByName(customerName, {
         address: customerAddress,
@@ -1628,7 +1631,6 @@ export default function QuotationForm() {
                         <CurrencyInput
                           ariaLabel={`ต้นทุนต่อหน่วย รายการ ${idx + 1}`}
                           showScaleHelper={false}
-                          maxDecimals={4}
                           className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.base_cost}
                           onChange={(v) => updItem(idx, 'base_cost', v)}
@@ -1682,7 +1684,6 @@ export default function QuotationForm() {
                         <CurrencyInput
                           ariaLabel={`ราคาต่อหน่วย รายการ ${idx + 1}`}
                           showScaleHelper={false}
-                          maxDecimals={4}
                           className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.unit_price}
                           onChange={(v) => updItem(idx, 'unit_price', v)}

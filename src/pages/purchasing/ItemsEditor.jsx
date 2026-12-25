@@ -136,7 +136,6 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
               <div>
                 <CurrencyInput
                   className={fieldErrorClass(priceEmpty, 'h-[38px]')}
-                  maxDecimals={4}
                   showScaleHelper={false}
                   placeholder={priceLabel}
                   ariaLabel={priceLabel}
