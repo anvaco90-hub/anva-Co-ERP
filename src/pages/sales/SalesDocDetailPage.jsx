@@ -246,7 +246,7 @@ export default function SalesDocDetailPage({ docType }) {
           {chain.quotation ? (
             <ChainChip to={`/quotations/${chain.quotation.id}`} label={chain.quotation.quotation_no} />
           ) : (
-            <span className="rounded border border-slate-300 dark:border-slate-700 px-1.5 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">ออกตรง</span>
+            <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">ออกตรง</span>
           )}
         </ChainGroup>
         {chain.billings.length > 0 && (
@@ -279,7 +279,7 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">ข้อมูลลูกค้าและโครงการที่เกี่ยวข้อง</h2>
             {displaySaleType && (
-              <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300">
                 {saleTypeLabel(displaySaleType)}
               </span>
             )}

@@ -441,7 +441,7 @@ export default function StockList() {
           >
             <span>ทั้งหมด</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-xs ${cat === '' ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+              className={`rounded-full px-1.5 py-0.2 text-xs ${cat === '' ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                 }`}
             >
               {items.length}
@@ -464,7 +464,7 @@ export default function StockList() {
               >
                 <span>{c.name}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-xs ${isSelected ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                  className={`rounded-full px-1.5 py-0.2 text-xs ${isSelected ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                     }`}
                 >
                   {count}

@@ -53,17 +53,17 @@ import TableState from '../../components/common/TableState'
 function getCategoryBadgeCls(key) {
   switch (key) {
     case 'utilities':
-      return 'bg-sky-50 text-sky-700 border-sky-200'
+      return 'bg-sky-50 text-sky-700'
     case 'repair':
-      return 'bg-orange-50 text-orange-700 border-orange-200'
+      return 'bg-orange-50 text-orange-700'
     case 'travel':
-      return 'bg-amber-50 text-amber-700 border-amber-200'
+      return 'bg-amber-50 text-amber-700'
     case 'fees':
-      return 'bg-indigo-50 text-indigo-700 border-indigo-200'
+      return 'bg-indigo-50 text-indigo-700'
     case 'office':
-      return 'bg-slate-100 text-slate-700 border-slate-200'
+      return 'bg-slate-100 text-slate-700'
     default:
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      return 'bg-emerald-50 text-emerald-700'
   }
 }
 
@@ -524,7 +524,7 @@ export default function InternalExpensesPage() {
                       </td>
                       <td className="py-1.5 px-2 whitespace-nowrap tabular-nums">{formatThaiDate(row.expense_date)}</td>
                       <td className="py-1.5 px-2 whitespace-nowrap">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${getCategoryBadgeCls(row.categoryKey)}`}>
+                        <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${getCategoryBadgeCls(row.categoryKey)}`}>
                           {getCategoryLabel(row.categoryKey)}
                         </span>
                       </td>

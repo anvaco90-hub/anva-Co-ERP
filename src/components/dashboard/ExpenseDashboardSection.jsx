@@ -586,7 +586,7 @@ export default function ExpenseDashboardSection({
               }`}
             >
               <span>ครบกำหนด / ค้างชำระ</span>
-              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-xs font-semibold tabular-nums leading-none ${todoTab === 'due' ? 'bg-white/20 text-white border-white/30' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-xs font-semibold tabular-nums leading-none ${todoTab === 'due' ? 'border-transparent bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                 {dueTodos.length}
               </span>
             </button>
@@ -601,7 +601,7 @@ export default function ExpenseDashboardSection({
               }`}
             >
               <span>รออนุมัติ / คืนเงินสำรองจ่าย</span>
-              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-xs font-semibold tabular-nums leading-none ${todoTab === 'approval' ? 'bg-white/20 text-white border-white/30' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-xs font-semibold tabular-nums leading-none ${todoTab === 'approval' ? 'border-transparent bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                 {approvalTodos.length}
               </span>
             </button>
@@ -616,7 +616,7 @@ export default function ExpenseDashboardSection({
               }`}
             >
               <span>ยังไม่ระบุใบกำกับภาษี</span>
-              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-xs font-semibold tabular-nums leading-none ${todoTab === 'missing_tax' ? 'bg-white/20 text-white border-white/30' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-xs font-semibold tabular-nums leading-none ${todoTab === 'missing_tax' ? 'border-transparent bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                 {missingTaxTodos.length}
               </span>
             </button>

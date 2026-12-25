@@ -172,7 +172,7 @@ export default function ExpenseDetailPage() {
               <span className="text-slate-300 dark:text-slate-700">•</span>
               <h1 className="font-mono text-xl font-black text-slate-900 dark:text-white leading-tight">{e.expense_no}</h1>
               <StatusBadge group={PAY_GROUP[payStatus] || 'draft'} label={payStatus} />
-              {e.is_legacy && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
+              {e.is_legacy && <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
             </div>
             {cancelled && e.cancel_reason && <p className="mt-0.5 text-xs text-rose-600">เหตุผลที่ยกเลิก: {e.cancel_reason}</p>}
             {!e.is_legacy && !cancelled && readOnly && (

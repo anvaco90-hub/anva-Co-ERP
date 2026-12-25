@@ -982,7 +982,7 @@ export default function ItemsMaster() {
             <span
               className={`rounded-full px-1.5 py-0.2 text-xs font-bold ${
                 selectedCatFilter === 'all'
-                  ? 'bg-white/20 text-white dark:bg-black/20 dark:text-slate-950'
+                  ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
             >
@@ -1009,7 +1009,7 @@ export default function ItemsMaster() {
                 <span
                   className={`rounded-full px-1.5 py-0.2 text-xs font-bold ${
                     isSelected
-                      ? 'bg-white/20 text-white dark:bg-black/20 dark:text-slate-950'
+                      ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                   }`}
                 >
@@ -1468,7 +1468,7 @@ export default function ItemsMaster() {
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
             ทั้งหมด {cats.length} หมวดหมู่
           </span>
         </div>

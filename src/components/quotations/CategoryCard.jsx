@@ -9,7 +9,7 @@ export default function CategoryCard({ no, name, count, total, leading = null, o
         {leading}
         <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-600 font-mono text-sm font-black text-white">{no}</span>
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{name}</h3>
-        <span className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-sm text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
+        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-400">
           {count} รายการ
         </span>
         <span className="ml-auto text-sm text-slate-500 dark:text-slate-400">

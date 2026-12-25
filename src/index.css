@@ -406,6 +406,11 @@ html.dark .text-green-950 {
   color: #6CCB9F !important;
 }
 
+/* ปุ่ม/ป้ายพื้นสีหลัก: โหมดมืดสีหลักสว่างขึ้น ตัวขาวจึงกลืน (contrast ~2.7) ใช้ตัวเข้มแบบเดียวกับ dark:text-slate-950 */
+html.dark .bg-\[var\(--primary\)\].text-white {
+  color: #020617;
+}
+
 html.dark .text-amber-700,
 html.dark .text-amber-800,
 html.dark .text-amber-900,

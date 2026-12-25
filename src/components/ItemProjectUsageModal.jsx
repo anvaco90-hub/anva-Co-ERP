@@ -167,7 +167,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           {/* ปฏิทินเลือกวันที่เริ่มต้น - สิ้นสุด */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
               <Calendar className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
               <input
                 type="date"

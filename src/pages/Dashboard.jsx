@@ -1381,7 +1381,7 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <span className="text-xs font-semibold px-3 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
               {recentDocuments.length} รายการ
             </span>
 
@@ -1436,7 +1436,7 @@ export default function Dashboard() {
               >
                 <span>ค้างรับ (AR)</span>
                 {arInvoicesCount > 0 && (
-                  <span className={`px-1.5 py-0.2 rounded-full text-xs font-black ${recentDocTab === 'receivables' ? 'bg-white text-amber-800 dark:bg-slate-900' : 'bg-amber-200 text-amber-900'
+                  <span className={`px-1.5 py-0.2 rounded-full text-xs font-black ${recentDocTab === 'receivables' ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-amber-200 text-amber-900 dark:bg-amber-950'
                     }`}>
                     {arInvoicesCount}
                   </span>

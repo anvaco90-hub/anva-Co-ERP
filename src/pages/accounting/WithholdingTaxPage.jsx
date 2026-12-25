@@ -520,7 +520,7 @@ export default function WithholdingTaxPage() {
                       {row.edit_note && (
                         <div
                           title={row.edit_note}
-                          className={`mt-1 ml-1 inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${row.edit_note.includes(BOOKS_NOTE) ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-sky-200 bg-sky-50 text-[#0077A8]'}`}
+                          className={`mt-1 ml-1 inline-block rounded-md px-2 py-0.5 text-xs font-medium ${row.edit_note.includes(BOOKS_NOTE) ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-sky-200 bg-sky-50 text-[#0077A8]'}`}
                         >
                           {row.edit_note.includes(BOOKS_NOTE) ? `แก้ไขแล้ว · ${BOOKS_NOTE}` : 'แก้ไขแล้ว'}
                         </div>

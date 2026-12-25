@@ -6,8 +6,8 @@ const COUNT_TONE = {
   success: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400',
   danger: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-400',
 }
-const COUNT_ZERO = 'border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500'
-const COUNT_ACTIVE = 'border-white/40 bg-white/20 text-white dark:text-slate-950'
+const COUNT_ZERO = 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500'
+const COUNT_ACTIVE = 'border-transparent bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
 
 /**
  * แถบกรองสถานะบรรทัดเดียวพร้อมจำนวน ใช้แทนการ์ดสรุป + ดรอปดาวน์สถานะ

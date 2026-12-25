@@ -934,7 +934,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               <>
                 <StatusBadge group={isOverdue ? 'danger' : 'success'} label={isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'} />
                 {row.is_opening_balance && (
-                  <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">ยอดยกมา</span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">ยอดยกมา</span>
                 )}
               </>
             }

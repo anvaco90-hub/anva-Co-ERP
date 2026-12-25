@@ -596,7 +596,7 @@ export default function IssueForm() {
                                 <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
                                   <div className="flex flex-wrap items-center justify-between text-sm text-slate-600 dark:text-slate-300 gap-2">
                                     <div className="flex items-center gap-1.5 font-mono text-sm flex-wrap">
-                                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-slate-700 dark:text-slate-200 font-semibold">
+                                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-700 dark:text-slate-200 font-semibold">
                                         ในคลังมี: <b className="text-slate-900 dark:text-white">{formatIntQty(currentStock)}</b> {it.unit}
                                       </span>
                                       <span className="text-slate-400 dark:text-slate-500 font-bold">-</span>

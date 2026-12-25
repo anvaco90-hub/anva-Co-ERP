@@ -346,7 +346,7 @@ export default function AccountSettingsPage() {
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{def.label}</span>
-                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${catCls}`}>
+                              <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${catCls}`}>
                                 {CATEGORY_TH[def.category] || def.category}
                               </span>
                               <span className="inline-flex items-center text-xs font-mono font-semibold text-slate-600">

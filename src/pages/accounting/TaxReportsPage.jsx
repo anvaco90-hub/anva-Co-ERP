@@ -1013,7 +1013,7 @@ function TaxRecordDetailModal({ row, onClose }) {
             no={row.document_no}
             sub={`วันที่เอกสาร: ${formatThaiDate(row.document_date)} · งวดภาษี ${THAI_MONTHS[row.tax_month - 1]} ${Number(row.tax_year) + 543}`}
             onClose={onClose}
-            badges={<span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">{badgeText}</span>}
+            badges={<span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-200">{badgeText}</span>}
           />
         </div>
 

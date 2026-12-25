@@ -696,7 +696,7 @@ export default function BOQDetail() {
               <span
                 className={`rounded-full px-1.5 py-0.2 text-xs ${
                   selectedCategory === 'all'
-                    ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
+                    ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
                     : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                 }`}
               >
@@ -723,7 +723,7 @@ export default function BOQDetail() {
                   <span
                     className={`rounded-full px-1.5 py-0.2 text-xs ${
                       isSelected
-                        ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
+                        ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
                         : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                     }`}
                   >
@@ -856,7 +856,7 @@ export default function BOQDetail() {
                   <div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <span>{category}</span>
-                      <span className="text-sm font-normal text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-slate-300 dark:border-slate-600">
+                      <span className="text-sm font-normal text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                         {catItems.length} รายการ
                       </span>
                     </h3>
