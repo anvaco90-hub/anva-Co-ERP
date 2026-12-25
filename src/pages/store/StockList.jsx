@@ -10,7 +10,6 @@ import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty, uploadItemImage } from '../../lib/store'
 import { discardFile } from '../../lib/files'
 import { fetchLastPurchasePrices, lastPriceKey, lastPriceOf } from '../../lib/lastPurchasePrice'
-import { useLastReceiptPrices } from '../../components/useLastReceiptPrices'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import InventoryReportModal from '../../components/reports/InventoryReportModal'
 import Pagination from '../../components/Pagination'
@@ -58,7 +57,6 @@ export default function StockList() {
 
   // State Data
   const [items, setItems] = useState(null)
-  const receiptPrices = useLastReceiptPrices(items)
   const [lots, setLots] = useState([])
   const [cats, setCats] = useState([])
   // reference price from the latest PO, only for items with no average cost yet (never valued into stock)
@@ -170,7 +168,7 @@ export default function StockList() {
           updated_at: nowIso,
         })
         .eq('id', selectedDetailItem.id)
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, stock_value, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
+        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, last_unit_cost, stock_value, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
         .single()
 
       if (updErr) throw updErr
@@ -196,7 +194,7 @@ export default function StockList() {
   const [error, setError] = useState('')
 
   // string key: refetch only when the set of zero-cost names changes, not on every row edit
-  const zeroCostNamesKey = (items || []).filter((i) => !(Number(i.avg_unit_cost) > 0)).map((i) => i.item_name).sort().join('\u0000')
+  const zeroCostNamesKey = (items || []).filter((i) => !(lastPriceOf(i) > 0)).map((i) => i.item_name).sort().join('\u0000')
   useEffect(() => {
     if (!zeroCostNamesKey) return
     let live = true
@@ -210,7 +208,7 @@ export default function StockList() {
       fetchAll(() => supabase
         .from('inventory_items')
         .select(
-          'id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, stock_value, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)'
+          'id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, last_unit_cost, stock_value, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)'
         )
         .order('item_code')
         .order('item_name')),
@@ -319,10 +317,10 @@ export default function StockList() {
       if (sortBy === 'code_desc') return (b.item_code || '').localeCompare(a.item_code || '', undefined, { numeric: true })
       if (sortBy === 'qty_desc') return Number(b.qty_on_hand || 0) - Number(a.qty_on_hand || 0)
       if (sortBy === 'qty_asc') return Number(a.qty_on_hand || 0) - Number(b.qty_on_hand || 0)
-      if (sortBy === 'cost_desc') return lastPriceOf(b, receiptPrices) - lastPriceOf(a, receiptPrices)
+      if (sortBy === 'cost_desc') return lastPriceOf(b) - lastPriceOf(a)
       return 0
     })
-  }, [items, cat, onlyLow, onlyOut, onlyReady, search, sortBy, receiptPrices])
+  }, [items, cat, onlyLow, onlyOut, onlyReady, search, sortBy])
 
   // คำนวณรายการเฉพาะหน้าปัจจุบัน (ต้องอยู่ก่อน Early Return)
   const paginatedItems = useMemo(() => {
@@ -611,7 +609,7 @@ export default function StockList() {
             const itemLow = isLow(it)
             const itemOut = isOut(it)
             const qty = Number(it.qty_on_hand || 0)
-            const cost = lastPriceOf(it, receiptPrices)
+            const cost = lastPriceOf(it)
             const valTotal = Number(it.stock_value || 0)
 
             return (
@@ -684,7 +682,7 @@ export default function StockList() {
                     <div className="flex items-baseline justify-between">
                       <div className="flex items-baseline gap-1">
                         <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">฿</span>
-                        {cost === null ? <span className="text-slate-400">-</span> : cost > 0 ? (
+                        {cost > 0 ? (
                           <span className="text-base font-black font-mono text-slate-900 dark:text-white tracking-tight">{baht(cost)}</span>
                         ) : lastPrices.get(lastPriceKey(it.item_name)) ? (
                           <span className="text-base font-black font-mono text-slate-500 dark:text-slate-300 tracking-tight" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น ยังไม่ได้รับเข้าสโตร์)">
@@ -857,7 +855,7 @@ export default function StockList() {
                         </td>
 
                         {/* ราคา/หน่วย */}
-                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-800 dark:text-slate-300">{receiptPrices === null ? '-' : lastPriceOf(i, receiptPrices) > 0 ? `${baht(lastPriceOf(i, receiptPrices))} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-800 dark:text-slate-300">{lastPriceOf(i) > 0 ? `${baht(lastPriceOf(i))} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
                           <span className="text-slate-500" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น)">{baht(lastPrices.get(lastPriceKey(i.item_name)))} บ. <span className="text-[11px] font-semibold">PO ล่าสุด</span></span>
                         ) : <span className="text-slate-400">ยังไม่มีราคา</span>}</td>
 
@@ -1109,7 +1107,7 @@ export default function StockList() {
                         {costLocked(selectedDetailItem) ? 'ราคาซื้อล่าสุด/หน่วย' : 'ต้นทุน/หน่วย'} (บ.)
                       </label>
                       <CurrencyInput
-                        value={costLocked(selectedDetailItem) ? lastPriceOf(selectedDetailItem, receiptPrices) ?? '' : detailEditForm.avg_unit_cost}
+                        value={costLocked(selectedDetailItem) ? lastPriceOf(selectedDetailItem) : detailEditForm.avg_unit_cost}
                         onChange={(v) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: v })}
                         showScaleHelper={false}
                         ariaLabel="ต้นทุน/หน่วย"
@@ -1211,7 +1209,7 @@ export default function StockList() {
                       ['หมวดหมู่', selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'],
                       ['คงเหลือในคลัง', `${formatIntQty(selectedDetailItem.qty_on_hand)} ${selectedDetailItem.unit}`],
                       ['จุดเตือนสั่งซื้อ', `${selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0} ${selectedDetailItem.unit}`],
-                      ['ราคาซื้อล่าสุด/หน่วย', `${receiptPrices ? baht(lastPriceOf(selectedDetailItem, receiptPrices)) : '-'} บาท / ${selectedDetailItem.unit}`],
+                      ['ราคาซื้อล่าสุด/หน่วย', `${baht(lastPriceOf(selectedDetailItem))} บาท / ${selectedDetailItem.unit}`],
                       ['มูลค่าคงคลังรวม', `${baht(selectedDetailItem.stock_value)} บาท`],
                     ]}
                   />

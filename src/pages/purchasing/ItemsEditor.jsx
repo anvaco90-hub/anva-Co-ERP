@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { EMPTY_ITEM, itemsTotal } from '../../lib/purchasing'
 import { priceAfterPick } from '../../lib/purchasingPricing'
+import { lastPriceOf } from '../../lib/lastPurchasePrice'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import { Trash2 } from 'lucide-react'
@@ -31,16 +32,13 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         const cleanInt = v === '' ? '' : String(Math.max(0, parseInt(v, 10) || 0))
         next.quantity = cleanInt
       }
-      // ถ้าเลือกหรือพิมพ์ชื่อที่ตรงกับ catalog ให้ช่วยดึงหน่วย ราคาเฉลี่ย และรหัสสินค้ามาอัตโนมัติ
+      // ถ้าเลือกหรือพิมพ์ชื่อที่ตรงกับ catalog ให้ช่วยดึงหน่วย ราคาซื้อล่าสุด และรหัสสินค้ามาอัตโนมัติ
       if (k === 'item_name') {
         const found = catalog.find((c) => c.is_active !== false && c.item_name.toLowerCase() === String(v || '').trim().toLowerCase())
         if (found) {
           next.item_id = found.id
           if (!next.unit && found.unit) next.unit = found.unit
-          if (!next.price && found.avg_unit_cost) {
-            next.price = String(found.avg_unit_cost)
-            next.autoCost = Number(found.avg_unit_cost)
-          }
+          if (!next.price) Object.assign(next, priceAfterPick(next, lastPriceOf(found)))
         } else {
           next.item_id = null
         }
@@ -58,7 +56,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         item_id: catalogItem.id,
         item_name: catalogItem.item_name,
         unit: catalogItem.unit || it.unit || '',
-        ...priceAfterPick(it, catalogItem.avg_unit_cost),
+        ...priceAfterPick(it, lastPriceOf(catalogItem)),
       }
     })
     onChange(updated)
@@ -171,7 +169,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                 {matched && (
                   <>
                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">พัสดุตรงกับรหัส {matched.item_code}</span>
-                    {matched.avg_unit_cost ? <span>· ราคาเฉลี่ยคลัง {baht(matched.avg_unit_cost)} บาท</span> : null}
+                    {lastPriceOf(matched) > 0 ? <span>· ราคาซื้อล่าสุด (ก่อน VAT) {baht(lastPriceOf(matched))} บาท</span> : null}
                   </>
                 )}
                 {Number(it.sellingPriceRef || 0) > 0 && (
@@ -186,7 +184,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                 )}
                 {it.costSource === 'stock' && (
                   <span className="rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300">
-                    ต้นทุนเฉลี่ยในสโตร์
+                    ราคาซื้อล่าสุดของสโตร์
                   </span>
                 )}
                 {it.costSource === 'manual' && !it.price && (

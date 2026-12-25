@@ -255,12 +255,12 @@ describe('BOQ <-> Project Quotation Parity, Snapshot Sync & Fallback Saves (src/
     assert.equal(payload.issued_at, null)
   })
 
-  it('syncs Store avg_unit_cost only when status is draft and freezes snapshots after issuance', () => {
+  it('syncs the last purchase price only when status is draft and freezes snapshots after issuance', () => {
     const draftItems = [
       { item_id: 'inv-1', item_name: 'Panel 550W', quantity: '4', base_cost: '3000', unit: 'แผง' },
     ]
     const updatedStore = [
-      { id: 'inv-1', item_code: 'ITM-550', item_name: 'Panel 550W', unit: 'แผง', avg_unit_cost: 3450 },
+      { id: 'inv-1', item_code: 'ITM-550', item_name: 'Panel 550W', unit: 'แผง', last_unit_cost: 3450, avg_unit_cost: 3300 },
     ]
 
     const syncedDraft = syncDraftItemsFromStore(draftItems, updatedStore, 'draft')

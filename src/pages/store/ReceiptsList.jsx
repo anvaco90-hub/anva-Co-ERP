@@ -46,6 +46,8 @@ import { usePaymentAccounts } from '../../components/usePaymentAccounts'
 import { NO_PAYMENT_ACCOUNTS_MSG, paymentAccountLabel } from '../../lib/paymentAccountOptions'
 import { toast } from '../../lib/toast'
 import { localToday, localYmd } from '../../lib/dates'
+import { lastPriceOf } from '../../lib/lastPurchasePrice'
+import { priceAfterPick } from '../../lib/purchasingPricing'
 import { nextItemCode } from '../../lib/nextItemCode'
 import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt } from '../../lib/receiptLotDedupe'
 import FilterSelect from '../../components/common/FilterSelect'
@@ -172,6 +174,7 @@ export default function ReceiptsList() {
   const [selectedItemId, setSelectedItemId] = useState('')
   const [qty, setQty] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
+  const [autoPrice, setAutoPrice] = useState() // the price the form filled in; a typed one is kept when the item changes
   const [projectId, setProjectId] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(localToday())
   const [payAccountCode, setPayAccountCode] = useState('')
@@ -241,9 +244,9 @@ export default function ReceiptsList() {
   const handleItemSelect = (id) => {
     setSelectedItemId(id)
     const it = items.find((i) => i.id === id)
-    if (it && it.avg_unit_cost && !unitPrice) {
-      setUnitPrice(String(it.avg_unit_cost))
-    }
+    const next = priceAfterPick({ price: unitPrice, autoCost: autoPrice }, lastPriceOf(it))
+    setUnitPrice(next.price)
+    setAutoPrice(next.autoCost)
   }
 
   // ฟังก์ชันเปิด Modal สร้างพัสดุใหม่ด่วน
@@ -309,7 +312,7 @@ export default function ReceiptsList() {
 
       // บันทึกสำเร็จ: นำเข้าลิสต์และเลือกตัวนี้ในฟอร์มทันที
       setItems((prev) => [newIt, ...prev])
-      setSelectedItemId(newIt.id)
+      handleItemSelect(newIt.id)
       setShowQuickItemModal(false)
       setQuickItemName('')
       setQuickItemUnit('ชิ้น')

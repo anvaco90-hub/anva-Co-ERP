@@ -179,7 +179,7 @@ export default function ProjectDetail() {
           safeListQuery(
             supabase
               .from("stock_issues")
-              .select("id, issue_no, issue_date, notes, created_at, approval_status, stock_issue_items(quantity, unit_cost, inventory_items(id, item_code, item_name, unit, avg_unit_cost))")
+              .select("id, issue_no, issue_date, notes, created_at, approval_status, stock_issue_items(quantity, unit_cost, inventory_items(id, item_code, item_name, unit))")
               .eq("project_id", id)
               .order("created_at", { ascending: false })
               .then(async (res) => {
@@ -194,7 +194,7 @@ export default function ProjectDetail() {
           safeListQuery(
             supabase
               .from("stock_adjustments")
-              .select("id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)")
+              .select("id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, inventory_items(id, item_code, item_name, unit)")
               .eq("source_project_id", id)
               .order("created_at", { ascending: false })
               .then(async (res) => {

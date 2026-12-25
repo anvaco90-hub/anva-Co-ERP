@@ -150,11 +150,7 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
     if (!isStockIssuePosted(iss)) continue
     for (const line of iss.stock_issue_items || []) {
       if (isPoBought(line?.item_id ?? line?.inventory_items?.id)) continue
-      const unitCost =
-        Number(line?.unit_cost) > 0
-          ? Number(line.unit_cost)
-          : Number(line?.inventory_items?.avg_unit_cost || 0)
-      issuedTotal += (Number(line?.quantity) || 0) * unitCost
+      issuedTotal += (Number(line?.quantity) || 0) * Number(line?.unit_cost || 0)
     }
   }
 
@@ -164,11 +160,7 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
     if (isPoBought(adj.item_id ?? adj.inventory_items?.id)) continue
     const diff = Number(adj.qty_after || 0) - Number(adj.qty_before || 0)
     if (diff > 0) {
-      const unitCost =
-        Number(adj?.unit_cost) > 0
-          ? Number(adj.unit_cost)
-          : Number(adj?.inventory_items?.avg_unit_cost || 0)
-      returnedTotal += diff * unitCost
+      returnedTotal += diff * Number(adj.unit_cost || 0)
     }
   }
 

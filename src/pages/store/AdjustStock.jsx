@@ -8,7 +8,6 @@ import { loadErrorOf } from '../../lib/loadError'
 import Pagination from '../../components/Pagination'
 import { baht } from '../../lib/projects'
 import { lastPriceOf } from '../../lib/lastPurchasePrice'
-import { useLastReceiptPrices } from '../../components/useLastReceiptPrices'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { RETURN_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
@@ -117,7 +116,6 @@ export default function AdjustStock() {
   const navigate = useNavigate()
   const location = useLocation()
   const [items, setItems] = useState([])
-  const receiptPrices = useLastReceiptPrices(items)
   const [projects, setProjects] = useState([])
   const [history, setHistory] = useState([])
   const [viewingAdj, setViewingAdj] = useState(null) // { row, project, unitCost }
@@ -141,7 +139,6 @@ export default function AdjustStock() {
   // ตัดชำรุด / ปรับยอด
   const [reducedQty, setReducedQty] = useState('')
 
-  const [cost, setCost] = useState('')
   const [notes, setNotes] = useState('')
 
   const [busy, setBusy] = useState(false)
@@ -182,12 +179,12 @@ export default function AdjustStock() {
       .select(cols)
       .order('created_at', { ascending: false }))
     let res = await read(
-      'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
+      'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit), projects:source_project_id(id, project_code, project_name)'
     )
     // Fallback without project foreign join if needed
     if (res.error) {
       res = await read(
-        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
+        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit)'
       )
     }
     if (res.data) setHistory(res.data)
@@ -259,14 +256,6 @@ export default function AdjustStock() {
   useEffect(() => {
     setReturnedQty('')
     setReducedQty('')
-    if (!itemId) {
-      setCost('')
-      return
-    }
-    const selected = items.find((i) => i.id === itemId)
-    if (selected) {
-      setCost(selected.avg_unit_cost != null ? String(selected.avg_unit_cost) : '')
-    }
   }, [itemId, items])
 
   // เพดานจำนวนคืน = ยอดที่โครงการเบิกจริง − ที่คืนไปแล้ว (เฉพาะคืนให้โครงการ)
@@ -344,10 +333,6 @@ export default function AdjustStock() {
     }
 
     setBusy(true)
-    const fallbackAvg = Number(item?.avg_unit_cost || 0)
-    const unitCostNum =
-      cost !== '' && !Number.isNaN(Number(cost)) ? Number(cost) : fallbackAvg
-
     let targetSummary = ''
     if (targetType === 'project') {
       targetSummary = `โครงการ ${selectedProj?.project_code || ''} ${selectedProj?.project_name || ''}`.trim()
@@ -368,7 +353,7 @@ export default function AdjustStock() {
       p_item_id: itemId,
       p_source_project_id: targetType === 'project' && origin ? origin : null,
       p_delta: activeTab === 'return_stock' ? qtyApplied : -qtyApplied,
-      p_unit_cost: activeTab === 'return_stock' ? unitCostNum : null, // a decrease takes the cost of the lots it cuts (222)
+      p_unit_cost: null, // the database decides: a decrease takes the cost of the lots it cuts (222), a return the last purchase price (225)
       p_reason: fullReason,
     })
 
@@ -494,17 +479,11 @@ export default function AdjustStock() {
       }
       if (histSort === 'amount_desc' || histSort === 'amount_asc') {
         const diffA = Math.abs(Number(a.qty_after || 0) - Number(a.qty_before || 0))
-        const costA =
-          a.unit_cost != null && Number(a.unit_cost) > 0
-            ? Number(a.unit_cost)
-            : Number(a.inventory_items?.avg_unit_cost || 0)
+        const costA = Number(a.unit_cost || 0)
         const totalA = diffA * costA
 
         const diffB = Math.abs(Number(b.qty_after || 0) - Number(b.qty_before || 0))
-        const costB =
-          b.unit_cost != null && Number(b.unit_cost) > 0
-            ? Number(b.unit_cost)
-            : Number(b.inventory_items?.avg_unit_cost || 0)
+        const costB = Number(b.unit_cost || 0)
         const totalB = diffB * costB
 
         return histSort === 'amount_desc' ? totalB - totalA : totalA - totalB
@@ -526,10 +505,7 @@ export default function AdjustStock() {
     filteredHistory.forEach((h) => {
       const isIncrease = Number(h.qty_after) > Number(h.qty_before)
       const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
-      const effectiveUnitCost =
-        h.unit_cost != null && Number(h.unit_cost) > 0
-          ? Number(h.unit_cost)
-          : Number(h.inventory_items?.avg_unit_cost || 0)
+      const effectiveUnitCost = Number(h.unit_cost || 0)
       const lineTotal = diffQty * effectiveUnitCost
 
       if (isIncrease) {
@@ -784,7 +760,7 @@ export default function AdjustStock() {
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">วัสดุที่เลือก</span>
                   <div className="font-bold text-slate-900 dark:text-white text-sm">{item.item_name}</div>
                   <div className="text-sm text-slate-600 dark:text-slate-300 font-mono">
-                    รหัส: <b>{item.item_code}</b> · ราคาซื้อล่าสุด/หน่วย: <b>{receiptPrices ? baht(lastPriceOf(item, receiptPrices)) : '-'}</b> บาท/{item.unit}
+                    รหัส: <b>{item.item_code}</b> · ราคาซื้อล่าสุด/หน่วย: <b>{baht(lastPriceOf(item))}</b> บาท/{item.unit}
                   </div>
                 </div>
                 <div className="text-right">
@@ -1165,10 +1141,7 @@ export default function AdjustStock() {
                       const isIncrease = Number(h.qty_after) > Number(h.qty_before)
                       const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
                       const unit = h.inventory_items?.unit || ''
-                      const effectiveUnitCost =
-                        h.unit_cost != null && Number(h.unit_cost) > 0
-                          ? Number(h.unit_cost)
-                          : Number(h.inventory_items?.avg_unit_cost || 0)
+                      const effectiveUnitCost = Number(h.unit_cost || 0)
                       const lineTotal = diffQty * effectiveUnitCost
 
                       const parsed = parseAdjustReason(h.reason)
@@ -1319,10 +1292,7 @@ export default function AdjustStock() {
                 const isIncrease = Number(h.qty_after) > Number(h.qty_before)
                 const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
                 const unit = h.inventory_items?.unit || ''
-                const effectiveUnitCost =
-                  h.unit_cost != null && Number(h.unit_cost) > 0
-                    ? Number(h.unit_cost)
-                    : Number(h.inventory_items?.avg_unit_cost || 0)
+                const effectiveUnitCost = Number(h.unit_cost || 0)
                 const lineTotal = diffQty * effectiveUnitCost
 
                 const parsed = parseAdjustReason(h.reason)

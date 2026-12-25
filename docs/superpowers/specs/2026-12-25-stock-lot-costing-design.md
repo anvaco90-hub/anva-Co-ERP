@@ -81,7 +81,7 @@ The user chose between 1 and 2. Option 3 is a variant of 2 that was rejected whi
 | `consume_stock_lots_fifo_recorded` | returns the value it took and stores it on the usage row (new column `value`) |
 | `consume_stock_lots_fifo` | returns the value it took |
 | `_finalize_stock_issue_posting` | journal amount = value taken; `stock_issue_items.unit_cost` = value / quantity |
-| `adjust_stock` | a decrease uses the value taken and ignores the typed cost; an increase is unchanged |
+| `adjust_stock` | a decrease uses the value taken and ignores the typed cost; an increase is booked at the last purchase price since 225 |
 | `cancel_stock_issue` | restores quantity and stored value to the same lots |
 | `confirm_goods_receipt` | its average formula is removed, because it runs after the lot insert |
 | `cancel_purchase_order`, `receive_stock_direct` | the 218 calls are removed; their average formulas stay but the trigger runs later and wins |
@@ -117,7 +117,8 @@ ITM-001   (ชื่อวัสดุ)      10   ชิ้น                  
 
 - `StockList.jsx` and `Dashboard.jsx`: total value from `stock_value`. The label "ต้นทุนเฉลี่ย" becomes "ราคาซื้อล่าสุด/หน่วย" on store pages and shows the unit cost of the newest receipt of the item (user decision after the first build). The total value stays the value of the lots, so quantity x price is not the value.
 - `IssueForm.jsx`: the amount shown before approval is an estimate and is labelled so, because the lots are chosen at approval.
-- `AdjustStock.jsx`: the cost field is hidden for a decrease.
+- `AdjustStock.jsx`: no cost is typed or sent. A decrease takes the cost of the lots; a return is booked at the last purchase price (migration 225, user decision). Goods issued at 150 and returned after a purchase at 170 therefore lower the project cost by 170 each.
+- Last purchase price: `inventory_items.last_unit_cost`, kept by a trigger on `stock_lots` (225). Quotation, PR, PO, BOQ and direct receipt suggest it through `lastPriceOf`. Sales documents get no price from the store, because a cost is not a selling price.
 - Project cost reports read `unit_cost` of the issue line and need no change. Quantity x unit cost can differ from the journal by rounding, as it already does since 218.
 
 ## Order of work

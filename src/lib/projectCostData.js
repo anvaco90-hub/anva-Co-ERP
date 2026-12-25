@@ -12,7 +12,7 @@ async function safe(label, makeQuery, warn) {
   return data || []
 }
 
-const STOCK_ITEM = 'inventory_items(id, item_name, unit, avg_unit_cost)'
+const STOCK_ITEM = 'inventory_items(id, item_name, unit)'
 // one select per cost source, shared by the single-project and all-projects loaders
 const COST = {
   po: ['purchase_orders', '*, vendors(vendor_name), purchase_order_items(po_id, item_id, item_name, quantity, unit, goods_receipt_items(stock_lots(item_id)))'],

@@ -110,7 +110,7 @@ begin
     raise exception 'FAIL 6: last issue %', pg_temp.credit(v_iss);
   end if;
 
-  -- 7: a decrease uses the cost of the lots, not the typed one; an increase keeps the typed one
+  -- 7: a decrease uses the cost of the lots, not the typed one; an increase at the last price (the same before and after 225)
   v_c := pg_temp.item('CHECK-222-C');
   perform receive_stock_direct(v_c, 5, 100, current_date - 1, null, v_pay, null);
   perform receive_stock_direct(v_c, 5, 120, current_date, null, v_pay, null);
@@ -119,8 +119,8 @@ begin
   if pg_temp.gl() - v_before <> -620 or (select unit_cost from stock_adjustments where id = v_adj) <> 103.33 then
     raise exception 'FAIL 7: decrease booked %', pg_temp.gl() - v_before;
   end if;
-  v_adj := adjust_stock(v_c, null, 6, 90, 'check 222');
-  if pg_temp.gl() - v_before <> -440 or (select stock_value from inventory_items where id = v_c) <> 660 then
+  v_adj := adjust_stock(v_c, null, 6, 120, 'check 222');
+  if pg_temp.gl() - v_before <> -380 or (select stock_value from inventory_items where id = v_c) <> 720 then
     raise exception 'FAIL 7: increase booked %', pg_temp.gl() - v_before;
   end if;
 
@@ -174,11 +174,11 @@ begin
     raise exception 'FAIL 11: the lot got back %', (select value_remaining from stock_lots where item_id = v_f);
   end if;
 
-  -- 12: one issue with two lines, each at the cost of its own lots; C holds 4 at 120 and 2 at 90
+  -- 12: one issue with two lines, each at the cost of its own lots; C holds 6 at 120
   v_iss := pg_temp.issue(v_f, 1, v_c, 6);
   if (select unit_cost from stock_issue_items where issue_id = v_iss and item_id = v_f) <> 150
-     or (select unit_cost from stock_issue_items where issue_id = v_iss and item_id = v_c) <> 110
-     or pg_temp.credit(v_iss) <> 810 then
+     or (select unit_cost from stock_issue_items where issue_id = v_iss and item_id = v_c) <> 120
+     or pg_temp.credit(v_iss) <> 870 then
     raise exception 'FAIL 12: credit %', pg_temp.credit(v_iss);
   end if;
 

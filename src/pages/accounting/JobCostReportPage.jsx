@@ -64,17 +64,17 @@ export default function JobCostReportPage() {
         fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, subtotal, vat_amount, total_amount, status')),
         fetchAll(() => supabase
           .from('stock_issues')
-          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(id, item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
+          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(id, item_id, quantity, unit_cost)'))
           .then((r) =>
             r.error
               ? fetchAll(() => supabase
                   .from('stock_issues')
-                  .select('id, project_id, issue_date, created_at, stock_issue_items(id, item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
+                  .select('id, project_id, issue_date, created_at, stock_issue_items(id, item_id, quantity, unit_cost)'))
               : r
           ),
         fetchAll(() => supabase
           .from('stock_adjustments')
-          .select('id, source_project_id, item_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')),
+          .select('id, source_project_id, item_id, qty_before, qty_after, unit_cost, created_at')),
         fetchAll(() => supabase
           .from('sales_invoices')
           .select('id, project_id, issue_date, created_at, subtotal, vat_amount, total_amount, status')),

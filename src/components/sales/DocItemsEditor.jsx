@@ -6,7 +6,6 @@ import SearchableSelect from '../SearchableSelect'
 import { emptyItem, lineTotal } from '../../lib/salesDocForm'
 import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
-import { round2 } from '../../lib/tax'
 import InlineNote from '../common/InlineNote'
 
 const cell = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
@@ -36,11 +35,10 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
           item_code: found.item_code || '',
           item_name: found.item_name || '',
           unit: found.unit || '',
-          unit_price: round2(found.avg_unit_cost || 0),
         }
       : { item_id: null, item_code: '', item_name: val }
-    // leaving a store item: its cost must not stay as the price of the typed row
-    onChange(items.map((it, j) => (j === i ? { ...it, ...(!found && it.item_id ? { unit_price: 0 } : {}), ...patch } : it)))
+    // the price here is a selling price: it is typed, never filled from the cost. Another item does not keep the old price
+    onChange(items.map((it, j) => (j === i ? { ...it, ...(it.item_id && it.item_id !== found?.id ? { unit_price: 0 } : {}), ...patch } : it)))
   }
 
   return (

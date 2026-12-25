@@ -24,7 +24,6 @@ import { localToday } from '../../lib/dates'
 import { costLocked, costPatch } from '../../lib/itemCost'
 import { nextItemCode } from '../../lib/nextItemCode'
 import { lastPriceOf } from '../../lib/lastPurchasePrice'
-import { useLastReceiptPrices } from '../../components/useLastReceiptPrices'
 import {
   Package,
   Layers,
@@ -92,7 +91,6 @@ export default function ItemsMaster() {
   const canEdit = can(profile.role, 'stock_master')
 
   const [items, setItems] = useState([])
-  const receiptPrices = useLastReceiptPrices(items)
   const [cats, setCats] = useState([])
   const [newItem, setNewItem] = useState(NEW_ITEM)
   const [imageFile, setImageFile] = useState(null)
@@ -627,10 +625,10 @@ export default function ItemsMaster() {
       if (sortBy === 'code_desc') return (b.item_code || '').localeCompare(a.item_code || '', undefined, { numeric: true })
       if (sortBy === 'qty_desc') return Number(b.qty_on_hand || 0) - Number(a.qty_on_hand || 0)
       if (sortBy === 'qty_asc') return Number(a.qty_on_hand || 0) - Number(b.qty_on_hand || 0)
-      if (sortBy === 'cost_desc') return lastPriceOf(b, receiptPrices) - lastPriceOf(a, receiptPrices)
+      if (sortBy === 'cost_desc') return lastPriceOf(b) - lastPriceOf(a)
       return 0
     })
-  }, [items, selectedCatFilter, onlyLow, onlyOut, search, sortBy, receiptPrices])
+  }, [items, selectedCatFilter, onlyLow, onlyOut, search, sortBy])
 
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน
   useEffect(() => {
@@ -1221,7 +1219,7 @@ export default function ItemsMaster() {
 
                       {/* 8. ราคาซื้อล่าสุด/หน่วย */}
                       <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                        {receiptPrices ? baht(lastPriceOf(it, receiptPrices)) : '-'} บ.
+                        {baht(lastPriceOf(it))} บ.
                       </td>
 
                       {/* 9. อัปเดตล่าสุด (จัดเลย์เอาต์ 2 บรรทัดมาตรฐาน ERP: วันที่ชัดเจน เวลาไม่เบียด) */}
@@ -1385,7 +1383,7 @@ export default function ItemsMaster() {
                       </h4>
                       {it.is_active === false && <span className="inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        ราคาซื้อล่าสุด/หน่วย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{receiptPrices ? baht(lastPriceOf(it, receiptPrices)) : '-'}</span> บ.
+                        ราคาซื้อล่าสุด/หน่วย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(lastPriceOf(it))}</span> บ.
                       </p>
                     </div>
                   </div>
@@ -1765,7 +1763,7 @@ export default function ItemsMaster() {
                     {costLocked(editingItem) ? 'ราคาซื้อล่าสุด/หน่วย (บาท)' : 'ต้นทุน/หน่วย (บาท) *'}
                   </label>
                   <CurrencyInput
-                    value={costLocked(editingItem) ? lastPriceOf(editingItem, receiptPrices) ?? '' : editForm.avg_unit_cost}
+                    value={costLocked(editingItem) ? lastPriceOf(editingItem) : editForm.avg_unit_cost}
                     onChange={(v) => setEditForm({ ...editForm, avg_unit_cost: v })}
                     showScaleHelper={false}
                     ariaLabel="ต้นทุน/หน่วย"

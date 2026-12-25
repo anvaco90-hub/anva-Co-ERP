@@ -7,6 +7,7 @@ import {
   round2,
 } from './tax.js'
 import { normalizeName } from './contactsUtils.js'
+import { lastPriceOf } from './lastPurchasePrice.js'
 import { localToday } from './dates.js'
 import { baht } from './projects.js'
 import { categoryName } from './boqPresets.js'
@@ -116,7 +117,7 @@ export function formatCustomerBranchLabel(customer) {
 }
 
 /**
- * Refresh Store `avg_unit_cost` onto draft Product quotation lines ONLY when `status === 'draft'`.
+ * Refresh the last purchase price of the Store onto draft Product quotation lines ONLY when `status === 'draft'`.
  * Post-draft statuses ('sent', 'approved', etc.) keep frozen snapshots untouched.
  */
 export function syncDraftItemsFromStore(items = [], inventoryItems = [], status = 'draft') {
@@ -141,10 +142,8 @@ export function syncDraftItemsFromStore(items = [], inventoryItems = [], status 
       null
     if (!matchedInv) return it
 
-    const nextBaseCost =
-      matchedInv.avg_unit_cost != null
-        ? String(round2(matchedInv.avg_unit_cost))
-        : it.base_cost
+    // an item without any price keeps the cost on the line
+    const nextBaseCost = lastPriceOf(matchedInv) > 0 ? String(round2(lastPriceOf(matchedInv))) : it.base_cost
 
     return {
       ...it,

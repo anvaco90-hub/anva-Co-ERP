@@ -151,7 +151,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                 </h4>
                 <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
                   <li>เลือกสินค้าจากคลัง Store (ไม่ผ่าน BOQ)</li>
-                  <li>ราคาตั้งต้น = ต้นทุนเฉลี่ย Store (แก้ไขได้)</li>
+                  <li>ราคาตั้งต้น = ราคาซื้อล่าสุดจาก Store (แก้ไขได้)</li>
                   <li>กรอก Markup % ทั้งใบ + เลือกส่วนลดทั้งใบหรือต่อรายการ</li>
                   <li>ลูกค้าเห็นราคาต่อชิ้น (รวมกำไรแล้ว) + ยอดรวม</li>
                 </ul>

@@ -188,7 +188,7 @@ export default function POForm() {
       Promise.all([
         supabase.from('quotations').select('*, projects(id, project_code, project_name)').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, last_unit_cost')),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         const qItems = itemsRes.data || []

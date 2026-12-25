@@ -67,6 +67,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { localToday } from '../../lib/dates'
+import { lastPriceOf } from '../../lib/lastPurchasePrice'
 import Select from '../../components/common/Select'
 
 const CELL_INPUT = '!rounded-lg !px-2 !py-1.5 text-right tabular-nums'
@@ -620,7 +621,7 @@ export default function QuotationForm() {
           item_code: selectedInv.item_code || '',
           item_name: selectedInv.item_name || '',
           unit: selectedInv.unit || it.unit || 'ชิ้น',
-          base_cost: String(round2(selectedInv.avg_unit_cost || 0)),
+          base_cost: String(round2(lastPriceOf(selectedInv))),
         }
       })
     )
@@ -648,11 +649,11 @@ export default function QuotationForm() {
         updated.item_code = found?.item_code || ''
         if (found) {
           if (!updated.unit && found.unit) updated.unit = found.unit
-          if (!Number(updated.base_cost) && found.avg_unit_cost) {
-            updated.base_cost = String(round2(found.avg_unit_cost))
+          if (!Number(updated.base_cost) && lastPriceOf(found) > 0) {
+            updated.base_cost = String(round2(lastPriceOf(found)))
           }
-          if (!Number(updated.unit_price) && found.avg_unit_cost) {
-            updated.unit_price = String(round2(found.avg_unit_cost))
+          if (!Number(updated.unit_price) && lastPriceOf(found) > 0) {
+            updated.unit_price = String(round2(lastPriceOf(found)))
           }
         }
       }
@@ -1402,7 +1403,7 @@ export default function QuotationForm() {
                   size="sm"
                   icon={<RefreshCw className="h-3.5 w-3.5" />}
                   onClick={handleSyncStoreCosts}
-                  title="ดึงต้นทุนเฉลี่ยล่าสุดจาก Store เฉพาะขณะที่ใบเสนอราคายังเป็นฉบับร่าง (Draft)"
+                  title="ดึงราคาซื้อล่าสุด (ก่อน VAT) จาก Store เฉพาะขณะที่ใบเสนอราคายังเป็นฉบับร่าง (Draft)"
                 >
                   ดึงต้นทุนล่าสุด
                 </Button>

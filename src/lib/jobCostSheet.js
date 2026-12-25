@@ -91,7 +91,7 @@ const takeFrom = (left, id, want) => {
 export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsage = [], transfersOut = []) {
   const priced = (line, qty, base, kind, inPo) => {
     const item = line.inventory_items || {}
-    const unitCost = Number(line.unit_cost) > 0 ? Number(line.unit_cost) : Number(item.avg_unit_cost || 0)
+    const unitCost = Number(line.unit_cost || 0)
     return { ...base, kind, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo }
   }
   const itemIdOf = (line) => line.item_id ?? line.inventory_items?.id

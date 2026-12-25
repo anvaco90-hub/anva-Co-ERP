@@ -1,28 +1,31 @@
-import { supabase, fetchAll } from './supabase.js'
+import { supabase } from './supabase.js'
+import { round2 } from './tax.js'
 
 const keyOf = (name) => String(name || '').trim().toLowerCase()
 
-// rows: purchase_order_items with po.order_date. Newest PO with a price > 0 wins per item name.
+// rows: purchase_order_items with their po. Newest PO with a price > 0 wins per item name. Prices are before VAT.
 export function pickLastPrices(rows) {
   const best = new Map()
   for (const r of rows || []) {
-    const price = Number(r.unit_price)
+    const vatRate = r.po?.tax_type === 'vat_included' ? Number(r.po.vat_rate ?? 7) : 0
+    const price = round2(Number(r.unit_price) / (1 + vatRate / 100))
     if (!(price > 0)) continue
     const date = r.po?.order_date || ''
+    const at = Date.parse(r.po?.created_at) || 0
     const k = keyOf(r.item_name)
     const cur = best.get(k)
-    if (!cur || date > cur.date) best.set(k, { date, price })
+    if (!cur || date > cur.date || (date === cur.date && at > cur.at)) best.set(k, { date, at, price })
   }
   return new Map([...best].map(([k, v]) => [k, v.price]))
 }
 
-// reference only: never use it to value stock (stock is valued at avg_unit_cost)
+// reference only: never use it to value stock (stock is valued by lot)
 export async function fetchLastPurchasePrices(itemNames) {
   const names = [...new Set((itemNames || []).map((n) => String(n || '').trim()).filter(Boolean))]
   if (!names.length) return new Map()
   const { data, error } = await supabase
     .from('purchase_order_items')
-    .select('item_name, unit_price, po:purchase_orders!inner(order_date, status)')
+    .select('item_name, unit_price, po:purchase_orders!inner(order_date, created_at, status, tax_type, vat_rate)')
     .in('item_name', names)
     .neq('po.status', 'cancelled')
   if (error) return new Map()
@@ -31,27 +34,5 @@ export async function fetchLastPurchasePrices(itemNames) {
 
 export const lastPriceKey = keyOf
 
-// lots of goods that were bought (purchase order or direct receipt), before VAT like the stock value
-export function pickLastReceiptPrices(lots) {
-  const best = new Map()
-  for (const l of lots || []) {
-    const price = Number(l.unit_cost)
-    if (!(price > 0)) continue
-    const cur = best.get(l.item_id)
-    const newer = !cur || l.received_date > cur.date || (l.received_date === cur.date && new Date(l.created_at) > cur.at)
-    if (newer) best.set(l.item_id, { date: l.received_date, at: new Date(l.created_at), price })
-  }
-  return new Map([...best].map(([k, v]) => [k, v.price]))
-}
-
-// shortcut: reads every receipt lot, move it to a view when receipts reach some ten thousand
-export async function fetchLastReceiptPrices() {
-  const { data, error } = await fetchAll(() => supabase
-    .from('stock_lots')
-    .select('item_id, unit_cost, received_date, created_at')
-    .eq('lot_type', 'receipt'))
-  return error ? null : pickLastReceiptPrices(data)
-}
-
-/** What was paid last; an item that was never bought shows the cost it was entered with. null = not loaded. */
-export const lastPriceOf = (item, prices) => (prices ? prices.get(item.id) ?? Number(item.avg_unit_cost || 0) : null)
+/** Suggested price of a store item, before VAT: what was paid last (kept by migration 225); an item that was never bought shows the cost it was entered with. */
+export const lastPriceOf = (item) => Number(item?.last_unit_cost ?? item?.avg_unit_cost ?? 0)

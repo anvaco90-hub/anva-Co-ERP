@@ -127,7 +127,7 @@ export default function IssueList() {
     const issPromise = fetchAll(() => supabase
       .from('stock_issues')
       .select(
-        'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, approval_status, approved_at, reject_reason, requested_by, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), approver:profiles!approved_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
+        'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, approval_status, approved_at, reject_reason, requested_by, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), approver:profiles!approved_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code))'
       )
       .order('created_at', { ascending: false }))
 
@@ -135,7 +135,7 @@ export default function IssueList() {
     const adjPromise = fetchAll(() => supabase
       .from('stock_adjustments')
       .select(
-        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
+        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit), projects:source_project_id(id, project_code, project_name)'
       )
       .order('created_at', { ascending: false }))
 
@@ -150,7 +150,7 @@ export default function IssueList() {
       const fbIss = await fetchAll(() => supabase
         .from('stock_issues')
         .select(
-          'id, issue_no, issue_date, notes, created_at, projects(id, project_code, project_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
+          'id, issue_no, issue_date, notes, created_at, projects(id, project_code, project_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code))'
         )
         .order('created_at', { ascending: false }))
       setIssues(fbIss.data ?? [])
@@ -163,7 +163,7 @@ export default function IssueList() {
       const fbAdj = await fetchAll(() => supabase
         .from('stock_adjustments')
         .select(
-          'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
+          'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit)'
         )
         .order('created_at', { ascending: false }))
       setAdjustments(fbAdj.data ?? [])
@@ -258,7 +258,7 @@ export default function IssueList() {
     for (const r of issues) {
       const itemsList = r.stock_issue_items || []
       const resolveLineCost = (i) =>
-        Number(i.unit_cost) > 0 ? Number(i.unit_cost) : Number(i.inventory_items?.avg_unit_cost || 0)
+        Number(i.unit_cost || 0)
       const totalAmount = itemsList.reduce(
         (s, i) => s + Number(i.quantity || 0) * resolveLineCost(i),
         0
@@ -314,7 +314,7 @@ export default function IssueList() {
       const isReturn = Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ'))
       const diffQty = Math.abs(Number(a.qty_after || 0) - Number(a.qty_before || 0))
       const unitCost =
-        Number(a.unit_cost) > 0 ? Number(a.unit_cost) : Number(a.inventory_items?.avg_unit_cost || 0)
+        Number(a.unit_cost || 0)
       const totalAmount = diffQty * unitCost
 
       // Detect origin from reason string or project

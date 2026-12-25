@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildProjectDocs, filterProjectDocs } from '../src/lib/projectDocs.js'
+import { calculateStoreMaterialNetCost } from '../src/lib/projectFinancials.js'
+import { stockRowsOf } from '../src/lib/jobCostSheet.js'
 import { calcDurationDays, nextProjectCode } from '../src/lib/projects.js'
 
 const docs = buildProjectDocs({
   quotations: [{ id: 'q', quotation_no: 'QT-1', issue_date: '2026-12-01', status: 'sent', customer_name: 'ลูกค้า ก', grand_total: 107 }],
   purchaseOrders: [{ id: 'p', po_no: 'PO-1', order_date: '2026-12-05', status: 'cancelled', total_amount: 50 }],
   purchaseRequisitions: [{ id: 'r', pr_no: 'PR-1', request_date: '2026-12-06', status: 'pending' }],
-  stockIssues: [{ id: 'i', issue_no: 'IS-1', issue_date: '2026-12-03', approval_status: 'รออนุมัติ', stock_issue_items: [{ quantity: 2, unit_cost: 0, inventory_items: { avg_unit_cost: 10 } }] }],
+  stockIssues: [{ id: 'i', issue_no: 'IS-1', issue_date: '2026-12-03', approval_status: 'รออนุมัติ', stock_issue_items: [{ quantity: 2, unit_cost: 10 }] }],
   stockAdjustments: [
     { id: 'a', adj_no: 'ADJ-1', created_at: '2026-12-04T05:00:00Z', qty_before: 1, qty_after: 3, unit_cost: 10 },
     { id: 'b', adj_no: 'ADJ-2', created_at: '2026-12-04T05:00:00Z', qty_before: 3, qty_after: 1, unit_cost: 10 },
@@ -56,4 +58,11 @@ test('an expense shows its payment status, not the never-changing document statu
   assert.equal(paid.status.label, 'ชำระเงินแล้ว')
   assert.equal(hidden.status.label, 'บันทึกแล้ว')
   assert.equal(cancelled.cancelled, true)
+})
+
+test('goods without a cost stay at 0 in every project report, whatever the item costs now', () => {
+  const issue = { id: 'i', issue_no: 'IS-0', issue_date: '2026-12-03', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ item_id: 'x', quantity: 3, unit_cost: 0, inventory_items: { avg_unit_cost: 50 } }] }
+  assert.equal(calculateStoreMaterialNetCost([issue]).issuedTotal, 0)
+  assert.equal(stockRowsOf([issue], [], new Map())[0].amount, 0)
+  assert.equal(buildProjectDocs({ stockIssues: [issue] })[0].amount, 0)
 })

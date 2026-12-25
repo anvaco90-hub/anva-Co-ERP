@@ -21,6 +21,7 @@ import {
 import { calculateDocumentPricing } from '../../lib/tax'
 import { belongsToOtherCategory, buildPresets, categoryKey, categoryName, collectPresetRows, findPresetCategory, findPresetItem, presetKey } from '../../lib/boqPresets'
 import { toast } from '../../lib/toast'
+import { lastPriceOf } from '../../lib/lastPurchasePrice'
 import { PROFIT_PRESETS, RADIO, RADIO_LABEL } from '../../lib/formChoices'
 import { ArrowLeft, Calculator, CheckCircle2, ChevronUp, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react'
 
@@ -492,7 +493,7 @@ export default function BOQForm() {
     const cat = categories.find((c) => c.id === catId)
     const stock = findStockItem(name)
     const preset = findPresetItem(findPresetCategory(presets, cat?.name), name)
-      || (stock && { item_name: stock.item_name, unit: stock.unit, unit_cost: Number(stock.avg_unit_cost) || null })
+      || (stock && { item_name: stock.item_name, unit: stock.unit, unit_cost: lastPriceOf(stock) || null })
     if (!preset) {
       renameItem(catId, itemId, name)
       return

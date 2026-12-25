@@ -33,7 +33,7 @@ const statusOf = (raw) => {
 }
 
 const dayOf = (date, createdAt) => date || (createdAt ? localYmd(new Date(createdAt)) : '')
-const unitCostOf = (row) => (Number(row.unit_cost) > 0 ? Number(row.unit_cost) : Number(row.inventory_items?.avg_unit_cost || 0))
+const unitCostOf = (row) => Number(row.unit_cost || 0)
 
 /**
  * เอกสารทุกฝ่ายของโครงการเป็นรายการเดียว ใหม่สุดก่อน

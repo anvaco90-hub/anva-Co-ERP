@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lastPriceOf, pickLastPrices, pickLastReceiptPrices } from '../src/lib/lastPurchasePrice.js'
+import { lastPriceOf, pickLastPrices } from '../src/lib/lastPurchasePrice.js'
 
 const row = (name, price, date) => ({ item_name: name, unit_price: price, po: { order_date: date } })
 
@@ -20,19 +20,25 @@ test('pickLastPrices: skips zero or missing prices', () => {
   assert.equal(m.has('b'), false)
 })
 
-test('the last price is the newest receipt of the item; opening cost only when it was never bought', () => {
-  const lot = (item_id, unit_cost, received_date, created_at) => ({ item_id, unit_cost, received_date, created_at })
-  const m = pickLastReceiptPrices([
-    lot('a', 170, '2026-12-25', '2026-12-25T10:00:00.5+00:00'),
-    lot('a', 150, '2026-12-25', '2026-12-25T09:00:00+00:00'), // same day: the later entry wins
-    lot('b', 90, '2026-12-20', '2026-12-26T09:00:00+00:00'), // backdated entry does not win
-    lot('b', 80, '2026-12-24', '2026-12-24T09:00:00+00:00'),
-    lot('c', 5, '2026-12-01', '2026-12-01T09:00:00+00:00'),
-    lot('c', 0, '2026-12-25', '2026-12-25T09:00:00+00:00'),
+test('pickLastPrices: a price that includes VAT is given before VAT', () => {
+  const po = (tax_type, vat_rate) => ({ order_date: '2026-12-01', tax_type, vat_rate })
+  const m = pickLastPrices([
+    { item_name: 'a', unit_price: 107, po: po('vat_included', 7) },
+    { item_name: 'b', unit_price: 107, po: po('vat_excluded', 7) },
+    { item_name: 'c', unit_price: 107, po: po('vat_included', 0) },
   ])
-  assert.equal(lastPriceOf({ id: 'a', avg_unit_cost: 154 }, m), 170)
-  assert.equal(lastPriceOf({ id: 'b', avg_unit_cost: 85 }, m), 80)
-  assert.equal(lastPriceOf({ id: 'c', avg_unit_cost: 1 }, m), 5)
-  assert.equal(lastPriceOf({ id: 'd', avg_unit_cost: 20 }, m), 20)
-  assert.equal(lastPriceOf({ id: 'a', avg_unit_cost: 154 }, null), null) // not loaded: never show another number as the last price
+  assert.deepEqual([m.get('a'), m.get('b'), m.get('c')], [100, 107, 107])
+})
+
+test('pickLastPrices: two purchases on one day, the one made later wins', () => {
+  const at = (price, created_at) => ({ item_name: 'a', unit_price: price, po: { order_date: '2026-12-25', created_at } })
+  assert.equal(pickLastPrices([at(150, '2026-12-25T09:00:00+00:00'), at(170, '2026-12-25T10:00:00.5+00:00')]).get('a'), 170)
+  assert.equal(pickLastPrices([at(170, '2026-12-25T10:00:00.5+00:00'), at(150, '2026-12-25T09:00:00+00:00')]).get('a'), 170)
+})
+
+test('lastPriceOf: what was paid last; the entered cost only when it was never bought', () => {
+  assert.equal(lastPriceOf({ last_unit_cost: 120, avg_unit_cost: 137 }), 120)
+  assert.equal(lastPriceOf({ last_unit_cost: null, avg_unit_cost: 20 }), 20)
+  assert.equal(lastPriceOf({}), 0)
+  assert.equal(lastPriceOf(null), 0)
 })

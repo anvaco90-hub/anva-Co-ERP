@@ -1,5 +1,5 @@
 import StatusBadge from '../../components/common/StatusBadge'
-import { fetchLastPurchasePrices, lastPriceKey } from '../../lib/lastPurchasePrice'
+import { fetchLastPurchasePrices, lastPriceKey, lastPriceOf } from '../../lib/lastPurchasePrice'
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -143,7 +143,7 @@ export default function PRForm() {
       Promise.all([
         supabase.from('quotations').select('*').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, last_unit_cost')),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         if (qt?.project_id) {
@@ -261,16 +261,16 @@ export default function PRForm() {
     // โหลดรายการวัสดุจากสโตร์ถ้ามีการกดปุ่ม "สั่ง PR" มาจากหน้าสต็อก (?item_id=...)
     const itId = params.get('item_id')
     if (itId && !id && !qId) {
-      supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost').eq('id', itId).single().then(async ({ data }) => {
+      supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost, last_unit_cost').eq('id', itId).single().then(async ({ data }) => {
         if (data) {
-          // no average cost yet: suggest the latest PO price instead of leaving the price blank
-          const poPrice = Number(data.avg_unit_cost) > 0 ? 0 : (await fetchLastPurchasePrices([data.item_name])).get(lastPriceKey(data.item_name))
+          // never received yet: suggest the latest PO price instead of leaving the price blank
+          const price = lastPriceOf(data) || (await fetchLastPurchasePrices([data.item_name])).get(lastPriceKey(data.item_name))
           setItems([{
             item_name: data.item_name,
             quantity: '1',
             unit: data.unit || 'ชิ้น',
-            price: data.avg_unit_cost ? String(data.avg_unit_cost) : poPrice ? String(poPrice) : '',
-            autoCost: Number(data.avg_unit_cost) || undefined,
+            price: price ? String(price) : '',
+            autoCost: price || undefined,
             item_id: data.id,
           }])
         }
@@ -649,7 +649,7 @@ export default function PRForm() {
                   className={`px-2.5 py-1 rounded-md border-2 font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
                     prPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
                   }`}
-                  title="ดึงต้นทุนวัสดุจาก BOQ หรือราคาเฉลี่ยคลัง และเว้นช่องที่ไม่รู้ให้กรอกราคาซื้อจริง"
+                  title="ดึงต้นทุนวัสดุจาก BOQ หรือราคาซื้อล่าสุดของสโตร์ และเว้นช่องที่ไม่รู้ให้กรอกราคาซื้อจริง"
                 >
                   <CheckCircle2 className={`h-3.5 w-3.5 ${prPriceMode === 'cost_baseline' ? 'inline' : 'hidden'}`} />
                   <span>ต้นทุนซื้อจริง (แนะนำ)</span>
