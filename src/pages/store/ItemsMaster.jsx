@@ -23,6 +23,8 @@ import { needsReorder } from '../../lib/lowStock'
 import { localToday } from '../../lib/dates'
 import { costLocked, costPatch } from '../../lib/itemCost'
 import { nextItemCode } from '../../lib/nextItemCode'
+import { lastPriceOf } from '../../lib/lastPurchasePrice'
+import { useLastReceiptPrices } from '../../components/useLastReceiptPrices'
 import {
   Package,
   Layers,
@@ -77,7 +79,7 @@ const STOCK_SORT_OPTIONS = [
   { value: 'code_desc', label: 'รหัสพัสดุ (มาก  น้อย: 9  0)' },
   { value: 'qty_desc', label: 'จำนวนคงเหลือ (มาก  น้อย)' },
   { value: 'qty_asc', label: 'จำนวนคงเหลือ (น้อย  มาก)' },
-  { value: 'cost_desc', label: 'ต้นทุนของที่เหลือ/หน่วย (มาก  น้อย)' },
+  { value: 'cost_desc', label: 'ราคาซื้อล่าสุด/หน่วย (มาก  น้อย)' },
 ]
 
 const isLow = (item) => needsReorder(item) && Number(item.qty_on_hand) > 0
@@ -90,6 +92,7 @@ export default function ItemsMaster() {
   const canEdit = can(profile.role, 'stock_master')
 
   const [items, setItems] = useState([])
+  const receiptPrices = useLastReceiptPrices(items)
   const [cats, setCats] = useState([])
   const [newItem, setNewItem] = useState(NEW_ITEM)
   const [imageFile, setImageFile] = useState(null)
@@ -624,10 +627,10 @@ export default function ItemsMaster() {
       if (sortBy === 'code_desc') return (b.item_code || '').localeCompare(a.item_code || '', undefined, { numeric: true })
       if (sortBy === 'qty_desc') return Number(b.qty_on_hand || 0) - Number(a.qty_on_hand || 0)
       if (sortBy === 'qty_asc') return Number(a.qty_on_hand || 0) - Number(b.qty_on_hand || 0)
-      if (sortBy === 'cost_desc') return Number(b.avg_unit_cost || 0) - Number(a.avg_unit_cost || 0)
+      if (sortBy === 'cost_desc') return lastPriceOf(b, receiptPrices) - lastPriceOf(a, receiptPrices)
       return 0
     })
-  }, [items, selectedCatFilter, onlyLow, onlyOut, search, sortBy])
+  }, [items, selectedCatFilter, onlyLow, onlyOut, search, sortBy, receiptPrices])
 
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน
   useEffect(() => {
@@ -1117,7 +1120,7 @@ export default function ItemsMaster() {
                 <th className="py-2 px-3 text-right whitespace-nowrap w-auto">คงเหลือในคลัง</th>
                 <th className="py-2 px-3 text-center whitespace-nowrap w-auto">หน่วย</th>
                 <th className="py-2 px-3 text-right whitespace-nowrap w-auto">จุดเตือน</th>
-                <th className="py-2 px-3 text-right whitespace-nowrap w-auto">ต้นทุนของที่เหลือ/หน่วย</th>
+                <th className="py-2 px-3 text-right whitespace-nowrap w-auto">ราคาซื้อล่าสุด/หน่วย</th>
                 <th className="py-2 px-3 whitespace-nowrap w-auto">อัปเดตล่าสุด</th>
                 <th className="py-2 px-3 text-center whitespace-nowrap w-16">การจัดการ</th>
               </tr>
@@ -1216,9 +1219,9 @@ export default function ItemsMaster() {
                           : <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold" title="ยังไม่ตั้งจุดเตือน ระบบจะไม่แจ้งเตือนของใกล้หมด">ยังไม่ตั้ง</span>}
                       </td>
 
-                      {/* 8. ต้นทุนของที่เหลือ/หน่วย */}
+                      {/* 8. ราคาซื้อล่าสุด/หน่วย */}
                       <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                        {baht(it.avg_unit_cost)} บ.
+                        {receiptPrices ? baht(lastPriceOf(it, receiptPrices)) : '-'} บ.
                       </td>
 
                       {/* 9. อัปเดตล่าสุด (จัดเลย์เอาต์ 2 บรรทัดมาตรฐาน ERP: วันที่ชัดเจน เวลาไม่เบียด) */}
@@ -1382,7 +1385,7 @@ export default function ItemsMaster() {
                       </h4>
                       {it.is_active === false && <span className="inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        ต้นทุนของที่เหลือ/หน่วย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(it.avg_unit_cost)}</span> บ.
+                        ราคาซื้อล่าสุด/หน่วย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{receiptPrices ? baht(lastPriceOf(it, receiptPrices)) : '-'}</span> บ.
                       </p>
                     </div>
                   </div>
@@ -1759,10 +1762,10 @@ export default function ItemsMaster() {
 
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
-                    ต้นทุน/หน่วย (บาท) *
+                    {costLocked(editingItem) ? 'ราคาซื้อล่าสุด/หน่วย (บาท)' : 'ต้นทุน/หน่วย (บาท) *'}
                   </label>
                   <CurrencyInput
-                    value={editForm.avg_unit_cost}
+                    value={costLocked(editingItem) ? lastPriceOf(editingItem, receiptPrices) ?? '' : editForm.avg_unit_cost}
                     onChange={(v) => setEditForm({ ...editForm, avg_unit_cost: v })}
                     showScaleHelper={false}
                     ariaLabel="ต้นทุน/หน่วย"

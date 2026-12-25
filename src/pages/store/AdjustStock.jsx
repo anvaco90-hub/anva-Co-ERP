@@ -7,6 +7,8 @@ import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import Pagination from '../../components/Pagination'
 import { baht } from '../../lib/projects'
+import { lastPriceOf } from '../../lib/lastPurchasePrice'
+import { useLastReceiptPrices } from '../../components/useLastReceiptPrices'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { RETURN_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
@@ -115,6 +117,7 @@ export default function AdjustStock() {
   const navigate = useNavigate()
   const location = useLocation()
   const [items, setItems] = useState([])
+  const receiptPrices = useLastReceiptPrices(items)
   const [projects, setProjects] = useState([])
   const [history, setHistory] = useState([])
   const [viewingAdj, setViewingAdj] = useState(null) // { row, project, unitCost }
@@ -781,7 +784,7 @@ export default function AdjustStock() {
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">วัสดุที่เลือก</span>
                   <div className="font-bold text-slate-900 dark:text-white text-sm">{item.item_name}</div>
                   <div className="text-sm text-slate-600 dark:text-slate-300 font-mono">
-                    รหัส: <b>{item.item_code}</b> · ต้นทุนของที่เหลือ/หน่วย: <b>{baht(item.avg_unit_cost)}</b> บาท/{item.unit}
+                    รหัส: <b>{item.item_code}</b> · ราคาซื้อล่าสุด/หน่วย: <b>{receiptPrices ? baht(lastPriceOf(item, receiptPrices)) : '-'}</b> บาท/{item.unit}
                   </div>
                 </div>
                 <div className="text-right">

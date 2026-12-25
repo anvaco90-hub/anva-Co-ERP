@@ -17,8 +17,9 @@ test('stock value comes from the lots, not from quantity x unit cost', () => {
   }
 })
 
-test('no store screen calls the cost an average', () => {
-  for (const f of FILES) assert.doesNotMatch(read(f), /ต้นทุนเฉลี่ย|ราคาเฉลี่ย/, f)
+test('store screens show the last purchase price, not an average', () => {
+  for (const f of FILES) assert.doesNotMatch(read(f), /ต้นทุนเฉลี่ย|ราคาเฉลี่ย|ต้นทุนของที่เหลือ/, f)
+  for (const f of FILES.slice(0, 3)) assert.match(read(f), /lastPriceOf\(/, f)
 })
 
 test('a stock decrease sends no cost: the database takes it from the lots', () => {

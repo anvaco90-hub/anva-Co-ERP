@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js'
+import { supabase, fetchAll } from './supabase.js'
 
 const keyOf = (name) => String(name || '').trim().toLowerCase()
 
@@ -30,3 +30,28 @@ export async function fetchLastPurchasePrices(itemNames) {
 }
 
 export const lastPriceKey = keyOf
+
+// lots of goods that were bought (purchase order or direct receipt), before VAT like the stock value
+export function pickLastReceiptPrices(lots) {
+  const best = new Map()
+  for (const l of lots || []) {
+    const price = Number(l.unit_cost)
+    if (!(price > 0)) continue
+    const cur = best.get(l.item_id)
+    const newer = !cur || l.received_date > cur.date || (l.received_date === cur.date && new Date(l.created_at) > cur.at)
+    if (newer) best.set(l.item_id, { date: l.received_date, at: new Date(l.created_at), price })
+  }
+  return new Map([...best].map(([k, v]) => [k, v.price]))
+}
+
+// shortcut: reads every receipt lot, move it to a view when receipts reach some ten thousand
+export async function fetchLastReceiptPrices() {
+  const { data, error } = await fetchAll(() => supabase
+    .from('stock_lots')
+    .select('item_id, unit_cost, received_date, created_at')
+    .eq('lot_type', 'receipt'))
+  return error ? null : pickLastReceiptPrices(data)
+}
+
+/** What was paid last; an item that was never bought shows the cost it was entered with. null = not loaded. */
+export const lastPriceOf = (item, prices) => (prices ? prices.get(item.id) ?? Number(item.avg_unit_cost || 0) : null)

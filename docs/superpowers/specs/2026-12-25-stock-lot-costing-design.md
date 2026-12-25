@@ -115,7 +115,7 @@ ITM-001   (ชื่อวัสดุ)      10   ชิ้น                  
 
 ### 5. Other screens
 
-- `StockList.jsx` and `Dashboard.jsx`: total value from `stock_value`. The label "ต้นทุนเฉลี่ย" becomes "ต้นทุนของที่เหลือ/หน่วย" on store pages.
+- `StockList.jsx` and `Dashboard.jsx`: total value from `stock_value`. The label "ต้นทุนเฉลี่ย" becomes "ราคาซื้อล่าสุด/หน่วย" on store pages and shows the unit cost of the newest receipt of the item (user decision after the first build). The total value stays the value of the lots, so quantity x price is not the value.
 - `IssueForm.jsx`: the amount shown before approval is an estimate and is labelled so, because the lots are chosen at approval.
 - `AdjustStock.jsx`: the cost field is hidden for a decrease.
 - Project cost reports read `unit_cost` of the issue line and need no change. Quantity x unit cost can differ from the journal by rounding, as it already does since 218.

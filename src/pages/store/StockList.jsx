@@ -9,7 +9,8 @@ import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty, uploadItemImage } from '../../lib/store'
 import { discardFile } from '../../lib/files'
-import { fetchLastPurchasePrices, lastPriceKey } from '../../lib/lastPurchasePrice'
+import { fetchLastPurchasePrices, lastPriceKey, lastPriceOf } from '../../lib/lastPurchasePrice'
+import { useLastReceiptPrices } from '../../components/useLastReceiptPrices'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import InventoryReportModal from '../../components/reports/InventoryReportModal'
 import Pagination from '../../components/Pagination'
@@ -57,6 +58,7 @@ export default function StockList() {
 
   // State Data
   const [items, setItems] = useState(null)
+  const receiptPrices = useLastReceiptPrices(items)
   const [lots, setLots] = useState([])
   const [cats, setCats] = useState([])
   // reference price from the latest PO, only for items with no average cost yet (never valued into stock)
@@ -292,7 +294,7 @@ export default function StockList() {
     { value: 'code_desc', label: 'รหัสพัสดุ (มาก  น้อย: 9  0)' },
     { value: 'qty_desc', label: 'จำนวนคงเหลือ (มาก  น้อย)' },
     { value: 'qty_asc', label: 'จำนวนคงเหลือ (น้อย  มาก)' },
-    { value: 'cost_desc', label: 'ต้นทุนของที่เหลือ/หน่วย (มาก  น้อย)' },
+    { value: 'cost_desc', label: 'ราคาซื้อล่าสุด/หน่วย (มาก  น้อย)' },
   ]
 
   // คำนวณรายการที่ผ่านการกรองและการจัดเรียง (ต้องอยู่ก่อน Early Return)
@@ -317,10 +319,10 @@ export default function StockList() {
       if (sortBy === 'code_desc') return (b.item_code || '').localeCompare(a.item_code || '', undefined, { numeric: true })
       if (sortBy === 'qty_desc') return Number(b.qty_on_hand || 0) - Number(a.qty_on_hand || 0)
       if (sortBy === 'qty_asc') return Number(a.qty_on_hand || 0) - Number(b.qty_on_hand || 0)
-      if (sortBy === 'cost_desc') return Number(b.avg_unit_cost || 0) - Number(a.avg_unit_cost || 0)
+      if (sortBy === 'cost_desc') return lastPriceOf(b, receiptPrices) - lastPriceOf(a, receiptPrices)
       return 0
     })
-  }, [items, cat, onlyLow, onlyOut, onlyReady, search, sortBy])
+  }, [items, cat, onlyLow, onlyOut, onlyReady, search, sortBy, receiptPrices])
 
   // คำนวณรายการเฉพาะหน้าปัจจุบัน (ต้องอยู่ก่อน Early Return)
   const paginatedItems = useMemo(() => {
@@ -609,7 +611,7 @@ export default function StockList() {
             const itemLow = isLow(it)
             const itemOut = isOut(it)
             const qty = Number(it.qty_on_hand || 0)
-            const cost = Number(it.avg_unit_cost || 0)
+            const cost = lastPriceOf(it, receiptPrices)
             const valTotal = Number(it.stock_value || 0)
 
             return (
@@ -682,7 +684,7 @@ export default function StockList() {
                     <div className="flex items-baseline justify-between">
                       <div className="flex items-baseline gap-1">
                         <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">฿</span>
-                        {cost > 0 ? (
+                        {cost === null ? <span className="text-slate-400">-</span> : cost > 0 ? (
                           <span className="text-base font-black font-mono text-slate-900 dark:text-white tracking-tight">{baht(cost)}</span>
                         ) : lastPrices.get(lastPriceKey(it.item_name)) ? (
                           <span className="text-base font-black font-mono text-slate-500 dark:text-slate-300 tracking-tight" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น ยังไม่ได้รับเข้าสโตร์)">
@@ -764,7 +766,7 @@ export default function StockList() {
                   <th className="py-2 px-3 text-right whitespace-nowrap">คงเหลือในคลัง</th>
                   <th className="py-2 px-2.5 text-center whitespace-nowrap">หน่วย</th>
                   <th className="py-2 px-3 whitespace-nowrap">หมวดหมู่</th>
-                  <th className="py-2 px-3 text-right whitespace-nowrap">ต้นทุนของที่เหลือ/หน่วย</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">ราคาซื้อล่าสุด/หน่วย</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">มูลค่ารวม</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">จุดเตือน</th>
                   <th className="py-2 text-center pr-4 whitespace-nowrap">จัดการด่วน</th>
@@ -855,7 +857,7 @@ export default function StockList() {
                         </td>
 
                         {/* ราคา/หน่วย */}
-                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-800 dark:text-slate-300">{Number(i.avg_unit_cost) > 0 ? `${baht(i.avg_unit_cost)} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-800 dark:text-slate-300">{receiptPrices === null ? '-' : lastPriceOf(i, receiptPrices) > 0 ? `${baht(lastPriceOf(i, receiptPrices))} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
                           <span className="text-slate-500" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น)">{baht(lastPrices.get(lastPriceKey(i.item_name)))} บ. <span className="text-[11px] font-semibold">PO ล่าสุด</span></span>
                         ) : <span className="text-slate-400">ยังไม่มีราคา</span>}</td>
 
@@ -1104,13 +1106,13 @@ export default function StockList() {
 
                     <div>
                       <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        ต้นทุนของที่เหลือ/หน่วย (บ.)
+                        {costLocked(selectedDetailItem) ? 'ราคาซื้อล่าสุด/หน่วย' : 'ต้นทุน/หน่วย'} (บ.)
                       </label>
                       <CurrencyInput
-                        value={detailEditForm.avg_unit_cost}
+                        value={costLocked(selectedDetailItem) ? lastPriceOf(selectedDetailItem, receiptPrices) ?? '' : detailEditForm.avg_unit_cost}
                         onChange={(v) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: v })}
                         showScaleHelper={false}
-                        ariaLabel="ต้นทุนของที่เหลือ/หน่วย"
+                        ariaLabel="ต้นทุน/หน่วย"
                         className="h-9"
                         disabled={costLocked(selectedDetailItem)}
                       />
@@ -1209,7 +1211,7 @@ export default function StockList() {
                       ['หมวดหมู่', selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'],
                       ['คงเหลือในคลัง', `${formatIntQty(selectedDetailItem.qty_on_hand)} ${selectedDetailItem.unit}`],
                       ['จุดเตือนสั่งซื้อ', `${selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0} ${selectedDetailItem.unit}`],
-                      ['ต้นทุนของที่เหลือ/หน่วย', `${baht(selectedDetailItem.avg_unit_cost)} บาท / ${selectedDetailItem.unit}`],
+                      ['ราคาซื้อล่าสุด/หน่วย', `${receiptPrices ? baht(lastPriceOf(selectedDetailItem, receiptPrices)) : '-'} บาท / ${selectedDetailItem.unit}`],
                       ['มูลค่าคงคลังรวม', `${baht(selectedDetailItem.stock_value)} บาท`],
                     ]}
                   />
