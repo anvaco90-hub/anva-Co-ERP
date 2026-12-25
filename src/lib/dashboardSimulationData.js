@@ -578,6 +578,7 @@ export const SIMULATED_INVENTORY_ITEMS = [
     unit: 'แผง',
     qty_on_hand: 35,
     avg_unit_cost: 3800,
+    stock_value: 133000,
     reorder_point: 50,
   },
   {
@@ -587,6 +588,7 @@ export const SIMULATED_INVENTORY_ITEMS = [
     unit: 'เส้น',
     qty_on_hand: 40,
     avg_unit_cost: 370,
+    stock_value: 14800,
     reorder_point: 100,
   },
   {
@@ -596,6 +598,7 @@ export const SIMULATED_INVENTORY_ITEMS = [
     unit: 'ถุง',
     qty_on_hand: 80,
     avg_unit_cost: 165,
+    stock_value: 13200,
     reorder_point: 150,
   },
   {
@@ -605,6 +608,7 @@ export const SIMULATED_INVENTORY_ITEMS = [
     unit: 'เมตร',
     qty_on_hand: 1200,
     avg_unit_cost: 45,
+    stock_value: 54000,
     reorder_point: 500,
   },
   {
@@ -614,6 +618,7 @@ export const SIMULATED_INVENTORY_ITEMS = [
     unit: 'ท่อน',
     qty_on_hand: 180,
     avg_unit_cost: 650,
+    stock_value: 117000,
     reorder_point: 50,
   },
 ]

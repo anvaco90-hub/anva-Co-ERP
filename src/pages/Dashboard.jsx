@@ -238,7 +238,7 @@ export default function Dashboard() {
 
         fetchAll(() => supabase
           .from('inventory_items')
-          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, is_active')),
+          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, stock_value, reorder_point, is_active')),
 
         fetchAll(() => supabase
           .from('purchase_orders')
@@ -664,7 +664,7 @@ export default function Dashboard() {
       (item) => item.is_active !== false && Number(item.qty_on_hand || 0) <= Number(item.reorder_point || 0)
     ).length
     const totalInventoryValue = inventoryItems.reduce(
-      (sum, item) => sum + Number(item.qty_on_hand || 0) * Number(item.avg_unit_cost || 0),
+      (sum, item) => sum + Number(item.stock_value || 0),
       0
     )
     return {

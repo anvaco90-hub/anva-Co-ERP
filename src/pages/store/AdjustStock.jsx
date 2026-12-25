@@ -365,7 +365,7 @@ export default function AdjustStock() {
       p_item_id: itemId,
       p_source_project_id: targetType === 'project' && origin ? origin : null,
       p_delta: activeTab === 'return_stock' ? qtyApplied : -qtyApplied,
-      p_unit_cost: unitCostNum,
+      p_unit_cost: activeTab === 'return_stock' ? unitCostNum : null, // a decrease takes the cost of the lots it cuts (222)
       p_reason: fullReason,
     })
 
@@ -781,7 +781,7 @@ export default function AdjustStock() {
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">วัสดุที่เลือก</span>
                   <div className="font-bold text-slate-900 dark:text-white text-sm">{item.item_name}</div>
                   <div className="text-sm text-slate-600 dark:text-slate-300 font-mono">
-                    รหัส: <b>{item.item_code}</b> · ต้นทุนเฉลี่ย: <b>{baht(item.avg_unit_cost)}</b> บาท/{item.unit}
+                    รหัส: <b>{item.item_code}</b> · ต้นทุนของที่เหลือ/หน่วย: <b>{baht(item.avg_unit_cost)}</b> บาท/{item.unit}
                   </div>
                 </div>
                 <div className="text-right">
@@ -871,6 +871,7 @@ export default function AdjustStock() {
                         }}
                       />
                       <FieldError error={errors.reducedQty} />
+                      <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">ระบบใช้ต้นทุนของล็อตเก่าสุดที่ถูกตัด</p>
                     </div>
 
                     <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-rose-200 dark:border-rose-800/60">

@@ -77,7 +77,7 @@ const STOCK_SORT_OPTIONS = [
   { value: 'code_desc', label: 'รหัสพัสดุ (มาก  น้อย: 9  0)' },
   { value: 'qty_desc', label: 'จำนวนคงเหลือ (มาก  น้อย)' },
   { value: 'qty_asc', label: 'จำนวนคงเหลือ (น้อย  มาก)' },
-  { value: 'cost_desc', label: 'ต้นทุนเฉลี่ย (มาก  น้อย)' },
+  { value: 'cost_desc', label: 'ต้นทุนของที่เหลือ/หน่วย (มาก  น้อย)' },
 ]
 
 const isLow = (item) => needsReorder(item) && Number(item.qty_on_hand) > 0
@@ -1117,7 +1117,7 @@ export default function ItemsMaster() {
                 <th className="py-2 px-3 text-right whitespace-nowrap w-auto">คงเหลือในคลัง</th>
                 <th className="py-2 px-3 text-center whitespace-nowrap w-auto">หน่วย</th>
                 <th className="py-2 px-3 text-right whitespace-nowrap w-auto">จุดเตือน</th>
-                <th className="py-2 px-3 text-right whitespace-nowrap w-auto">ราคาเฉลี่ย</th>
+                <th className="py-2 px-3 text-right whitespace-nowrap w-auto">ต้นทุนของที่เหลือ/หน่วย</th>
                 <th className="py-2 px-3 whitespace-nowrap w-auto">อัปเดตล่าสุด</th>
                 <th className="py-2 px-3 text-center whitespace-nowrap w-16">การจัดการ</th>
               </tr>
@@ -1216,7 +1216,7 @@ export default function ItemsMaster() {
                           : <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold" title="ยังไม่ตั้งจุดเตือน ระบบจะไม่แจ้งเตือนของใกล้หมด">ยังไม่ตั้ง</span>}
                       </td>
 
-                      {/* 8. ราคาเฉลี่ย */}
+                      {/* 8. ต้นทุนของที่เหลือ/หน่วย */}
                       <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         {baht(it.avg_unit_cost)} บ.
                       </td>
@@ -1382,7 +1382,7 @@ export default function ItemsMaster() {
                       </h4>
                       {it.is_active === false && <span className="inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        ราคาเฉลี่ย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(it.avg_unit_cost)}</span> บ.
+                        ต้นทุนของที่เหลือ/หน่วย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(it.avg_unit_cost)}</span> บ.
                       </p>
                     </div>
                   </div>
@@ -1778,10 +1778,10 @@ export default function ItemsMaster() {
               {/* สรุปมูลค่าคงคลังแบบเรียลไทม์ */}
               <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-1.5 text-xs flex items-center justify-between font-mono dark:bg-slate-800/60 dark:border-slate-700">
                 <span className="text-slate-600 dark:text-slate-400">
-                  มูลค่าคงเหลือ ({Number(editForm.qty_on_hand) || 0} {editForm.unit || ''} × {baht(Number(editForm.avg_unit_cost) || 0)} บาท)
+                  มูลค่าคงเหลือ ({Number(editForm.qty_on_hand) || 0} {editForm.unit || ''})
                 </span>
                 <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  {baht((Number(editForm.qty_on_hand) || 0) * (Number(editForm.avg_unit_cost) || 0))} บาท
+                  {baht(editingItem.stock_value)} บาท
                 </span>
               </div>
 

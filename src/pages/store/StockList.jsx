@@ -168,7 +168,7 @@ export default function StockList() {
           updated_at: nowIso,
         })
         .eq('id', selectedDetailItem.id)
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
+        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, stock_value, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
         .single()
 
       if (updErr) throw updErr
@@ -208,7 +208,7 @@ export default function StockList() {
       fetchAll(() => supabase
         .from('inventory_items')
         .select(
-          'id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)'
+          'id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, stock_value, reorder_point, is_active, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)'
         )
         .order('item_code')
         .order('item_name')),
@@ -292,7 +292,7 @@ export default function StockList() {
     { value: 'code_desc', label: 'รหัสพัสดุ (มาก  น้อย: 9  0)' },
     { value: 'qty_desc', label: 'จำนวนคงเหลือ (มาก  น้อย)' },
     { value: 'qty_asc', label: 'จำนวนคงเหลือ (น้อย  มาก)' },
-    { value: 'cost_desc', label: 'ต้นทุนเฉลี่ย (มาก  น้อย)' },
+    { value: 'cost_desc', label: 'ต้นทุนของที่เหลือ/หน่วย (มาก  น้อย)' },
   ]
 
   // คำนวณรายการที่ผ่านการกรองและการจัดเรียง (ต้องอยู่ก่อน Early Return)
@@ -340,7 +340,7 @@ export default function StockList() {
   }
 
   const totalValue = shown.reduce(
-    (s, i) => s + Number(i.qty_on_hand || 0) * Number(i.avg_unit_cost || 0),
+    (s, i) => s + Number(i.stock_value || 0),
     0
   )
   const lowCount = items.filter(isLow).length
@@ -610,7 +610,7 @@ export default function StockList() {
             const itemOut = isOut(it)
             const qty = Number(it.qty_on_hand || 0)
             const cost = Number(it.avg_unit_cost || 0)
-            const valTotal = qty * cost
+            const valTotal = Number(it.stock_value || 0)
 
             return (
               <div
@@ -764,7 +764,7 @@ export default function StockList() {
                   <th className="py-2 px-3 text-right whitespace-nowrap">คงเหลือในคลัง</th>
                   <th className="py-2 px-2.5 text-center whitespace-nowrap">หน่วย</th>
                   <th className="py-2 px-3 whitespace-nowrap">หมวดหมู่</th>
-                  <th className="py-2 px-3 text-right whitespace-nowrap">ราคาเฉลี่ย</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">ต้นทุนของที่เหลือ/หน่วย</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">มูลค่ารวม</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">จุดเตือน</th>
                   <th className="py-2 text-center pr-4 whitespace-nowrap">จัดการด่วน</th>
@@ -861,7 +861,7 @@ export default function StockList() {
 
                         {/* มูลค่า */}
                         <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
-                          {baht(Number(i.qty_on_hand || 0) * Number(i.avg_unit_cost || 0))} บ.
+                          {baht(i.stock_value)} บ.
                         </td>
 
                         {/* จุดเตือน */}
@@ -1104,13 +1104,13 @@ export default function StockList() {
 
                     <div>
                       <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        ราคาเฉลี่ย / ต้นทุน (บ.)
+                        ต้นทุนของที่เหลือ/หน่วย (บ.)
                       </label>
                       <CurrencyInput
                         value={detailEditForm.avg_unit_cost}
                         onChange={(v) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: v })}
                         showScaleHelper={false}
-                        ariaLabel="ราคาเฉลี่ย / ต้นทุน"
+                        ariaLabel="ต้นทุนของที่เหลือ/หน่วย"
                         className="h-9"
                         disabled={costLocked(selectedDetailItem)}
                       />
@@ -1209,8 +1209,8 @@ export default function StockList() {
                       ['หมวดหมู่', selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'],
                       ['คงเหลือในคลัง', `${formatIntQty(selectedDetailItem.qty_on_hand)} ${selectedDetailItem.unit}`],
                       ['จุดเตือนสั่งซื้อ', `${selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0} ${selectedDetailItem.unit}`],
-                      ['ราคาเฉลี่ย', `${baht(selectedDetailItem.avg_unit_cost)} บาท / ${selectedDetailItem.unit}`],
-                      ['มูลค่าคงคลังรวม', `${baht(Number(selectedDetailItem.qty_on_hand || 0) * Number(selectedDetailItem.avg_unit_cost || 0))} บาท`],
+                      ['ต้นทุนของที่เหลือ/หน่วย', `${baht(selectedDetailItem.avg_unit_cost)} บาท / ${selectedDetailItem.unit}`],
+                      ['มูลค่าคงคลังรวม', `${baht(selectedDetailItem.stock_value)} บาท`],
                     ]}
                   />
 

@@ -1,6 +1,6 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyAddressLine } from '../../lib/companyProfile'
-import { useEffect, useState, useMemo } from 'react'
+import { Fragment, useEffect, useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { loadErrorOf } from '../../lib/loadError'
@@ -11,12 +11,16 @@ import Modal from '../common/Modal'
 import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 import { printElement } from '../../lib/printElement'
 import { localYmd } from '../../lib/dates'
+import { balanceByItem, balanceDate, bookComparison, itemsAtBalance } from '../../lib/stockBalance'
+import LoadError from '../common/LoadError'
 import Select from '../common/Select'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ]
+
+const thaiDate = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
 
 const DEFAULT_NOTES = 'รายงานสินค้าคงเหลือและสถานะการใช้วัสดุในคลังสโตร์'
 
@@ -94,6 +98,27 @@ export default function InventoryReportModal({
     }
   }, [periodType, selectedMonth, selectedYear, customStart, customEnd])
 
+  // ยอดคงเหลือรายล็อต ณ วันสิ้นงวด (223): the item table only knows today's quantity
+  const today = localYmd(now)
+  const { date: asOf, isFuture } = balanceDate({ end: dateRange.end, today })
+  const [balance, setBalance] = useState(null) // { date, start_date, lots, gl }
+  const [balanceError, setBalanceError] = useState('')
+  const [balanceTry, setBalanceTry] = useState(0)
+  useEffect(() => {
+    let isMounted = true
+    setBalance(null)
+    setBalanceError('')
+    supabase.rpc('stock_balance_at', { p_date: asOf }).then(({ data, error }) => {
+      if (!isMounted) return
+      if (error || !data) setBalanceError(error?.message || 'ไม่มีข้อมูลยอดคงเหลือ')
+      else setBalance({ date: asOf, ...data })
+    })
+    return () => { isMounted = false }
+  }, [asOf, balanceTry])
+  const beforeStart = Boolean(balance) && balanceDate({ end: asOf, today, startDate: balance.start_date }).beforeStart
+  // the date check covers the one render between a new date and the effect above
+  const balanceReady = Boolean(balance) && balance.date === asOf && !beforeStart
+
   // โหลดข้อมูลความเคลื่อนไหวเมื่อเลือกโหมด Movement หรือเลือกดูรายเดือน/รายปี
   useEffect(() => {
     if (!dateRange.start || !dateRange.end) {
@@ -143,11 +168,12 @@ export default function InventoryReportModal({
   }, [dateRange.start, dateRange.end])
 
   // กรองรายการสินค้าที่จะแสดงในตารางรายงาน
+  const byItem = useMemo(() => balanceByItem(balanceReady ? balance.lots : []), [balanceReady, balance])
   const filteredItems = useMemo(() => {
-    if (!rawItems) return []
+    if (!rawItems || !balanceReady) return []
     const q = searchQuery.trim().toLowerCase()
 
-    return rawItems.filter((it) => {
+    return itemsAtBalance(rawItems, byItem).filter((it) => {
       // กรองหมวดหมู่
       if (catFilter && it.category_id !== catFilter) return false
 
@@ -170,12 +196,16 @@ export default function InventoryReportModal({
 
       return true
     })
-  }, [rawItems, catFilter, statusFilter, reportType, searchQuery])
+  }, [rawItems, balanceReady, byItem, catFilter, statusFilter, reportType, searchQuery])
 
   // คำนวณยอดรวมต่างๆ
   const totalValue = useMemo(() => {
-    return filteredItems.reduce((s, i) => s + Number(i.qty_on_hand || 0) * Number(i.avg_unit_cost || 0), 0)
-  }, [filteredItems])
+    return filteredItems.reduce((s, i) => s + (byItem[i.id]?.value || 0), 0)
+  }, [filteredItems, byItem])
+
+  // the account holds the whole store, so a filtered total is never compared with it
+  const isWholeStore = !catFilter && statusFilter === 'all' && !searchQuery.trim() && reportType !== 'reorder'
+  const book = balanceReady && isWholeStore ? bookComparison(totalValue, balance.gl) : null
 
   const totalInPeriod = useMemo(() => {
     return filteredItems.reduce((s, i) => s + Number(movements[i.id]?.inQty || 0), 0)
@@ -293,6 +323,7 @@ export default function InventoryReportModal({
           title="พิมพ์รายงานสต็อก"
           subtitle={`พบ ${filteredItems.length.toLocaleString('th-TH')} รายการตามตัวกรอง`}
           onPrint={handlePrint}
+          printDisabled={!balanceReady || loadingMovements}
           onClose={onClose}
         />
 
@@ -384,6 +415,7 @@ export default function InventoryReportModal({
               {/* ข้อมูลประจำงวด */}
               <div className="mt-2 text-xs font-semibold text-neutral-800">
                 <span>{dateRange.label}</span>
+                {dateRange.end && balanceReady && <span className="block font-normal">ยอดคงเหลือ ณ วันที่ {thaiDate(asOf)}{isFuture && ' (งวดนี้ยังไม่จบ แสดงยอด ณ วันนี้)'}</span>}
               </div>
 
               <div className="mt-2 flex flex-wrap justify-between text-[11px] text-neutral-600 border-t border-neutral-200 pt-1">
@@ -394,6 +426,19 @@ export default function InventoryReportModal({
               </div>
             </div>
 
+            {!balanceReady && (
+              <div className="my-6 text-center text-sm">
+                {balanceError ? (
+                  <LoadError error={balanceError} onRetry={() => setBalanceTry((n) => n + 1)} />
+                ) : beforeStart ? (
+                  <p className="font-semibold text-amber-800">ระบบเริ่มเก็บต้นทุนตามล็อตวันที่ {thaiDate(balance.start_date)} จึงไม่มียอดก่อนหน้านั้น</p>
+                ) : (
+                  <p className="text-neutral-500">กำลังโหลดยอดคงเหลือ...</p>
+                )}
+              </div>
+            )}
+
+            {balanceReady && (<>
             {/* 2. การ์ดสรุปยอดสำคัญ (Summary KPI Boxes) */}
             <div className="my-4 grid grid-cols-4 gap-2 text-center text-xs">
               <div className="rounded border border-neutral-300 bg-neutral-50 p-2">
@@ -469,7 +514,7 @@ export default function InventoryReportModal({
 
                     {showValuation && (
                       <>
-                        <th className="py-2.5 px-2 text-right whitespace-nowrap">ต้นทุนเฉลี่ย</th>
+                        <th className="py-2.5 px-2 text-right whitespace-nowrap">ต้นทุน/หน่วย</th>
                         <th className="py-2.5 px-2.5 text-right whitespace-nowrap">มูลค่ารวม (บ.)</th>
                       </>
                     )}
@@ -490,11 +535,12 @@ export default function InventoryReportModal({
                     filteredItems.map((it, idx) => {
                       const isLow = needsReorder(it)
                       const isOut = Number(it.qty_on_hand) <= 0
-                      const itemVal = Number(it.qty_on_hand || 0) * Number(it.avg_unit_cost || 0)
+                      const lots = byItem[it.id]?.lots ?? []
                       const itemMove = movements[it.id] || { inQty: 0, outQty: 0, adjQty: 0 }
 
                       return (
-                        <tr key={it.id || idx} className="border-b border-neutral-200 hover:bg-neutral-50/50">
+                        <Fragment key={it.id || idx}>
+                        <tr className="border-b border-neutral-200 hover:bg-neutral-50/50">
                           <td className="py-2 px-1.5 text-center text-neutral-500 whitespace-nowrap">{idx + 1}</td>
                           <td className="py-2 px-2 font-mono font-bold text-neutral-900 whitespace-nowrap">{it.item_code}</td>
 
@@ -542,10 +588,10 @@ export default function InventoryReportModal({
                           {showValuation && (
                             <>
                               <td className="py-2 px-2 text-right font-mono text-neutral-700 whitespace-nowrap">
-                                {baht(it.avg_unit_cost)}
+                                {lots.length === 1 ? baht(lots[0].unitCost) : lots.length === 0 ? '-' : ''}
                               </td>
                               <td className="py-2 px-2.5 text-right font-mono font-bold text-neutral-900 whitespace-nowrap">
-                                {baht(itemVal)}
+                                {baht(byItem[it.id]?.value ?? 0)}
                               </td>
                             </>
                           )}
@@ -572,6 +618,17 @@ export default function InventoryReportModal({
                             )}
                           </td>
                         </tr>
+                        {showValuation && lots.length > 1 && lots.map((l) => (
+                          <tr key={l.lotId} className="border-b border-neutral-100 text-neutral-600">
+                            <td colSpan={3 + (showImages ? 1 : 0) + (hideCategoryCol ? 0 : 1) + (reportType === 'movement' ? 3 : 0)} className="py-1 px-3 text-right whitespace-nowrap">รับ {thaiDate(l.receivedDate)}</td>
+                            <td className="py-1 px-2 text-right font-mono whitespace-nowrap">{l.qty}</td>
+                            <td className="py-1 px-1.5 text-center whitespace-nowrap">{it.unit || '-'}</td>
+                            <td className="py-1 px-2 text-right font-mono whitespace-nowrap">{baht(l.unitCost)}</td>
+                            <td className="py-1 px-2.5 text-right font-mono whitespace-nowrap">{baht(l.value)}</td>
+                            <td colSpan={showReorderPoint ? 2 : 1}></td>
+                          </tr>
+                        ))}
+                        </Fragment>
                       )
                     })
                   )}
@@ -590,11 +647,10 @@ export default function InventoryReportModal({
                         <td className="whitespace-nowrap"></td>
                       </>
                     )}
-                    <td className="whitespace-nowrap"></td>
-                    <td className="whitespace-nowrap"></td>
+                    {!showValuation && <td colSpan={2}></td>}
                     {showValuation && (
                       <>
-                        <td className="py-2.5 px-2 text-right text-xs text-neutral-700 whitespace-nowrap font-bold">มูลค่าคงคลังรวม (บาท):</td>
+                        <td colSpan={3} className="py-2.5 px-2 text-right text-xs text-neutral-700 whitespace-nowrap font-bold">มูลค่าสต็อกรวม (บาท):</td>
                         <td className="py-2.5 px-2.5 text-right font-mono font-black text-sm text-neutral-900 whitespace-nowrap min-w-[120px]">{baht(totalValue)}</td>
                       </>
                     )}
@@ -604,6 +660,22 @@ export default function InventoryReportModal({
                 </tfoot>
               </table>
             </div>
+
+            {showValuation && (
+              <dl className="mt-3 ml-auto grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 text-xs break-inside-avoid">
+                <dt className="font-bold">มูลค่าสต็อกรวม ณ {thaiDate(asOf)}</dt>
+                <dd className="text-right font-mono font-bold">{baht(totalValue)}</dd>
+                {book && (
+                  <>
+                    <dt>ยอดบัญชี 1140-01 ณ วันเดียวกัน{book.pending !== 0 && ` (รวมรายการที่รออนุมัติ ${baht(book.pending)})`}</dt>
+                    <dd className="text-right font-mono">{baht(book.book)}</dd>
+                    <dt>ผลต่าง</dt>
+                    <dd className="text-right font-mono">{baht(book.difference)}</dd>
+                  </>
+                )}
+              </dl>
+            )}
+            </>)}
 
             {/* 4. หมายเหตุเพิ่มเติม */}
             {reportNotes && (

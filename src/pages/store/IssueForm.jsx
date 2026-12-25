@@ -501,7 +501,7 @@ export default function IssueForm() {
                         <span>3. รายการพัสดุที่จะเบิก *</span>
                       </span>
                       <span className="text-sm text-slate-500 dark:text-slate-400">
-                        ราคาต่อหน่วยคือต้นทุนเฉลี่ยของสโตร์ (ระบบคิดให้อัตโนมัติ)
+                        มูลค่าเป็นค่าประมาณ ต้นทุนจริงคิดจากล็อตเก่าสุดตอนอนุมัติ
                       </span>
                     </div>
 
@@ -618,7 +618,7 @@ export default function IssueForm() {
 
                                     {/* ต้นทุนและมูลค่า */}
                                     <div className="text-right">
-                                      <span className="text-slate-500 dark:text-slate-400">มูลค่าเบิก: </span>
+                                      <span className="text-slate-500 dark:text-slate-400">มูลค่าเบิก (ประมาณ): </span>
                                       <b className="font-mono text-slate-900 dark:text-white">
                                         {baht(reqQty * Number(it.avg_unit_cost || 0))}
                                       </b>{' '}
@@ -645,7 +645,7 @@ export default function IssueForm() {
                       </button>
 
                       <div className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-2 text-right">
-                        <span className="text-sm text-slate-500 dark:text-slate-400">มูลค่าเบิกจ่ายรวมทั้งสิ้น:</span>
+                        <span className="text-sm text-slate-500 dark:text-slate-400">มูลค่าเบิกจ่ายรวม (ประมาณ):</span>
                         <div className="font-mono font-black text-xl text-slate-900 dark:text-amber-400">
                           {baht(total)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
                         </div>

@@ -8,7 +8,7 @@ export const PRINT_OPTIONS_BAR = 'no-print border-b border-slate-200 bg-slate-50
  * หัวหน้าต่างพิมพ์มาตรฐาน: ไอคอน + ชื่อเอกสาร + เลขที่ + บรรทัดรอง (ซ้าย),
  * ปุ่มเสริม + ปุ่มพิมพ์หลัก + ปุ่มปิด (ขวา) ไม่แสดงตอนพิมพ์
  */
-export default function PrintModalHeader({ icon: Icon = FileText, title, docNo, tag = null, subtitle = null, actions = null, onPrint, printLabel = 'พิมพ์ / บันทึก PDF', onClose }) {
+export default function PrintModalHeader({ icon: Icon = FileText, title, docNo, tag = null, subtitle = null, actions = null, onPrint, printDisabled = false, printLabel = 'พิมพ์ / บันทึก PDF', onClose }) {
   return (
     <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -29,7 +29,8 @@ export default function PrintModalHeader({ icon: Icon = FileText, title, docNo, 
         <button
           type="button"
           onClick={onPrint}
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] cursor-pointer"
+          disabled={printDisabled}
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Printer className="h-4 w-4" />
           <span>{printLabel}</span>

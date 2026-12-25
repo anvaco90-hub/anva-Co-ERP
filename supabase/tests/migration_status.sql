@@ -47,6 +47,8 @@ union all select '1 migration', '218 stock value leftover', (select count(*) = 6
 union all select '1 migration', '219 cancel and numbering fixes', (select count(*) = 5 from pg_proc where prosrc like '%cancel-fixes-219%')::text
 union all select '1 migration', '220 closed data guards', (select count(*) = 7 from pg_trigger where tgname = 'trg_closed_data_guard')::text
 union all select '1 migration', '221 replace_site_logs', (to_regprocedure('public.replace_site_logs(text, jsonb)') is not null)::text
+union all select '1 migration', '222 stock lot costing', (to_regclass('public.stock_lot_moves') is not null)::text
+union all select '1 migration', '223 stock balance at a date', (to_regprocedure('public.stock_balance_at(date)') is not null)::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

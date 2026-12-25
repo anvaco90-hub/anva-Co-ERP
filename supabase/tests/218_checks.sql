@@ -1,3 +1,4 @@
+-- Valid only before 222, which replaces the values of 218: after it use 222_checks.sql.
 -- Checks for migration 218. Run in the SQL Editor after 218. Needs one active admin user.
 -- Expected result: ERROR "OK: all 218 checks passed". Any other message is what failed. Always rolls back.
 do $$
