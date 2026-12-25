@@ -58,6 +58,15 @@ export function installmentRowsSum(rows = [], total) {
   return round2(rows.reduce((s, r) => s + rawInstallmentAmount(r, t), 0))
 }
 
+/** What is still unpaid after each row: amount (negative = the plan is over the total) and its % of the total. */
+export function installmentRemaining(rows = [], total) {
+  const t = round2(total)
+  return rows.map((_, i) => {
+    const amount = round2(t - installmentRowsSum(rows.slice(0, i + 1), t))
+    return { amount, percent: t > 0 ? round2((amount / t) * 100) : 0 }
+  })
+}
+
 export function resolveInstallments({ plan, rows = [], total }) {
   const t = round2(total)
   if (plan !== 'installments') return [{ seq: 1, label: 'ชำระเต็มจำนวน', amount: t }]

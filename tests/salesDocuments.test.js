@@ -7,6 +7,7 @@ import {
   effectiveVatPoint,
   printTitle,
   resolveInstallments,
+  installmentRemaining,
   installmentRowsSum,
   validateInstallmentPlan,
   quotationBillingTotal,
@@ -347,6 +348,16 @@ describe('installment footer and validator share one sum', () => {
     const rows = [row(1, 'percent', '45.00'), row(2, 'percent', '55.00')]
     assert.equal(installmentRowsSum(rows, total), total)
     assert.equal(validateInstallmentPlan({ plan: 'installments', rows, total }).ok, true)
+  })
+
+  it('remaining after each row, in baht and %, with mixed units, a blank row and an overrun', () => {
+    const rows = [row(1, 'percent', 30), row(2, 'amount', '20000'), row(3, 'percent', ''), row(4, 'percent', 60)]
+    assert.deepEqual(installmentRemaining(rows, 100000), [
+      { amount: 70000, percent: 70 }, { amount: 50000, percent: 50 }, { amount: 50000, percent: 50 }, { amount: -10000, percent: -10 },
+    ])
+    const thirds = [row(1, 'percent', 33.33), row(2, 'percent', 33.33), row(3, 'percent', 33.34)]
+    assert.equal(installmentRemaining(thirds, total).at(-1).amount, 0)
+    assert.deepEqual(installmentRemaining([row(1, 'percent', 30)], 0), [{ amount: 0, percent: 0 }])
   })
 
   it('valid plan: 45% + 20% + 35% passes', () => {

@@ -6,7 +6,7 @@ import { readOptions, splitSelectClass } from '../../lib/selectOptions'
  * Drop-in for a native <select>: same value / onChange(e) / <option> children,
  * with an icon, a colour and a divider on every choice.
  */
-export default function Select({ value, onChange, children, className = '', disabled, required, id, title, 'aria-label': ariaLabel }) {
+export default function Select({ value, onChange, children, className = '', disabled, required, hideIcon, id, title, 'aria-label': ariaLabel }) {
   const options = readOptions(children).map((o) => ({ ...optionLook(o.label), ...o }))
   const current = options.find((o) => o.value === String(value ?? '')) ?? options[0] ?? { ...optionLook(''), value: '', label: '' }
   const { box, field } = splitSelectClass(className)
@@ -15,6 +15,7 @@ export default function Select({ value, onChange, children, className = '', disa
     <div className={`relative ${box}`} title={title} onClick={(e) => e.stopPropagation()}>
       <StatusPillMenu
         field
+        hideIcon={hideIcon}
         id={id}
         ariaLabel={ariaLabel}
         buttonClassName={field}

@@ -1,7 +1,7 @@
 import CurrencyInput from '../CurrencyInput'
 import { fieldErrorClass } from '../FieldError'
 import { baht } from '../../lib/projects'
-import { installmentRowsSum, validateInstallmentPlan } from '../../lib/salesDocuments'
+import { installmentRemaining, installmentRowsSum, validateInstallmentPlan } from '../../lib/salesDocuments'
 import Select from '../common/Select'
 
 const selectCls = 'erp-field'
@@ -23,6 +23,7 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
   const overPercent = (r) => r.amount_type === 'percent' && Number(r.amount_value) > 100
   const { errors } = validateInstallmentPlan({ plan, rows, total })
   const sum = installmentRowsSum(plan === 'installments' ? rows : [], total)
+  const remaining = installmentRemaining(rows, total)
 
   const addRow = () => {
     const n = rows.length + 1
@@ -73,7 +74,7 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
       {plan === 'installments' && (
         <div className="space-y-2">
           {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-[2rem_1fr_5rem_9rem_9rem_2rem] items-center gap-2">
+            <div key={i} className="grid grid-cols-[2rem_1fr_5rem_9rem_9rem_2rem] sm:grid-cols-[2rem_1fr_5rem_9rem_15rem_2rem] items-center gap-2">
               <span className="text-center font-mono text-slate-500">{r.seq}</span>
               <input
                 className="erp-field"
@@ -83,6 +84,8 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
               />
               <Select
                 className={selectCls}
+                hideIcon
+                aria-label={`หน่วยงวดที่ ${r.seq}`}
                 value={r.amount_type}
                 disabled={rowLocked(r)}
                 onChange={(e) => patchRow(i, { amount_type: e.target.value })}
@@ -96,7 +99,12 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
                 showScaleHelper={false}
                 onChange={(v) => patchRow(i, { amount_value: v })}
               />
-              <span className="text-right font-mono font-semibold">{baht(rawAmount(r))}</span>
+              <div className="text-right font-mono">
+                <div className="font-semibold">{baht(rawAmount(r))}</div>
+                <div className={`text-xs ${remaining[i].amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                  {remaining[i].amount < 0 ? 'เกิน' : 'คงเหลือ'} {baht(Math.abs(remaining[i].amount))} ({baht(Math.abs(remaining[i].percent))}%)
+                </div>
+              </div>
               <button
                 type="button"
                 disabled={rowLocked(r) || Number(r.seq) < maxLockedSeq}

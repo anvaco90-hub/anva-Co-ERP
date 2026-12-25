@@ -18,6 +18,7 @@ export default function StatusPillMenu({
   extraActions = [],
   // field = เต็มความกว้างแบบช่องฟอร์ม เส้นคั่นทุกตัวเลือก ไอคอนในกรอบสี (opt.chip)
   field = false,
+  hideIcon = false,
   id,
   ariaLabel,
   buttonClassName = 'erp-field',
@@ -103,7 +104,7 @@ export default function StatusPillMenu({
         aria-expanded={open}
       >
         {field
-          ? <Chip meta={currentMeta} />
+          ? !hideIcon && <Chip meta={currentMeta} />
           : <span className={`erp-dot ${STATUS_TONES[currentMeta.tone]?.dotCls}`} />}
         <span className={field ? 'flex-1 truncate' : undefined}>{currentMeta.label}</span>
         <ChevronDown className={field ? 'h-4 w-4 shrink-0 opacity-70' : 'h-3 w-3 opacity-70'} />
@@ -147,7 +148,7 @@ export default function StatusPillMenu({
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                      <Chip meta={opt} />
+                      {!hideIcon && <Chip meta={opt} />}
                       <span>{opt.label}</span>
                     </span>
                     {selected && <Check className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />}
