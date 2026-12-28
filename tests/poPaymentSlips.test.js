@@ -14,3 +14,8 @@ test('229 anchors each appear exactly once in pay_po_ap', () => {
   assert.equal(anchors.length, 2)
   for (const a of anchors) assert.equal(body.split(a).length - 1, 1, a)
 })
+
+test('230 anchor appears exactly once in reimburse_expense_advance', () => {
+  const [, raw] = read('230_reimburse_slip_reference.sql').match(/v_anchor constant text := '(.*)';/)
+  assert.equal(read('168_reimburse_expense_advance.sql').split(raw.replaceAll("''", "'")).length - 1, 1)
+})

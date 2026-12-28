@@ -268,9 +268,10 @@ test('waiting reimbursement counts what the employee paid, not the document tota
 
   const full = deriveExpenseRow(base, { payStatus: 'ชำระเงินแล้ว', payments: [pay(1040, 'employee_advance')] })
   const a = computeExpensesAccountingSummary([full], { e1: 'ชำระเงินแล้ว' })
-  assert.deepEqual([a.pendingReimburseTotal, a.paidTotal, a.pendingApTotal], [1040, 0, 0])
+  assert.deepEqual([a.pendingReimburseTotal, a.paidTotal, a.pendingApTotal, a.advanceTotal], [1040, 0, 0, 1040])
 
-  const mixed = deriveExpenseRow(base, { payStatus: 'ชำระบางส่วน', payments: [pay(300, 'transfer'), pay(200, 'employee_advance')] })
-  const b = computeExpensesAccountingSummary([mixed], { e1: 'ชำระบางส่วน' })
+  const mixed = deriveExpenseRow(base, { payStatus: 'ชำระบางส่วน', payments: [{ ...pay(300, 'transfer'), company_bank_account: '1110-02' }, pay(200, 'employee_advance')] })
+  const b = computeExpensesAccountingSummary([{ ...mixed, payment_source: 'advance_payment' }], { e1: 'ชำระบางส่วน' })
   assert.deepEqual([b.pendingReimburseTotal, b.paidTotal, b.pendingApTotal], [200, 300, 540])
+  assert.deepEqual([b.advanceTotal, b.kbankTotal], [200, 300])
 })

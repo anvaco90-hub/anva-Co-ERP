@@ -55,6 +55,7 @@ union all select '1 migration', '226 WHT document numbers', exists (select 1 fro
 union all select '1 migration', '227 payroll pay types', (to_regprocedure('public.cancel_payroll_run(text, date, text, text)') is not null)::text
 union all select '1 migration', '228 company name spelling', (not exists (select 1 from public.company_profile where name like '%แอนวา%'))::text
 union all select '1 migration', '229 PO payment slips', exists (select 1 from pg_proc where proname = 'pay_po_ap' and prosrc like '%po-slip-229%')::text
+union all select '1 migration', '230 reimbursement slip reference', exists (select 1 from pg_proc where proname = 'reimburse_expense_advance' and prosrc like '%reimburse-slip-230%')::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

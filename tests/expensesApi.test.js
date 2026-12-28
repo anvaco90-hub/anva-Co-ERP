@@ -117,6 +117,14 @@ describe('expensesApi', () => {
     await assert.rejects(fetchExpense('x', fakeClient()), /ไม่พบ/)
   })
 
+  it('fetchExpense keeps the repayment of an advance apart from the payments', async () => {
+    const c = fakeClient({ expenses: { data: [{ id: 'e1', reimbursement_status: 'คืนเงินแล้ว' }], error: null } })
+    await fetchExpense('e1', c)
+    const [pay, repay] = c.calls.filter((x) => x.table === 'payment_transactions').map((x) => x.ops)
+    assert.ok(pay.some((o) => o[0] === 'in' && o[2].join() === 'EXP'))
+    assert.ok(repay.some((o) => o[0] === 'eq' && o[2] === 'advance_reimburse'))
+  })
+
   it('buildExpenseFromPo maps header and items', () => {
     const { header, items } = buildExpenseFromPo(
       { id: 'po1', po_no: 'PO-1', project_id: 'p', quotation_id: 'q', vendor_id: 'v', contact_id: 'c', tax_type: 'vat_included' },

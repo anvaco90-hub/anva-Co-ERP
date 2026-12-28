@@ -150,7 +150,7 @@ export default function ExpenseDetailPage() {
     )
   }
 
-  const { expense: e, items, payments, view, party, project } = data
+  const { expense: e, items, payments, reimbursements, view, party, project } = data
   const cancelled = e.status === 'ยกเลิก'
   // same guards as update_expense / cancel_expense / pay_expense: legacy rows and non-PO rows without an AP JV are view-only
   const readOnly = e.is_legacy || cancelled || (!e.po_id && !e.journal_entry_id)
@@ -332,7 +332,7 @@ export default function ExpenseDetailPage() {
       <section className={`${card} space-y-2`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">บันทึกการชำระเงิน ({payments.length})</h2>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">บันทึกการชำระเงิน ({payments.length + reimbursements.length})</h2>
             {e.po_id && <span className="text-[11px] text-slate-500">· ผูกกับ PO (จ่ายและยกเลิกรายการจ่ายได้ที่หน้า PO)</span>}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -366,16 +366,17 @@ export default function ExpenseDetailPage() {
                 </tr>
               </thead>
               <tbody>
-                {payments.map((p) => {
+                {[...payments, ...reimbursements].map((p) => {
+                  const repaid = p.payment_stage === 'advance_reimburse' // settles nothing on the bill
                   const slips = [...keysOf(p.slip_keys), p.attachment_url].filter(Boolean)
                   const canCancel = !readOnly && !e.po_id && p.document_type === 'EXP'
                   return (
                     <tr key={p.id} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="py-1.5 pl-4 pr-2 font-mono text-xs">{p.transaction_no || '-'}</td>
                       <td className="py-1.5 px-2 whitespace-nowrap">{p.payment_date || '-'}</td>
-                      <td className="py-1.5 px-2">{p.payment_channel || METHOD_LABEL[p.payment_method] || p.payment_method || '-'}</td>
-                      <td className="py-1.5 px-2 text-right tabular-nums">{baht(num(p.amount_paid) + num(p.wht_amount))}</td>
-                      <td className="py-1.5 px-2 text-right tabular-nums">{baht(p.wht_amount)}</td>
+                      <td className="py-1.5 px-2">{repaid ? `คืนเงินพนักงาน${e.advance_payer_name ? `: ${e.advance_payer_name}` : ''}` : p.payment_channel || METHOD_LABEL[p.payment_method] || p.payment_method || '-'}</td>
+                      <td className="py-1.5 px-2 text-right tabular-nums">{repaid ? '-' : baht(num(p.amount_paid) + num(p.wht_amount))}</td>
+                      <td className="py-1.5 px-2 text-right tabular-nums">{repaid ? '-' : baht(p.wht_amount)}</td>
                       <td className="py-1.5 px-2 text-right tabular-nums font-semibold">{baht(p.amount_paid)}</td>
                       <td className="py-1.5 px-2">
                         {slips.length === 0 ? '-' : slips.map((k, i) => (

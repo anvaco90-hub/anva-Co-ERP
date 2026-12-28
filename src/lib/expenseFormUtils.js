@@ -226,9 +226,11 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
       summary.opexTotal = round2(summary.opexTotal + total)
     }
 
-    if (row.payment_source === 'advance_payment') {
-      summary.advanceTotal = round2(summary.advanceTotal + total)
+    if (row.payment_source === 'advance_payment' && row.advanceOwed === undefined) {
+      summary.advanceTotal = round2(summary.advanceTotal + total) // no payment data
     } else if (row.bankPaid) {
+      // one bill can be paid partly by the company and partly by an employee
+      summary.advanceTotal = round2(summary.advanceTotal + (row.advanceOwed || 0))
       summary.scbTotal = round2(summary.scbTotal + (row.bankPaid['1110-03'] || 0))
       summary.kbankTotal = round2(summary.kbankTotal + (row.bankPaid['1110-02'] || 0))
     } else if (row.company_bank_account === '1110-03') {

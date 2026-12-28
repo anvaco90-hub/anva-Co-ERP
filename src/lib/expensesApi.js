@@ -88,22 +88,33 @@ export const reimburseExpenseAdvance = (
     p_slip_name: slipName,
   })
 
-/** `payments`: non-cancelled payment_transactions of the EXP, or of its linked PO. */
+/** `payments`: non-cancelled payment_transactions of the EXP, or of its linked PO. `reimbursements`: money paid back to the employee. */
 export async function fetchExpense(id, client = defaultSupabase) {
   const [expense] = unwrap(await client.from('expenses').select('*').eq('id', id)) || []
   if (!expense) throw new Error('ไม่พบใบค่าใช้จ่าย')
-  const items = unwrap(await client.from('expense_items').select('*').eq('expense_id', id).order('line_no')) || []
-  const payments =
-    unwrap(
-      await client
-        .from('payment_transactions')
-        .select('*')
-        .in('document_type', expense.po_id ? ['PO', 'EXP'] : ['EXP'])
-        .eq('document_id', expense.po_id || id)
-        .or('status.is.null,status.neq.cancelled')
-        .order('created_at')
-    ) || []
-  return { expense, items, payments }
+  const [itemRes, payRes, repayRes] = await Promise.all([
+    client.from('expense_items').select('*').eq('expense_id', id).order('line_no'),
+    client
+      .from('payment_transactions')
+      .select('*')
+      .in('document_type', expense.po_id ? ['PO', 'EXP'] : ['EXP'])
+      .eq('document_id', expense.po_id || id)
+      .or('status.is.null,status.neq.cancelled')
+      .order('created_at'),
+    // apart from `payments`: it repays the employee and settles nothing on the bill
+    expense.reimbursement_status === 'คืนเงินแล้ว'
+      ? client
+          .from('payment_transactions')
+          .select('*')
+          .eq('document_id', id)
+          .eq('payment_stage', 'advance_reimburse')
+          .or('status.is.null,status.neq.cancelled')
+      : { data: [], error: null },
+  ])
+  const items = unwrap(itemRes) || []
+  const payments = unwrap(payRes) || []
+  const reimbursements = unwrap(repayRes) || []
+  return { expense, items, payments, reimbursements }
 }
 
 export async function fetchPoExpense(poId, client = defaultSupabase) {
