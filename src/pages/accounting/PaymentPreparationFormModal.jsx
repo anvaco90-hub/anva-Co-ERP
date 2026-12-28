@@ -1115,7 +1115,7 @@ export default function PaymentPreparationFormModal({
                         </div>
                       )}
                       <span className="font-mono font-bold text-rose-600 tabular-nums">
-                        -{baht(totals.totalWht)}
+                        {baht(totals.totalWht)}
                       </span>
                     </div>
                   )}

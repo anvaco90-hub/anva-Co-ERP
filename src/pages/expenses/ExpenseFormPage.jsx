@@ -487,7 +487,7 @@ export default function ExpenseFormPage() {
           <div className="lg:col-span-3">
           <Field id="taxtype" title="ประเภทราคา">
             <Select id="taxtype" value={form.taxType} disabled={locked} onChange={(e) => set({ taxType: e.target.value })} className={input}>
-              <option value="vat_excluded">ราคาแยก VAT +7%</option>
+              <option value="vat_excluded">ราคาแยก VAT 7%</option>
               <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
               <option value="vat_exempt">ไม่มี VAT</option>
             </Select>

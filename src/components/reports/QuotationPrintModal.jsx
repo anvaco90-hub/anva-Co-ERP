@@ -21,7 +21,7 @@ import CustomerQuotationPaper from './CustomerQuotationPaper'
 import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 
 const VAT_OPTIONS = [
-  { value: 'vat_excluded', label: 'แยก VAT +7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
+  { value: 'vat_excluded', label: 'แยก VAT 7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
   { value: 'vat_included', label: 'รวม VAT 7% แล้ว', desc: 'ราคาสุทธิรวม VAT' },
   { value: 'vat_exempt', label: 'ไม่มี VAT (0%)', desc: 'ยกเว้นภาษีมูลค่าเพิ่ม' },
 ]
@@ -524,7 +524,7 @@ export default function QuotationPrintModal({
                     )}
                     <div className="flex justify-between gap-2 text-red-700">
                       <span>ส่วนลด{quotation.discount_mode === 'whole_bill' ? 'ทั้งใบ' : 'รวม'}:</span>
-                      <span className="font-mono font-semibold">- {baht(summary.discountAmount)} {currency}</span>
+                      <span className="font-mono font-semibold">{baht(summary.discountAmount)} {currency}</span>
                     </div>
                   </>
                 )}
@@ -541,7 +541,7 @@ export default function QuotationPrintModal({
                         {summary.taxType === 'vat_included' ? ' รวมในยอด' : ''}):
                       </span>
                       <span className="font-mono font-semibold">
-                        {summary.taxType === 'vat_included' ? '' : '+ '}{baht(summary.vatAmount)} {currency}
+                        {baht(summary.vatAmount)} {currency}
                       </span>
                     </div>
                   </>

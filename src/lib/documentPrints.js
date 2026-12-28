@@ -2,6 +2,7 @@
 import { thaiBahtText } from './accounting.js'
 import { calcExpenseLineTotal } from './expenseFormUtils.js'
 import { escHtml } from './printElement.js'
+import { wageUnit } from './hrUtils.js'
 import { date, docHtml, infoGrid, money, row, signatures, table, td } from './printDoc.js'
 import { poAmount, poVendor, projectOf } from './purchaseCsv.js'
 import { PO_STATUS, PR_STATUS } from './purchasing.js'
@@ -13,7 +14,7 @@ const printed = (today) => `วันที่พิมพ์ ${date(today)}`
 const sum = (rows, key) => rows.reduce((s, r) => s + num(r[key]), 0)
 const empty = (span) => [row([td('ไม่มีรายการ', '', span)])]
 
-const PAY_TYPE = { salary: 'เงินเดือน', ot: 'OT', bonus: 'โบนัส' }
+const PAY_TYPE = { salary: 'เงินเดือน', ot: 'OT', bonus: 'โบนัส', salary_ot: 'เงินเดือน + OT' }
 
 export function payslipHtml({ company, entry: e, employee, today }) {
   const gross = num(e.gross_pay) || num(e.base_salary) + num(e.ot_amount) + num(e.diligence_bonus) + num(e.commission) + num(e.bonus)
@@ -32,7 +33,7 @@ export function payslipHtml({ company, entry: e, employee, today }) {
     ['วันที่จ่าย', date(e.pay_date)],
   ])}
   <div class="cols"><div>${lines('รายการได้', [
-    ['เงินเดือนประจำ', e.base_salary],
+    [num(e.work_days) ? `ค่าจ้างรายวัน (${num(e.work_days)} วัน)` : 'เงินเดือนประจำ', e.base_salary],
     [`ค่าล่วงเวลา (OT ${num(e.ot_hours)} ชม.)`, e.ot_amount],
     ['เบี้ยขยัน', e.diligence_bonus],
     ['ค่าคอมมิชชั่น', e.commission],
@@ -48,10 +49,10 @@ export function payslipHtml({ company, entry: e, employee, today }) {
 
 /** Each employee may carry `photo`, a ready-to-load address. */
 export function staffRosterHtml({ company, employees, showSalary, today }) {
-  const heads = [['#', '', '9mm'], ['รูป', '', '16mm'], ['รหัส', '', '26mm'], ['ชื่อ - นามสกุล'], ['แผนก'], ['ตำแหน่ง'], ['วันเริ่มงาน', '', '25mm'], ['เบอร์โทร', '', '28mm'], ...(showSalary ? [['เงินเดือน (บาท)', 'r', '30mm']] : [])]
+  const heads = [['#', '', '9mm'], ['รูป', '', '16mm'], ['รหัส', '', '26mm'], ['ชื่อ - นามสกุล'], ['แผนก'], ['ตำแหน่ง'], ['วันเริ่มงาน', '', '25mm'], ['เบอร์โทร', '', '28mm'], ...(showSalary ? [['ค่าจ้าง', 'r', '36mm']] : [])]
   const rows = employees.map((e, i) => row([
     td(i + 1), td(img(e.photo, 'face')), td(text(e.emp_code), 'nw'), td(text(e.full_name)), td(text(e.department)), td(text(e.position)), td(date(e.start_date), 'nw'), td(text(e.phone)),
-    ...(showSalary ? [td(money(e.salary), 'r')] : []),
+    ...(showSalary ? [td(`${money(e.salary)} ${wageUnit(e)}`, 'r')] : []),
   ]))
   return docHtml({ company, title: 'รายงานทะเบียนพนักงาน', sub: [`${employees.length} คน`, printed(today)], landscape: true, body: table(heads, rows.length ? rows : empty(heads.length)) })
 }

@@ -507,7 +507,7 @@ export default function PaymentActionModal({
                 : 'text-amber-700'
             }`}>
               {isOverpaid
-                ? `+${baht(overpaidAmount)} บาท (ไม่อนุญาต)`
+                ? `${baht(overpaidAmount)} บาท (ไม่อนุญาต)`
                 : remainingAfter <= 0.05
                 ? '0.00 บาท (ชำระครบถ้วน)'
                 : `${baht(remainingAfter)} บาท (แบ่งจ่าย)`}
@@ -563,7 +563,7 @@ export default function PaymentActionModal({
                   : isAlreadyFullyPaid
                   ? 'ชำระเงินครบแล้ว (ไม่สามารถชำระซ้ำ)'
                   : isOverpaid
-                  ? `ยอดเงินเกิน (+${baht(overpaidAmount)} บ.)`
+                  ? `ยอดเงินเกิน (${baht(overpaidAmount)} บ.)`
                   : `ยืนยันการจ่ายเงิน (${baht(numericPay)} บ.)`}
               </span>
             </button>

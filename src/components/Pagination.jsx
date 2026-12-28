@@ -152,7 +152,7 @@ export default function Pagination({
                 onClick={() => handlePageClick(page)}
                 className={`flex h-8 min-w-[32px] px-2 items-center justify-center rounded-lg text-sm font-semibold transition shadow-2xs ${
                   isActive
-                    ? 'bg-slate-900 dark:bg-amber-500 text-amber-400 dark:text-slate-950 font-semibold ring-1 ring-slate-900 dark:ring-amber-500 shadow-xs'
+                    ? 'bg-[var(--primary)] text-white dark:text-slate-950 font-semibold ring-1 ring-[color:var(--primary)] shadow-xs'
                     : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-950 dark:hover:text-white hover:border-slate-300'
                 }`}
               >

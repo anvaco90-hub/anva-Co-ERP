@@ -874,7 +874,7 @@ export default function QuotationDetail() {
               onChange={(e) => handleTaxTypeChange(e.target.value)}
               className="h-7 w-full max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-600 dark:bg-slate-800 disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
             >
-              <option value="vat_excluded">มี VAT แยก +7%</option>
+              <option value="vat_excluded">มี VAT แยก 7%</option>
               <option value="vat_included">มี VAT รวม 7% แล้ว</option>
               <option value="vat_exempt">ไม่มี VAT</option>
             </Select>

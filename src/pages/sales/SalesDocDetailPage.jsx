@@ -27,7 +27,7 @@ import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/D
 import Modal from '../../components/common/Modal'
 
 const taxTypeLabel = (tt) =>
-  tt === 'vat_included' ? 'มี VAT รวม 7% แล้ว' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'มี VAT แยก +7%'
+  tt === 'vat_included' ? 'มี VAT รวม 7% แล้ว' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'มี VAT แยก 7%'
 const saleTypeLabel = (st) => (st === 'product' ? 'ขายสินค้า' : st === 'project' ? 'งานโครงการ' : '-')
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-2xs'
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer'

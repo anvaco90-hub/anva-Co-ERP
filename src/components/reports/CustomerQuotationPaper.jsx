@@ -161,7 +161,7 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                 {summary.discountAmount > 0 && (
                   <>
                     <Total label="ราคาก่อนส่วนลด">{baht(summary.subtotal)} {currency}</Total>
-                    <Total label="ส่วนลด">-{baht(summary.discountAmount)} {currency}</Total>
+                    <Total label="ส่วนลด">{baht(summary.discountAmount)} {currency}</Total>
                   </>
                 )}
                 <Total label="รวมเป็นเงิน">{baht(summary.amountBeforeVat)} {currency}</Total>
@@ -169,7 +169,7 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                   {summary.hasVat ? `${baht(summary.vatAmount)} ${currency}` : 'ไม่มี VAT'}
                 </Total>
                 {summary.whtAmount > 0 && (
-                  <Total label={`หัก ณ ที่จ่าย ${summary.whtRate}%`}>-{baht(summary.whtAmount)} {currency}</Total>
+                  <Total label={`หัก ณ ที่จ่าย ${summary.whtRate}%`}>{baht(summary.whtAmount)} {currency}</Total>
                 )}
                 <div className="font-semibold">
                   <Total label="จำนวนเงินรวมทั้งสิ้น">{baht(summary.grandTotal)} {currency}</Total>

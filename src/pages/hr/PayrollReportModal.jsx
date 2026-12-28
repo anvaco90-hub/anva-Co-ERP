@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { companyAddressLine, companyTaxLine } from '../../lib/companyProfile'
 import { fetchPayrollHistory } from '../../lib/payroll'
-import { buildPayrollReport, payrollPeriod } from '../../lib/payrollReport'
+import { buildPayrollReport, payrollPeople, payrollPeriod } from '../../lib/payrollReport'
 import { THAI_MONTHS } from '../../lib/accountingDateFilter'
 import { formatThaiDate, thaiBahtText } from '../../lib/accounting'
 import { baht } from '../../lib/projects'
@@ -32,6 +32,7 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
   const [to, setTo] = useState(today)
   const [by, setBy] = useState('entry')
   const [department, setDepartment] = useState('')
+  const [person, setPerson] = useState('')
   const [signatures, setSignatures] = useState(true)
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
@@ -64,9 +65,11 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
   const departments = useMemo(() => [...new Set(entries.map((e) => e.department).filter(Boolean))].sort(), [entries])
   // a department with no pay in the new period would otherwise keep filtering unseen
   const activeDept = departments.includes(department) ? department : ''
+  const peopleOptions = useMemo(() => payrollPeople(entries.filter((e) => !activeDept || e.department === activeDept)), [entries, activeDept])
+  const activePerson = peopleOptions.find((p) => p.key === person) // same reason as activeDept
   const { rows, totals, people } = useMemo(
-    () => buildPayrollReport(entries, { by, department: activeDept, employees }),
-    [entries, by, activeDept, employees]
+    () => buildPayrollReport(entries, { by, department: activeDept, person: activePerson?.key, employees }),
+    [entries, by, activeDept, activePerson?.key, employees]
   )
   const perEntry = by === 'entry'
   const infoCols = perEntry ? 6 : 5
@@ -78,7 +81,7 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
       <PrintModalHeader
         title="รายงานการจ่ายเงินเดือน"
         subtitle={loading ? 'กำลังโหลด...' : `${people} คน · จ่ายสุทธิ ${baht(totals.net)} บาท`}
-        onPrint={() => canPrint && printElement('printable-report', `รายงานการจ่ายเงินเดือน ${period.from} ถึง ${period.to}`, { orientation: 'landscape' })}
+        onPrint={() => canPrint && printElement('printable-report', `รายงานการจ่ายเงินเดือน ${activePerson ? `${activePerson.name} ` : ''}${period.from} ถึง ${period.to}`, { orientation: 'landscape' })}
         onClose={onClose}
       />
       <div className={`${PRINT_OPTIONS_BAR} space-y-2`}>
@@ -108,6 +111,10 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
             <option value="">ทุกแผนก</option>
             {departments.map((d) => <option key={d} value={d}>{d}</option>)}
           </Select>
+          <Select aria-label="พนักงาน" className={PRINT_FIELD} value={activePerson?.key || ''} onChange={(e) => setPerson(e.target.value)}>
+            <option value="">พนักงานทุกคน</option>
+            {peopleOptions.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+          </Select>
           <PrintToggleChip checked={signatures} onChange={setSignatures}>ช่องลงนาม</PrintToggleChip>
         </PrintOptionRow>
       </div>
@@ -119,7 +126,7 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
             <p>{companyAddressLine(company)}</p>
             <p>{companyTaxLine(company)}</p>
             <h2 className="mt-2 text-lg font-bold">รายงานการจ่ายเงินเดือนพนักงาน{perEntry ? '' : ' (สรุปรายคน)'}</h2>
-            <p>วันที่จ่าย {badRange ? '-' : periodText}{activeDept ? ` · แผนก${activeDept}` : ''}</p>
+            <p>วันที่จ่าย {badRange ? '-' : periodText}{activeDept ? ` · แผนก${activeDept}` : ''}{activePerson ? ` · ${activePerson.name}` : ''}</p>
           </div>
           <div className="mb-1 mt-2 flex justify-between">
             <span>จำนวนพนักงาน {people} คน · {entries.length ? rows.length : 0} รายการ</span>

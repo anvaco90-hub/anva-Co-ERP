@@ -1,6 +1,7 @@
-import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META, calculateLeaveBalances } from '../../lib/hrUtils'
+import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META, calculateLeaveBalances, leaveSpan } from '../../lib/hrUtils'
 import { formatThaiDate } from '../../lib/accounting'
 import { CheckCircle2, Clock, ExternalLink, FileText, XCircle } from 'lucide-react'
+import LeaveTypeCard from './LeaveTypeCard'
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
@@ -23,10 +24,10 @@ export default function LeaveDetailModal({
   )
   const empHistory = empAllLeaves.filter((l) => l.id !== leave.id)
   const balances = calculateLeaveBalances(
-    employee || { id: leave.emp_id, sick_leave_quota: 30, personal_leave_quota: 3, annual_leave_quota: 6 },
+    employee || { id: leave.emp_id },
     empAllLeaves
   )
-  const totalApprovedDays = balances.annual.used + balances.sick.used + balances.personal.used
+  const totalApprovedDays = balances.annual.used + balances.sick.used + balances.personal.used + balances.ceremony.used
   const currentTypeBal = balances[leave.leave_type] || null
   const leaveTypeLabel = LEAVE_TYPE_LABELS[leave.leave_type] || leave.leave_type
 
@@ -46,7 +47,7 @@ export default function LeaveDetailModal({
             info={[
               ['พนักงาน', [leave.emp_name, employee?.emp_code, employee?.department, employee?.position].filter(Boolean).join(' · ')],
               ['ประเภทการลา', leaveTypeLabel],
-              ['ช่วงวันที่ลา', `${formatThaiDate(leave.start_date)} ถึง ${formatThaiDate(leave.end_date)}`],
+              [leave.leave_type === 'resign' ? 'วันที่ลาออก' : 'ช่วงวันที่ลา', leaveSpan(leave, formatThaiDate)],
               ['เหตุผลการลา', leave.reason || '-'],
               leave.status === 'rejected' && leave.reject_reason && ['เหตุผลที่ไม่อนุมัติ', <span className="text-rose-700">{leave.reject_reason}</span>],
             ]}
@@ -57,7 +58,7 @@ export default function LeaveDetailModal({
                 { label: 'ใช้แล้ว', value: currentTypeBal.used },
                 { label: 'คงเหลือ', value: currentTypeBal.remaining, rule: true, tone: currentTypeBal.remaining <= 0 ? '!text-rose-700' : '!text-emerald-700' },
               ] : []),
-              { label: 'ลาครั้งนี้', value: leave.days, total: true },
+              ...(leave.leave_type === 'resign' ? [] : [{ label: 'ลาครั้งนี้', value: leave.days, total: true }]),
             ]}
           />
 
@@ -108,25 +109,8 @@ export default function LeaveDetailModal({
                 สรุปวันลาของ {leave.emp_name} (ใช้ไปแล้วทั้งหมด {totalApprovedDays} วัน)
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2">
-                <div className="text-xs font-semibold text-sky-800">ลาพักร้อน (โควตา {balances.annual.quota} วัน)</div>
-                <div className="mt-0.5 text-sm font-bold text-slate-900">
-                  ใช้แล้ว {balances.annual.used} วัน · <span className="text-sky-700">เหลือ {balances.annual.remaining} วัน</span>
-                </div>
-              </div>
-              <div className="rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2">
-                <div className="text-xs font-semibold text-rose-800">ลาป่วย (โควตา {balances.sick.quota} วัน)</div>
-                <div className="mt-0.5 text-sm font-bold text-slate-900">
-                  ใช้แล้ว {balances.sick.used} วัน · <span className="text-rose-700">เหลือ {balances.sick.remaining} วัน</span>
-                </div>
-              </div>
-              <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2">
-                <div className="text-xs font-semibold text-amber-800">ลากิจ (โควตา {balances.personal.quota} วัน)</div>
-                <div className="mt-0.5 text-sm font-bold text-slate-900">
-                  ใช้แล้ว {balances.personal.used} วัน · <span className="text-amber-700">เหลือ {balances.personal.remaining} วัน</span>
-                </div>
-              </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {Object.entries(balances).map(([type, balance]) => <LeaveTypeCard key={type} type={type} balance={balance} />)}
             </div>
             {empHistory.length === 0 ? (
               <div className="text-center py-3 text-slate-400">ไม่มีประวัติการลาอื่น</div>
@@ -139,8 +123,8 @@ export default function LeaveDetailModal({
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-slate-800">{LEAVE_TYPE_LABELS[h.leave_type] || h.leave_type}</span>
-                          <span className="text-slate-500">{formatThaiDate(h.start_date)} – {formatThaiDate(h.end_date)}</span>
-                          <span className="font-bold text-[#1E88E5]">({h.days} วัน)</span>
+                          <span className="text-slate-500">{leaveSpan(h, formatThaiDate)}</span>
+                          {h.leave_type !== 'resign' && <span className="font-bold text-[#1E88E5]">({h.days} วัน)</span>}
                         </div>
                         <div className="text-slate-500">เหตุผล: {h.reason || '-'}</div>
                       </div>

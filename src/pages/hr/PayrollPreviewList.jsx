@@ -5,6 +5,7 @@ import Button from '../../components/common/Button'
 import Modal from '../../components/common/Modal'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
+import { formatThaiDate } from '../../lib/accounting'
 
 const NUM = 'px-3 py-2.5 text-right tabular-nums'
 const tone = (v, color) => (v > 0 ? color : 'text-slate-400')
@@ -28,7 +29,7 @@ const Fixed = ({ children }) => <p className="px-2.5 py-1.5 text-right text-sm f
 
 /** หน้าต่างแก้ยอดของพนักงาน 1 คน: พิมพ์แล้วยอดเปลี่ยนทันที ยังไม่บันทึกจนกว่าจะกดยืนยันจ่าย */
 function EditPayModal({ line, x, set, reset, paySalary, payOt, onClose }) {
-  const { r, absent, income, deduct } = line
+  const { r, income, deduct } = line
   const fid = (key) => `pay-${r.emp.id}-${key}`
   // ยังไม่พิมพ์ = แสดงยอดที่ระบบคิดให้, ลบจนว่าง = กลับไปใช้ยอดระบบ
   const input = (key, auto = 0, showScaleHelper = false) => (
@@ -54,7 +55,17 @@ function EditPayModal({ line, x, set, reset, paySalary, payOt, onClose }) {
       <div className="space-y-4 px-4 py-3">
         <section>
           <h4 className="border-b border-slate-200 pb-1 text-sm font-bold text-emerald-700">เงินที่ได้</h4>
-          {paySalary && (
+          {paySalary && r.daily && (
+            <Line
+              label="วันทำงาน"
+              htmlFor={fid('workDays')}
+              unit="วัน"
+              hint={`นับจากการลงเวลา · วันละ ${baht(r.wageRate)} รวม ${baht(r.salary)} บาท`}
+            >
+              {input('workDays', r.workDays)}
+            </Line>
+          )}
+          {paySalary && !r.daily && (
             <Line
               label="เงินเดือน"
               htmlFor={x.salaryManual ? fid('salary') : undefined}
@@ -93,7 +104,8 @@ function EditPayModal({ line, x, set, reset, paySalary, payOt, onClose }) {
           <h4 className="border-b border-slate-200 pb-1 text-sm font-bold text-rose-700">เงินที่หัก</h4>
           {paySalary && (
             <>
-              {absent > 0 && <Line label="ขาดงาน" hint={r.absentDays > 0 ? `${r.absentDays} วัน` : null}><Fixed>{baht(absent)}</Fixed></Line>}
+              {r.absentDeduction > 0 && <Line label="ขาดงาน" hint={`${r.absentDays} วัน วันละ เงินเดือน/30`}><Fixed>{baht(r.absentDeduction)}</Fixed></Line>}
+              {r.sickDeduction > 0 && <Line label="ลาป่วยเกินสิทธิ์" hint={`${r.sickDays} วัน วันละ เงินเดือน/30`}><Fixed>{baht(r.sickDeduction)}</Fixed></Line>}
               <Line label="ประกันสังคม" htmlFor={fid('ssfEmployee')} hint="5% ของเงินเดือน ตามเพดาน">{input('ssfEmployee', r.ssfEmp)}</Line>
               <Line label="กรมรายงาน" htmlFor={fid('deptReport')} hint="0.025% ของเงินเดือน">{input('deptReport', r.deptReport)}</Line>
             </>
@@ -126,14 +138,14 @@ export default function PayrollPreviewList({ rows, extras, setExtras, payMode, t
   const payOt = payMode !== 'salary'
 
   const lines = rows.map((r) => {
-    // grossPay หักขาดงานไปแล้ว จึงบวกกลับ เพื่อให้ เงินที่ได้ − เงินที่หัก = โอนให้พนักงาน ตรงกับช่องที่เห็น
+    // grossPay หักขาดงานและลาป่วยเกินสิทธิ์ไปแล้ว จึงบวกกลับ เพื่อให้ เงินที่ได้ − เงินที่หัก = โอนให้พนักงาน ตรงกับช่องที่เห็น
     const absent = paySalary ? round2(r.salary - r.effectiveBaseSalary) : 0
     const income = round2(r.grossPay + absent)
-    return { r, absent, income, deduct: round2(income - r.netPay), other: round2(r.diligenceBonus + r.commission) }
+    return { r, income, deduct: round2(income - r.netPay), other: round2(r.diligenceBonus + r.commission) }
   })
   const editing = lines.find((l) => l.r.emp.id === editId)
   const cols = [
-    paySalary && { key: 'salary', label: 'เงินเดือน', of: (l) => l.r.salary, color: 'text-slate-900', small: true },
+    paySalary && { key: 'salary', label: 'ค่าจ้าง', of: (l) => l.r.salary, color: 'text-slate-900', small: true },
     payOt && { key: 'ot', label: 'ค่า OT', of: (l) => l.r.otAmount, color: 'text-slate-900', small: true },
     paySalary && { key: 'other', label: 'เบี้ยขยัน + คอมฯ', of: (l) => l.other, color: 'text-slate-900', small: true },
     { key: 'deduct', label: 'หัก', of: (l) => l.deduct, color: 'text-rose-700' },
@@ -156,6 +168,17 @@ export default function PayrollPreviewList({ rows, extras, setExtras, payMode, t
             <tr key={l.r.emp.id} className="hover:bg-slate-50">
               <td className="px-3 py-2.5">
                 <div className="font-semibold text-slate-900">{l.r.emp.full_name}</div>
+                {paySalary && l.r.daily && (
+                  <div className={`text-xs ${l.r.workDays > 0 ? 'text-slate-500' : 'font-semibold text-rose-700'}`}>
+                    {l.r.workDays > 0 ? `รายวัน ${l.r.workDays} วัน วันละ ${baht(l.r.wageRate)}` : 'รายวัน ยังไม่มีวันทำงานในงวดนี้'}
+                  </div>
+                )}
+                {paySalary && l.r.sickDeduction > 0 && (
+                  <div className="text-xs text-amber-700">หักลาป่วยเกินสิทธิ์ {l.r.sickDays} วัน</div>
+                )}
+                {l.r.emp.resign_date && (
+                  <div className="text-xs text-amber-700">ลาออกมีผล {formatThaiDate(l.r.emp.resign_date)}{!l.r.daily && ' ตรวจเงินเดือนงวดสุดท้ายก่อนจ่าย'}</div>
+                )}
                 {payOt && l.r.otUnapprovedHours > 0 && (
                   <div className="text-xs text-amber-700">OT {l.r.otUnapprovedHours} ชม. ยังไม่อนุมัติ จึงไม่นับ</div>
                 )}

@@ -226,7 +226,7 @@ test('getTodayAttendanceStatus & findPendingCheckouts detect duplicate check-in 
 })
 
 test('computeAbsentDeduction counts absent days in period and calculates daily deduction', () => {
-  const emp = { id: 'e1', salary: 26000 }
+  const emp = { id: 'e1', salary: 30000 } // one day = salary / 30
   const att = [
     { emp_id: 'e1', work_date: '2026-12-03', status: 'absent' },
     { emp_id: 'e1', work_date: '2026-12-10', status: 'absent' },

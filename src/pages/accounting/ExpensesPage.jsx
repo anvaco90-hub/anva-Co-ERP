@@ -685,15 +685,15 @@ export default function ExpensesPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">ยอดก่อนภาษี (Base)</span>
-                <span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">{baht(accountingSummary.subtotalTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">{baht(accountingSummary.subtotalTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">ภาษีซื้อ (VAT 7%)</span>
-                <span className="font-mono font-semibold text-sky-700 tabular-nums">{baht(accountingSummary.vatTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-sky-700 tabular-nums">{baht(accountingSummary.vatTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">หัก ณ ที่จ่าย (ภ.ง.ด.3 / 53)</span>
-                <span className="font-mono font-semibold text-purple-700 tabular-nums">{baht(accountingSummary.whtTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-purple-700 tabular-nums">{baht(accountingSummary.whtTotal)} บ.</span>
               </div>
               <div className="text-xs text-slate-500 flex justify-between dark:text-slate-400">
                 <span>ภ.ง.ด.3: {baht(accountingSummary.wht3Total)} บ.</span>
@@ -713,15 +713,15 @@ export default function ExpensesPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">จ่ายชำระแล้ว ({accountingSummary.paidCount})</span>
-                <span className="font-mono font-semibold text-emerald-700 tabular-nums">{baht(accountingSummary.paidTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-emerald-700 tabular-nums">{baht(accountingSummary.paidTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">ค้างจ่าย / รอดำเนินการ ({accountingSummary.pendingApCount})</span>
-                <span className="font-mono font-semibold text-orange-700 tabular-nums">{baht(accountingSummary.pendingApTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-orange-700 tabular-nums">{baht(accountingSummary.pendingApTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">รอคืนเงินสำรองจ่าย ({accountingSummary.pendingReimburseCount})</span>
-                <span className="font-mono font-semibold text-amber-700 tabular-nums">{baht(accountingSummary.pendingReimburseTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-amber-700 tabular-nums">{baht(accountingSummary.pendingReimburseTotal)} บ.</span>
               </div>
               {accountingSummary.cancelledCount > 0 && (
                 <div className="text-xs text-slate-400 pt-1 dark:text-slate-500">
@@ -738,15 +738,15 @@ export default function ExpensesPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">ต้นทุนโครงการ COGS ({accountingSummary.projectCount})</span>
-                <span className="font-mono font-semibold text-sky-800 tabular-nums">{baht(accountingSummary.projectTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-sky-800 tabular-nums">{baht(accountingSummary.projectTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">ค่าใช้จ่ายสำนักงาน OPEX ({accountingSummary.opexCount})</span>
-                <span className="font-mono font-semibold text-slate-800 tabular-nums dark:text-slate-200">{baht(accountingSummary.opexTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-slate-800 tabular-nums dark:text-slate-200">{baht(accountingSummary.opexTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">สินทรัพย์ถาวร CAPEX ({accountingSummary.assetCount})</span>
-                <span className="font-mono font-semibold text-purple-700 tabular-nums">{baht(accountingSummary.assetTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-purple-700 tabular-nums">{baht(accountingSummary.assetTotal)} บ.</span>
               </div>
             </div>
 
@@ -758,15 +758,15 @@ export default function ExpensesPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">โอน KBANK (สุทธิ)</span>
-                <span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">{baht(accountingSummary.kbankTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">{baht(accountingSummary.kbankTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">โอน SCB (สุทธิ)</span>
-                <span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">{baht(accountingSummary.scbTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">{baht(accountingSummary.scbTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">เงินสำรองจ่ายพนักงาน</span>
-                <span className="font-mono font-semibold text-amber-800 tabular-nums">{baht(accountingSummary.advanceTotal)} บ.</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-amber-800 tabular-nums">{baht(accountingSummary.advanceTotal)} บ.</span>
               </div>
               <div className="flex justify-between border-t border-amber-200/70 pt-1.5 text-xs">
                 <span className="text-emerald-700 font-semibold">GL อนุมัติแล้ว: {accountingSummary.glApprovedCount}</span>

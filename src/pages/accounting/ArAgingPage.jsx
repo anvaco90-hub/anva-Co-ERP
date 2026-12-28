@@ -600,7 +600,7 @@ export default function ArAgingPage() {
                     </td>
                     <td className="px-2 py-1.5 text-center font-mono font-bold whitespace-nowrap">
                       {row.diffDays > 0 ? (
-                        <span className="text-rose-600">+{row.diffDays}</span>
+                        <span className="text-rose-600">{row.diffDays}</span>
                       ) : (
                         <span className="text-emerald-600">0</span>
                       )}
@@ -957,7 +957,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               ['ประเภท', row.is_opening_balance ? 'ยอดยกมาต้นงวด' : 'ใบแจ้งหนี้ขายจริง'],
               ['วันที่ออกเอกสาร', formatThaiDate(row.issue_date)],
               ['วันครบกำหนด', row.due_date || '-'],
-              ['ช่วงอายุ', row.bucket],
+              ['ช่วงอายุ', row.bucket === 'current' ? 'ยังไม่ถึงกำหนด' : row.bucket === 'over90' ? 'เกิน 90 วัน' : `${row.bucket} วัน`],
             ]}
             amounts={[
               { label: 'ยอดหนี้ทั้งสิ้น', value: formatBaht(row.total_amount || row.outstanding) },

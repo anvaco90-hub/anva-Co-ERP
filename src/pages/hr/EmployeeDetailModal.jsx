@@ -6,17 +6,19 @@ import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 import {
   calculateLeaveBalances,
-  LEAVE_TYPE_LABELS,
+  leaveSpan,
   LEAVE_STATUS_META,
   DEFAULT_HR_DEPARTMENTS,
   generateEmpCodeForDepartment,
   findEmployeeHeldAssets,
 } from '../../lib/hrUtils'
+import LeaveTypeCard from './LeaveTypeCard'
+import { LEAVE_TYPE_OPTIONS, leaveTypeMeta } from './leaveTypes'
 import { normalizeTaxId } from '../../lib/companyProfile'
 import { isValidTaxId } from '../../lib/whtPayee'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
+import { Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, Clock, CheckCircle2, XCircle } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
 import { DetailHeader } from '../../components/common/DetailSplit'
@@ -34,9 +36,6 @@ const DOC_TYPES = [
   { value: 'general', label: 'เอกสารอื่นๆ' },
 ]
 
-// leave is counted in whole days; an old half-day quota rounds up in the employee's favour
-const wholeDays = (v) => (v == null || v === '' ? '' : Math.ceil(Number(v)))
-
 export default function EmployeeDetailModal({
   employee,
   employees = [],
@@ -44,6 +43,7 @@ export default function EmployeeDetailModal({
   leaves = [],
   assets = [],
   canEdit = true,
+  wageReady = false, // ฐานข้อมูลมีคอลัมน์ของ migration 229 แล้ว
   onClose,
   onSaved,
   onRequestDelete,
@@ -64,9 +64,8 @@ export default function EmployeeDetailModal({
     avatar_url: employee?.avatar_url || '',
     bank_name: employee?.bank_name || '',
     bank_account_no: employee?.bank_account_no || '',
-    annual_leave_quota: wholeDays(employee?.annual_leave_quota),
-    sick_leave_quota: wholeDays(employee?.sick_leave_quota),
-    personal_leave_quota: wholeDays(employee?.personal_leave_quota),
+    employment_type: employee?.employment_type || 'monthly',
+    resign_date: employee?.resign_date || '',
     manager_id: employee?.manager_id || '',
   })
   const [saving, setSaving] = useState(false)
@@ -160,12 +159,13 @@ export default function EmployeeDetailModal({
         email: form.email.trim() || null,
         bank_name: form.bank_name.trim() || null,
         bank_account_no: form.bank_account_no.trim() || null,
-        annual_leave_quota: form.annual_leave_quota === '' || form.annual_leave_quota === null ? 0 : Number(form.annual_leave_quota),
-        sick_leave_quota: form.sick_leave_quota === '' || form.sick_leave_quota === null ? 0 : Number(form.sick_leave_quota),
-        personal_leave_quota: form.personal_leave_quota === '' || form.personal_leave_quota === null ? 0 : Number(form.personal_leave_quota),
         manager_id: form.manager_id || null,
         id_card_no: idCard || null,
         address: address || null,
+        ...(wageReady && {
+          employment_type: form.employment_type,
+          resign_date: form.resign_date || null,
+        }),
       }
 
       const runSave = async (payload) => {
@@ -353,13 +353,27 @@ export default function EmployeeDetailModal({
           <div className="rounded-xl border border-slate-200 p-3 space-y-3">
             <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลการจ้างงาน &amp; บัญชีรับเงินเดือน</h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {wageReady && (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ประเภทการจ้าง</label>
+                  <Select
+                    disabled={!canEdit}
+                    value={form.employment_type}
+                    onChange={(e) => setForm({ ...form, employment_type: e.target.value, salary: '' })}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  >
+                    <option value="monthly">รายเดือน</option>
+                    <option value="daily">รายวัน</option>
+                  </Select>
+                </div>
+              )}
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">เงินเดือนประจำ (บาท)</label>
+                <label className="block font-semibold text-slate-700 mb-1">{form.employment_type === 'daily' ? 'ค่าแรงต่อวัน (บาท)' : 'เงินเดือนประจำ (บาท)'}</label>
                 <CurrencyInput
                   disabled={!canEdit}
                   value={form.salary}
                   onChange={(val) => setForm({ ...form, salary: val })}
-                  placeholder="ระบุเงินเดือน เช่น 25,000"
+                  placeholder={form.employment_type === 'daily' ? 'เช่น 500' : 'ระบุเงินเดือน เช่น 25,000'}
                   color="emerald"
                 />
               </div>
@@ -378,13 +392,36 @@ export default function EmployeeDetailModal({
                 <Select
                   disabled={!canEdit}
                   value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  // กลับมาทำงานหลังวันลาออกมีผลแล้ว = ล้างวันลาออก ไม่งั้นระบบยังนับว่าพ้นสภาพ
+                  onChange={(e) => setForm({
+                    ...form,
+                    status: e.target.value,
+                    resign_date: e.target.value === 'active' && form.resign_date <= localToday() ? '' : form.resign_date,
+                  })}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
                 >
                   <option value="active">ปฏิบัติงาน (Active)</option>
                   <option value="inactive">พ้นสภาพ (Inactive)</option>
                 </Select>
               </div>
+              {wageReady && (form.resign_date || employee?.resign_date) && (
+                <div>
+                  <label htmlFor="emp-resign-date" className="block font-semibold text-slate-700 mb-1">ลาออกมีผลวันที่</label>
+                  <input
+                    id="emp-resign-date"
+                    type="date"
+                    disabled={!canEdit}
+                    value={form.resign_date}
+                    onChange={(e) => setForm({
+                      ...form,
+                      resign_date: e.target.value,
+                      status: e.target.value && e.target.value <= localToday() ? 'inactive' : 'active',
+                    })}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">ลบวันที่ = ยกเลิกการลาออก</p>
+                </div>
+              )}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์</label>
                 <input
@@ -459,69 +496,14 @@ export default function EmployeeDetailModal({
             )}
           </div>
 
-          {/* Section 3: Leave Quotas & Balances */}
-          <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            {(() => {
-              const bal = !isNew ? calculateLeaveBalances({ ...employee, ...form }, leaves) : null
-              return (
-                <>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">โควตาลาพักร้อน (วัน)</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      disabled={!canEdit}
-                      value={form.annual_leave_quota}
-                      onChange={(e) => setForm({ ...form, annual_leave_quota: e.target.value })}
-                      placeholder="ระบุจำนวนวัน"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-                    />
-                    {bal && (
-                      <div className="mt-1 text-xs text-sky-700 font-semibold">
-                        ลาแล้ว {bal.annual.used} · เหลือ {bal.annual.remaining} วัน
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">โควตาลาป่วย (วัน)</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      disabled={!canEdit}
-                      value={form.sick_leave_quota}
-                      onChange={(e) => setForm({ ...form, sick_leave_quota: e.target.value })}
-                      placeholder="ระบุจำนวนวัน"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-                    />
-                    {bal && (
-                      <div className="mt-1 text-xs text-rose-700 font-semibold">
-                        ลาแล้ว {bal.sick.used} · เหลือ {bal.sick.remaining} วัน
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">โควตาลากิจ (วัน)</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      disabled={!canEdit}
-                      value={form.personal_leave_quota}
-                      onChange={(e) => setForm({ ...form, personal_leave_quota: e.target.value })}
-                      placeholder="ระบุจำนวนวัน"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-                    />
-                    {bal && (
-                      <div className="mt-1 text-xs text-amber-700 font-semibold">
-                        ลาแล้ว {bal.personal.used} · เหลือ {bal.personal.remaining} วัน
-                      </div>
-                    )}
-                  </div>
-                </>
-              )
-            })()}
+          {/* Section 3: Leave rights (company rule, the same for everyone) and what is left this year */}
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">สิทธิ์ลาปี {new Date().getFullYear() + 543}</h4>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {Object.entries(calculateLeaveBalances(isNew ? null : employee, isNew ? [] : leaves)).map(([type, balance]) => (
+                <LeaveTypeCard key={type} type={type} balance={balance} />
+              ))}
+            </div>
           </div>
 
           {/* Section 3.5: Employee Leave History (Collapsed by default + filterable by type & date) */}
@@ -545,7 +527,7 @@ export default function EmployeeDetailModal({
                   sDate.includes(q) ||
                   String(l.end_date || '').includes(q) ||
                   String(l.reason || '').toLowerCase().includes(q) ||
-                  String(LEAVE_TYPE_LABELS[l.leave_type] || '').toLowerCase().includes(q)
+                  leaveTypeMeta(l.leave_type).label.toLowerCase().includes(q)
                 if (!hit) return false
               }
               return true
@@ -580,9 +562,7 @@ export default function EmployeeDetailModal({
                         placeholder="ประเภทการลา..."
                         options={[
                           { value: 'ALL', label: 'ทุกประเภทการลา', icon: Filter },
-                          { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
-                          { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
-                          { value: 'personal', label: 'ลากิจ', icon: Clock },
+                          ...LEAVE_TYPE_OPTIONS,
                         ]}
                       />
                       <SearchableSelect
@@ -651,28 +631,17 @@ export default function EmployeeDetailModal({
                       <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
                         {filteredEmpLeaves.map((l) => {
                           const st = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
+                          const type = leaveTypeMeta(l.leave_type)
                           return (
                             <div key={l.id} className="py-2.5 flex items-start justify-between gap-3">
                               <div className="space-y-0.5 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className={`inline-flex items-center gap-1 text-xs font-bold ${
-                                    l.leave_type === 'sick'
-                                      ? 'text-rose-700'
-                                      : l.leave_type === 'annual'
-                                        ? 'text-sky-700'
-                                        : 'text-amber-700'
-                                  }`}>
-                                    {l.leave_type === 'sick' ? (
-                                      <HeartPulse className="h-3 w-3" />
-                                    ) : l.leave_type === 'personal' ? (
-                                      <Clock className="h-3 w-3" />
-                                    ) : (
-                                      <Calendar className="h-3 w-3" />
-                                    )}
-                                    <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                                  <span className={`inline-flex items-center gap-1 text-xs font-bold ${type.tone}`}>
+                                    <type.icon className="h-3 w-3" />
+                                    <span>{type.label}</span>
                                   </span>
-                                  <span className="text-slate-600">{formatThaiDate(l.start_date)} – {formatThaiDate(l.end_date)}</span>
-                                  <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>
+                                  <span className="text-slate-600">{leaveSpan(l, formatThaiDate)}</span>
+                                  {l.leave_type !== 'resign' && <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>}
                                 </div>
                                 <div className="text-xs text-slate-500">เหตุผล: {l.reason || '-'}</div>
                               </div>

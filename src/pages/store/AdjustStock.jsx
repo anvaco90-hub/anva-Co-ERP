@@ -926,7 +926,7 @@ export default function AdjustStock() {
             onChange={setHistKind}
             summary={
               <>
-                แสดง <b>{metrics.totalCount}</b> รายการ · รับคืน <b className="text-emerald-700 dark:text-emerald-400">{baht(metrics.returnTotalVal)}</b> · ตัดลด <b className="text-rose-700 dark:text-rose-400">{baht(metrics.damageTotalVal)}</b> · สุทธิ <b>{metrics.netVal > 0 ? '+' : ''}{baht(metrics.netVal)}</b> บาท
+                แสดง <b>{metrics.totalCount}</b> รายการ · รับคืน <b className="text-emerald-700 dark:text-emerald-400">{baht(metrics.returnTotalVal)}</b> · ตัดลด <b className="text-rose-700 dark:text-rose-400">{baht(metrics.damageTotalVal)}</b> · สุทธิ <b>{metrics.netVal > 0 ? 'เพิ่ม ' : metrics.netVal < 0 ? 'ลด ' : ''}{baht(Math.abs(metrics.netVal))}</b> บาท
               </>
             }
           />
@@ -1202,7 +1202,7 @@ export default function AdjustStock() {
                                   : 'text-rose-700 dark:text-rose-300'
                                 }`}
                             >
-                              {isIncrease ? `+${formatIntQty(diffQty)}` : `-${formatIntQty(diffQty)}`} {unit}
+                              {isIncrease ? 'เพิ่ม' : 'ลด'} {formatIntQty(diffQty)} {unit}
                             </span>
                           </td>
                           )}
@@ -1342,9 +1342,9 @@ export default function AdjustStock() {
                         <span className="text-xs text-slate-400 uppercase tracking-wide block dark:text-slate-500">จำนวนที่เปลี่ยน:</span>
                         <div className="font-mono text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5">
                           {isIncrease ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-black">+{formatIntQty(diffQty)}</span>
+                            <span className="text-emerald-600 dark:text-emerald-400 font-black">เพิ่ม {formatIntQty(diffQty)}</span>
                           ) : (
-                            <span className="text-rose-600 dark:text-rose-400 font-black">-{formatIntQty(diffQty)}</span>
+                            <span className="text-rose-600 dark:text-rose-400 font-black">ลด {formatIntQty(diffQty)}</span>
                           )}{' '}
                           <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{unit}</span>
                         </div>

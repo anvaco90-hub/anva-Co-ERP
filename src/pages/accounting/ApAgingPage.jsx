@@ -393,7 +393,7 @@ export default function ApAgingPage() {
                     </td>
                     <td className="px-2 py-1.5 text-center font-mono font-bold whitespace-nowrap">
                       {row.diffDays > 0 ? (
-                        <span className="text-rose-600">+{row.diffDays}</span>
+                        <span className="text-rose-600">{row.diffDays}</span>
                       ) : (
                         <span className="text-emerald-600">0</span>
                       )}
@@ -734,7 +734,7 @@ function ApDetailModal({ row, canWrite, onClose, onChanged }) {
               ) : row.project_code],
               ['วันที่เอกสาร', row.doc_date ? formatThaiDate(row.doc_date) : '-'],
               ['วันครบกำหนด', `${formatThaiDate(row.due_date)} (เครดิต ${row.credit_days} วัน)`],
-              ['ช่วงอายุ', row.bucket],
+              ['ช่วงอายุ', row.bucket === 'current' ? 'ยังไม่ถึงกำหนด' : row.bucket === 'over90' ? 'เกิน 90 วัน' : `${row.bucket} วัน`],
             ]}
             amounts={[
               { label: 'ยอดหนี้ตั้งต้น', value: formatBaht(row.total_debt || row.remaining) },

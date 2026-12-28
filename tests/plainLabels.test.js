@@ -21,7 +21,6 @@ const ALLOWED = {
   'src/components/common/NotificationCountBadge.jsx': 1,
   'src/components/common/StatusTabs.jsx': 1,
   'src/components/dashboard/ExpenseDashboardSection.jsx': 4,
-  'src/pages/Dashboard.jsx': 1,
   'src/pages/accounting/PaymentPreparationFormModal.jsx': 1,
   'src/pages/boq/BOQDetail.jsx': 2,
   'src/pages/contacts/ContactDetailModal.jsx': 2,

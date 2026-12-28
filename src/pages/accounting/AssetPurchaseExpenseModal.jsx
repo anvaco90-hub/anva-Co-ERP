@@ -914,7 +914,7 @@ export default function AssetPurchaseExpenseModal({
                       <option value="WHT_53">ภ.ง.ด.53</option>
                     </Select>
                     <span className="font-mono font-bold text-rose-600 tabular-nums">
-                      -{baht(totals.whtAmount)}
+                      {baht(totals.whtAmount)}
                     </span>
                   </div>
                 )}

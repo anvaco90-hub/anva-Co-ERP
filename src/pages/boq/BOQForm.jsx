@@ -1088,7 +1088,7 @@ export default function BOQForm() {
                 </span>
               )}
             </div>
-            <span className="tabular-nums text-emerald-700 dark:text-emerald-400">+{baht(markupAmount)} บาท</span>
+            <span className="tabular-nums text-emerald-700 dark:text-emerald-400">{baht(markupAmount)} บาท</span>
           </div>
         </div>
       </section>

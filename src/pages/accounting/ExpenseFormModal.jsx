@@ -867,7 +867,7 @@ export default function ExpenseFormModal({
               {totals.totalDiscount > 0 && (
                 <div className="flex justify-between text-slate-500">
                   <span>ส่วนลดรวม</span>
-                  <span className="tabular-nums">-{baht(totals.totalDiscount)} {currency}</span>
+                  <span className="tabular-nums">{baht(totals.totalDiscount)} {currency}</span>
                 </div>
               )}
               <div className="flex justify-between text-slate-600">

@@ -166,7 +166,7 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
                 {Number(quotation.discount_amount || 0) > 0 && (
                   <div className="flex justify-between text-rose-600 font-medium">
                     <span>ส่วนลด:</span>
-                    <span className="font-mono">-{baht(quotation.discount_amount)}</span>
+                    <span className="font-mono">{baht(quotation.discount_amount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-neutral-700">

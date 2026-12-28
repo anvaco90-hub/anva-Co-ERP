@@ -803,7 +803,7 @@ export default function BOQDetail() {
             )}
 
             <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">
-              มาร์กอัปกำไร: <b className="text-emerald-700 dark:text-emerald-400">+{boq.markup_percent || 15}%</b>
+              มาร์กอัปกำไร: <b className="text-emerald-700 dark:text-emerald-400">{boq.markup_percent || 15}%</b>
             </span>
           </div>
         </div>
@@ -1001,11 +1001,11 @@ export default function BOQDetail() {
             </h4>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
               <span>อัตรากำไรมาร์กอัป (Markup):</span>
-              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">+{boq.markup_percent || 15}%</span>
+              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{boq.markup_percent || 15}%</span>
             </div>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
               <span>กำไรส่วนเพิ่มที่เป็นตัวเงิน:</span>
-              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">+{baht(boq.markup_amount || 0)} บาท</span>
+              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{baht(boq.markup_amount || 0)} บาท</span>
             </div>
             <div className="border-t-2 border-emerald-500 pt-2 flex items-center justify-between font-black text-emerald-950 dark:text-emerald-100">
               <span className="text-sm">ราคารวมเสนอขายสุทธิ (Grand Total):</span>
@@ -1097,7 +1097,7 @@ export default function BOQDetail() {
               {[
                 {
                   value: 'vat_excluded',
-                  title: 'แยกภาษีมูลค่าเพิ่ม +7% (VAT Excluded)',
+                  title: 'แยกภาษีมูลค่าเพิ่ม 7% (VAT Excluded)',
                   desc: 'บวก VAT 7% เพิ่มจากราคาขายใน BOQ',
                 },
                 {

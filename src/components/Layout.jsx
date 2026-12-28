@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { NAV_ITEMS, ROLE_LABELS } from '../lib/roles'
 import NotificationCountBadge from './common/NotificationCountBadge'
 import { NAV_ICONS } from './common/moduleTabs'
+import { MODULE_THEME, moduleOf } from '../lib/moduleTheme'
 import {
   getLocationBreadcrumb,
   isNavChildActive,
@@ -46,7 +47,7 @@ const NAV_TOP = `group flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text
 const NAV_CHILD = `group -ml-px flex h-8 items-center gap-2 rounded-r-lg border-l-2 pl-3 pr-2.5 text-sm transition-colors duration-150 ${NAV_FOCUS}`
 const NAV_RAIL = `relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
 const NAV_RAIL_ACTIVE = `${NAV_ACTIVE} ring-1 ring-inset ring-[color:var(--sb-accent-ring)]`
-const NAV_RAIL_IDLE = 'text-slate-400 hover:bg-white/[0.06] hover:text-[var(--sb-strong)]'
+const NAV_RAIL_IDLE = 'text-[color:var(--sb-accent-icon)] hover:bg-white/[0.06] hover:text-[var(--sb-strong)]'
 const navIconCls = (active) =>
   active ? 'text-[var(--sb-accent-icon)]' : 'text-slate-400 group-hover:text-slate-200'
 
@@ -325,6 +326,7 @@ export default function Layout() {
                 return (
                   <button
                     key={i.path}
+                    data-module={MODULE_THEME[i.path]}
                     type="button"
                     onClick={() => {
                       setSidebarHovered(true)
@@ -346,7 +348,7 @@ export default function Layout() {
               }
 
               return (
-                <div key={i.path} className="space-y-0.5">
+                <div key={i.path} data-module={MODULE_THEME[i.path]} className="space-y-0.5">
                   {/* หัวหมวด: พับอยู่ = พื้น Active บอกว่าอยู่โมดูลนี้, กางอยู่ = ไฮไลต์เฉพาะหน้าที่อยู่จริงในเมนูย่อย */}
                   <button
                     type="button"
@@ -355,7 +357,7 @@ export default function Layout() {
                     title={i.label}
                     className={`${NAV_TOP} ${!isSectionActive ? NAV_IDLE : isExpanded ? 'text-[var(--sb-strong)] hover:bg-white/[0.05]' : NAV_ACTIVE}`}
                   >
-                    <span className={navIconCls(isSectionActive)}>{icon}</span>
+                    <span className="text-[color:var(--sb-accent-icon)]">{icon}</span>
                     <span className="truncate flex-1 text-left">{i.label}</span>
                     {i.path === '/hr' && !isExpanded && pendingHrLeaveCount > 0 && <NotificationCountBadge count={pendingHrLeaveCount} />}
                     <ChevronRight
@@ -401,6 +403,7 @@ export default function Layout() {
               return (
                 <NavLink
                   key={i.path}
+                  data-module={MODULE_THEME[i.path]}
                   to={i.path}
                   end={i.path === '/'}
                   title={i.label}
@@ -420,7 +423,8 @@ export default function Layout() {
 
             return (
               <NavLink
-                key={i.path}
+                  key={i.path}
+                  data-module={MODULE_THEME[i.path]}
                 to={i.path}
                 end={i.path === '/'}
                 onClick={() => setOpen(false)}
@@ -429,7 +433,7 @@ export default function Layout() {
               >
                 {({ isActive }) => (
                   <>
-                    <span className={navIconCls(isActive)}>{icon}</span>
+                    <span className="text-[color:var(--sb-accent-icon)]">{icon}</span>
                     <span className="truncate flex-1">{i.label}</span>
                     {i.path === '/store' && pendingStoreCount > 0 && (
                       <NotificationCountBadge count={pendingStoreCount} className="ml-auto" />
@@ -504,7 +508,7 @@ export default function Layout() {
       </aside>
 
       {/* Main Workspace Area */}
-      <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
+      <main data-module={moduleOf(location.pathname, location.search)} className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
         {/* Global Clean Navigation Bar (Modern ERP Design: ปุ่มกลับไป-กลับมา + Breadcrumb เรียบง่าย ไม่รกตา) */}
         {(location.pathname !== '/' || canGoBack || canGoForward || pendingIssueApprovalCount > 0 || pendingHrLeaveCount > 0 || incomingPoCount > 0) && (() => {
           const locInfo = getLocationBreadcrumb(location.pathname, location.search)
@@ -515,6 +519,8 @@ export default function Layout() {
 
           return (
             <div ref={navBarRef} className="sticky top-0 z-40 -mx-4 md:-mx-6 lg:-mx-8 -mt-4 md:-mt-6 lg:-mt-8 px-4 md:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs backdrop-blur-md">
+              {/* เส้นสีโมดูลบาง ๆ ไล่จาง บอกว่าอยู่โมดูลไหน */}
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[var(--mod)] via-[var(--mod-line)] to-transparent" />
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 {/* ปุ่มย้อนกลับ / ถัดไป แบบมีกรอบและระยะห่างชัดเจน */}
                 {/* กลุ่มปุ่ม ย้อนกลับ | ถัดไป | หน้าหลัก รวมเป็นแถบเดียว (Segmented) ลดกรอบซ้อน */}
@@ -575,7 +581,7 @@ export default function Layout() {
                     )}
                     <Link
                       to={locInfo.modulePath || '/'}
-                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-slate-500 dark:text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 transition shrink-0 [&_svg]:text-sky-600"
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-slate-500 dark:text-slate-400 hover:bg-[var(--mod-soft)] hover:text-[color:var(--mod)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--mod)] transition shrink-0 [&_svg]:text-[color:var(--mod)]"
                       title={`กลับไปหน้าโมดูล: ${locInfo.module}`}
                     >
                       {getSectionIcon(locInfo.modulePath || '/')}
@@ -590,7 +596,7 @@ export default function Layout() {
                     </span>
                   </nav>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[color:var(--mod)]">
                     <LayoutDashboard className="h-3.5 w-3.5" />
                     <span>หน้าหลักแดชบอร์ด</span>
                   </span>

@@ -457,11 +457,11 @@ export default function InventoryReportModal({
                 <>
                   <div className="rounded border border-neutral-300 bg-emerald-50/50 p-2">
                     <span className="text-emerald-700 text-[10px] block">ยอดรับเข้ารวมในงวด</span>
-                    <span className="font-bold text-sm text-emerald-800 font-mono">+{totalInPeriod}</span>
+                    <span className="font-bold text-sm text-emerald-800 font-mono">{totalInPeriod}</span>
                   </div>
                   <div className="rounded border border-neutral-300 bg-rose-50/50 p-2">
                     <span className="text-rose-700 text-[10px] block">ยอดเบิกจ่ายในงวด</span>
-                    <span className="font-bold text-sm text-rose-800 font-mono">-{totalOutPeriod}</span>
+                    <span className="font-bold text-sm text-rose-800 font-mono">{totalOutPeriod}</span>
                   </div>
                 </>
               ) : (
@@ -503,8 +503,8 @@ export default function InventoryReportModal({
                     {/* ถ้าโหมด movement แสดงยอดรับ/จ่าย/ปรับ */}
                     {reportType === 'movement' && (
                       <>
-                        <th className="py-2.5 px-2 text-right whitespace-nowrap text-emerald-800">รับเข้า (+)</th>
-                        <th className="py-2.5 px-2 text-right whitespace-nowrap text-rose-800">เบิกจ่าย (-)</th>
+                        <th className="py-2.5 px-2 text-right whitespace-nowrap text-emerald-800">รับเข้า</th>
+                        <th className="py-2.5 px-2 text-right whitespace-nowrap text-rose-800">เบิกจ่าย</th>
                         <th className="py-2.5 px-2 text-right whitespace-nowrap text-purple-800">ปรับยอด</th>
                       </>
                     )}
@@ -568,13 +568,13 @@ export default function InventoryReportModal({
                           {reportType === 'movement' && (
                             <>
                               <td className="py-2 px-2 text-right font-mono text-emerald-700 whitespace-nowrap font-bold">
-                                {itemMove.inQty > 0 ? `+${itemMove.inQty}` : '-'}
+                                {itemMove.inQty > 0 ? itemMove.inQty : '-'}
                               </td>
                               <td className="py-2 px-2 text-right font-mono text-rose-700 whitespace-nowrap font-bold">
-                                {itemMove.outQty > 0 ? `-${itemMove.outQty}` : '-'}
+                                {itemMove.outQty > 0 ? itemMove.outQty : '-'}
                               </td>
                               <td className="py-2 px-2 text-right font-mono text-purple-700 whitespace-nowrap font-bold">
-                                {itemMove.adjQty !== 0 ? (itemMove.adjQty > 0 ? `+${itemMove.adjQty}` : itemMove.adjQty) : '-'}
+                                {itemMove.adjQty !== 0 ? `${itemMove.adjQty > 0 ? 'เพิ่ม' : 'ลด'} ${Math.abs(itemMove.adjQty)}` : '-'}
                               </td>
                             </>
                           )}
@@ -642,8 +642,8 @@ export default function InventoryReportModal({
                     {!hideCategoryCol && <td className="whitespace-nowrap"></td>}
                     {reportType === 'movement' && (
                       <>
-                        <td className="py-2.5 px-2 text-right font-mono text-emerald-800 whitespace-nowrap">+{totalInPeriod}</td>
-                        <td className="py-2.5 px-2 text-right font-mono text-rose-800 whitespace-nowrap">-{totalOutPeriod}</td>
+                        <td className="py-2.5 px-2 text-right font-mono text-emerald-800 whitespace-nowrap">{totalInPeriod}</td>
+                        <td className="py-2.5 px-2 text-right font-mono text-rose-800 whitespace-nowrap">{totalOutPeriod}</td>
                         <td className="whitespace-nowrap"></td>
                       </>
                     )}
@@ -667,10 +667,10 @@ export default function InventoryReportModal({
                 <dd className="text-right font-mono font-bold">{baht(totalValue)}</dd>
                 {book && (
                   <>
-                    <dt>ยอดบัญชี 1140-01 ณ วันเดียวกัน{book.pending !== 0 && ` (รวมรายการที่รออนุมัติ ${baht(book.pending)})`}</dt>
+                    <dt>ยอดบัญชี 1140-01 ณ วันเดียวกัน{book.pending !== 0 && ` (รวมรายการที่รออนุมัติ ${book.pending > 0 ? 'เพิ่ม' : 'ลด'} ${baht(Math.abs(book.pending))})`}</dt>
                     <dd className="text-right font-mono">{baht(book.book)}</dd>
-                    <dt>ผลต่าง</dt>
-                    <dd className="text-right font-mono">{baht(book.difference)}</dd>
+                    <dt>ผลต่าง{book.difference !== 0 && (book.difference > 0 ? ' (สต็อกมากกว่าบัญชี)' : ' (สต็อกน้อยกว่าบัญชี)')}</dt>
+                    <dd className="text-right font-mono">{baht(Math.abs(book.difference))}</dd>
                   </>
                 )}
               </dl>

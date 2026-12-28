@@ -58,7 +58,7 @@ export default function AccountingDateFilter({
                 onClick={() => update({ mode: m.key })}
                 className={`px-2.5 py-1 rounded-lg text-sm font-medium transition cursor-pointer ${
                   active
-                    ? 'bg-amber-500 text-slate-950 font-semibold shadow-2xs'
+                    ? 'bg-[var(--primary)] text-white dark:text-slate-950 font-semibold shadow-2xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >

@@ -1186,17 +1186,20 @@ export default function ItemsMaster() {
                       {/* 5. คงเหลือในคลัง */}
                       <td className="py-1.5 px-3 text-right tabular-nums font-mono whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          <span
-                            className={`font-bold text-sm ${
-                              isOut
-                                ? 'text-rose-600 dark:text-rose-400 font-black'
-                                : itemLow
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-slate-900 dark:text-slate-100'
-                            }`}
-                          >
-                            {formatIntQty(it.qty_on_hand)}
-                          </span>
+                          {/* ยอด 0 แสดงแค่ป้าย "หมด" ส่วนยอดติดลบยังต้องเห็นตัวเลข */}
+                          {Number(it.qty_on_hand || 0) !== 0 && (
+                            <span
+                              className={`font-bold text-sm ${
+                                isOut
+                                  ? 'text-rose-600 dark:text-rose-400 font-black'
+                                  : itemLow
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-slate-900 dark:text-slate-100'
+                              }`}
+                            >
+                              {formatIntQty(it.qty_on_hand)}
+                            </span>
+                          )}
                           {isOut ? (
                             <StatusBadge group="danger" label="หมด" />
                           ) : itemLow ? (

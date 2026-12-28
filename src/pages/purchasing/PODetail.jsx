@@ -1320,7 +1320,7 @@ export default function PODetail() {
                     {vatVal > 0 && (
                       <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400">
                         <span>ภาษีมูลค่าเพิ่ม {poTotals.vatRate}% (VAT){isVatIncluded ? ' · รวมในราคาสินค้า' : ''}:</span>
-                        <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">+{baht(vatVal)} บาท</span>
+                        <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{baht(vatVal)} บาท</span>
                       </div>
                     )}
 
@@ -1511,7 +1511,7 @@ export default function PODetail() {
                 {vatVal > 0 && (
                   <div className="flex justify-between text-slate-700">
                     <span>ภาษีมูลค่าเพิ่ม (VAT {poTotals.vatRate}%){isVatIncluded ? ' · รวมในยอด' : ''}:</span>
-                    <span className="font-mono font-semibold">+{baht(vatVal)} บาท</span>
+                    <span className="font-mono font-semibold">{baht(vatVal)} บาท</span>
                   </div>
                 )}
                 {whtVal > 0 && (

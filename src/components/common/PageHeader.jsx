@@ -7,7 +7,7 @@ export default function PageHeader({ icon: Icon, title, subtitle, actions = null
     <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
       <div className="flex min-w-0 items-center gap-3">
         {Icon && (
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--mod-soft)] text-[color:var(--mod)] ring-1 ring-inset ring-[color:var(--mod-line)]">
             <Icon className="h-5 w-5" />
           </span>
         )}
