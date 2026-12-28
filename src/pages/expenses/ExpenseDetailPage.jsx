@@ -1,13 +1,14 @@
 import { toast } from '../../lib/toast'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, Building2, ExternalLink, FileText, Pencil, Plus, Printer, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Ban, Building2, ExternalLink, FileText, Pencil, Plus, Printer, RefreshCw } from 'lucide-react'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
-import { cancelExpense, cancelExpensePayment, fetchExpense, setExpenseStatus } from '../../lib/expensesApi'
-import { deriveExpenseRow, EXPENSE_STATUS_TONE } from '../../lib/expenseFormUtils'
+import { cancelExpenseDoc, cancelExpensePayment, fetchExpense } from '../../lib/expensesApi'
+import ReimburseExpenseModal from '../../components/expenses/ReimburseExpenseModal'
+import { deriveExpenseRow, EXPENSE_STATUS_TONE, isReimbursable } from '../../lib/expenseFormUtils'
 import { printExpenseVoucher } from '../../lib/expensePrint'
 import { openFile } from '../../lib/files'
 import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
@@ -95,6 +96,7 @@ export default function ExpenseDetailPage() {
   const [data, setData] = useState(null) // { expense, items, payments, view, party, project }
   const [error, setError] = useState('')
   const [payOpen, setPayOpen] = useState(false)
+  const [reimburseOpen, setReimburseOpen] = useState(false)
   const [po, setPo] = useState(null) // PO row loaded for PaymentActionModal
   const [cancelDocOpen, setCancelDocOpen] = useState(false)
   const [cancelPayment, setCancelPayment] = useState(null)
@@ -333,11 +335,18 @@ export default function ExpenseDetailPage() {
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">บันทึกการชำระเงิน ({payments.length})</h2>
             {e.po_id && <span className="text-[11px] text-slate-500">· ผูกกับ PO (จ่ายและยกเลิกรายการจ่ายได้ที่หน้า PO)</span>}
           </div>
+          <div className="flex flex-wrap gap-1.5">
+          {!readOnly && !isPurchasing && isReimbursable(e) && (
+            <Button size="sm" icon={<ArrowRightLeft className="h-3.5 w-3.5" />} onClick={() => requireWrite(profile?.role, 'accounting') && setReimburseOpen(true)}>
+              คืนเงินสำรองจ่าย
+            </Button>
+          )}
           {!readOnly && remaining > 0.005 && (
             <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => requireWrite(profile?.role, 'accounting') && (e.po_id ? openPoPayment() : setPayOpen(true))}>
               เพิ่มการชำระเงิน
             </Button>
           )}
+          </div>
         </div>
         {payments.length === 0 ? (
           <p className="text-xs text-slate-400">ยังไม่มีการชำระเงิน</p>
@@ -377,7 +386,7 @@ export default function ExpenseDetailPage() {
                       </td>
                       <td className="py-1.5 pl-2 pr-4 text-right tabular-nums">
                         {canCancel && (
-                          <Button variant="ghost" size="sm" onClick={() => requireWrite(profile?.role, 'accounting') && setCancelPayment(p)}>ยกเลิก</Button>
+                          <Button variant="danger" size="sm" onClick={() => requireWrite(profile?.role, 'accounting') && setCancelPayment(p)}>ยกเลิกการชำระเงิน</Button>
                         )}
                       </td>
                     </tr>
@@ -399,6 +408,13 @@ export default function ExpenseDetailPage() {
           onPaid={() => { setPayOpen(false); load() }}
         />
       )}
+      {reimburseOpen && (
+        <ReimburseExpenseModal
+          expense={e}
+          onClose={() => setReimburseOpen(false)}
+          onPaid={() => { toast(`คืนเงินสำรองจ่าย ${e.expense_no} แล้ว`, 'success'); setReimburseOpen(false); load() }}
+        />
+      )}
       {po && (
         <PaymentActionModal
           isOpen={true}
@@ -413,7 +429,7 @@ export default function ExpenseDetailPage() {
             : `ยกเลิกเอกสาร ${e.expense_no}`}
           onClose={() => setCancelDocOpen(false)}
           onConfirm={async (reason) => { 
-            await (cancelWithPayments ? setExpenseStatus(e.id, 'ยกเลิก', reason) : cancelExpense(e.id, reason))
+            await cancelExpenseDoc(e, hasPayments ? paidSoFar : 0, reason)
             setCancelDocOpen(false)
             load()
           }}

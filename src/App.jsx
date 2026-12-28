@@ -42,7 +42,6 @@ const ApAgingPage = lazy(() => import('./pages/accounting/ApAgingPage'))
 const ExpensesPage = lazy(() => import('./pages/accounting/ExpensesPage'))
 const ExpenseModalFormPage = lazy(() => import('./pages/accounting/ExpenseModalFormPage'))
 const InternalExpensesPage = lazy(() => import('./pages/accounting/InternalExpensesPage'))
-const ExpenseListPage = lazy(() => import('./pages/expenses/ExpenseListPage'))
 const ExpenseFormPage = lazy(() => import('./pages/expenses/ExpenseFormPage'))
 const ExpenseDetailPage = lazy(() => import('./pages/expenses/ExpenseDetailPage'))
 const WithholdingTaxPage = lazy(() => import('./pages/accounting/WithholdingTaxPage'))
@@ -157,7 +156,6 @@ export default function App() {
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
-          <Route path="expenses/list" element={<ExpenseListPage />} />
           <Route path="expenses/form" element={<ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseModalFormPage /></ProtectedRoute>} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="withholding-tax" element={<Navigate to="/expenses/withholding-tax" replace />} />

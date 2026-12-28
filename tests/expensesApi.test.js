@@ -7,7 +7,7 @@ import {
   payPaymentPreparation,
   voidPaymentPreparation,
   fetchPoExpense,
-  fetchExpenses,
+  cancelExpenseDoc,
   fetchExpense,
   buildExpenseFromPo,
   previewPaymentWht,
@@ -99,13 +99,13 @@ describe('expensesApi', () => {
     assert.equal(await fetchPoExpense('po2', fakeClient()), null)
   })
 
-  it('fetchExpenses pages, filters, returns total', async () => {
-    const c = fakeClient({ expenses_with_payment: { data: [{ id: 1 }], count: 7, error: null } })
-    const r = await fetchExpenses({ payStatus: 'รอชำระเงิน', projectId: 'p1', page: 2, pageSize: 5 }, c)
-    assert.deepEqual(r, { rows: [{ id: 1 }], total: 7 })
-    const ops = c.calls[0].ops
-    assert.ok(ops.some((o) => o[0] === 'range' && o[1] === 5 && o[2] === 9))
-    assert.ok(ops.some((o) => o[0] === 'eq' && o[1] === 'pay_status'))
+  it('cancelExpenseDoc reverses payments of a paid EXP, but leaves a PO-linked one to cancel_expense', async () => {
+    const c = fakeClient()
+    await cancelExpenseDoc({ id: 'e1', po_id: null }, 40, 'x', c)
+    await cancelExpenseDoc({ id: 'e2', po_id: null }, 0, 'x', c)
+    await cancelExpenseDoc({ id: 'e3', po_id: 'po1' }, 40, 'x', c)
+    assert.deepEqual(c.calls.map((k) => k.rpc), ['set_expense_status', 'cancel_expense', 'cancel_expense'])
+    assert.equal(c.calls[0].args.p_status, 'ยกเลิก')
   })
 
   it('fetchExpense uses PO payments when linked, EXP otherwise', async () => {

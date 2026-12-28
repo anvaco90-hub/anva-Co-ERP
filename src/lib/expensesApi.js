@@ -31,6 +31,12 @@ export const cancelExpense = (id, reason, client = defaultSupabase) =>
 export const setExpenseStatus = (id, status, reason = null, client = defaultSupabase) =>
   rpc(client, 'set_expense_status', { p_id: id, p_status: status, p_reason: reason })
 
+/** Cancels one EXP; payments on it are reversed in the same transaction. A PO's payments stay with the PO. */
+export const cancelExpenseDoc = (row, paidAmount, reason, client = defaultSupabase) =>
+  Number(paidAmount) > 0 && !row.po_id
+    ? setExpenseStatus(row.id, 'ยกเลิก', reason, client)
+    : cancelExpense(row.id, reason, client)
+
 export const payExpense = (
   { expenseId, amount, payDate, method, paymentAccountId = null, reference = null, notes = null, slipKeys = [], advancePayer = null },
   client = defaultSupabase
@@ -81,23 +87,6 @@ export const reimburseExpenseAdvance = (
     p_slip_key: slipKey,
     p_slip_name: slipName,
   })
-
-export async function fetchExpenses(
-  { search = '', payStatus = '', projectId = '', from = '', to = '', page = 1, pageSize = 20 } = {},
-  client = defaultSupabase
-) {
-  const term = String(search).trim().replace(/[,()%]/g, ' ')
-  let q = client.from('expenses_with_payment').select('*', { count: 'exact' })
-  if (term) q = q.or(`expense_no.ilike.%${term}%,reference_no.ilike.%${term}%`)
-  if (payStatus) q = q.eq('pay_status', payStatus)
-  if (projectId) q = q.eq('project_id', projectId)
-  if (from) q = q.gte('expense_date', from)
-  if (to) q = q.lte('expense_date', to)
-  const start = (Math.max(1, page) - 1) * pageSize
-  const res = await q.order('expense_date', { ascending: false }).order('created_at', { ascending: false }).range(start, start + pageSize - 1)
-  if (res.error) throw new Error(res.error.message || String(res.error))
-  return { rows: res.data || [], total: res.count ?? 0 }
-}
 
 /** `payments`: non-cancelled payment_transactions of the EXP, or of its linked PO. */
 export async function fetchExpense(id, client = defaultSupabase) {

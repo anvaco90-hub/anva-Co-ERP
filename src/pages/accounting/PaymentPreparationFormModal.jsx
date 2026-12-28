@@ -20,6 +20,7 @@ import {
   discardUnpaidPreparation,
   payeeConflict,
   UNKNOWN_PAYEE,
+  fetchOpenPreps,
 } from '../../lib/paymentPrepUtils'
 import { pickExpenseAccounts } from '../../lib/expenseFormUtils'
 import { toast } from '../../lib/toast'
@@ -375,6 +376,13 @@ export default function PaymentPreparationFormModal({
     setSaving(true)
     setShowSaveMenu(false)
     try {
+      // the picker hides these; another user may have queued the bill since this form was opened
+      const queued = Object.entries(await fetchOpenPreps(supabase, linePayloads.map((it) => it.expense_id).filter(Boolean)))
+      if (queued.length) {
+        const [expId, otherPayNo] = queued[0]
+        const no = items.find((r) => r.expense_id === expId)?.expense?.expense_no || 'บิล'
+        throw new Error(`${no} อยู่ในใบเตรียมจ่าย ${otherPayNo} แล้ว ให้จ่ายหรือยกเลิกใบนั้นก่อน`)
+      }
       const finalPayNo = payNo.trim() || generatePayDocNo(payDate)
       const approvers = approversText
         .split(',')

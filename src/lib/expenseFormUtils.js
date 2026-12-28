@@ -191,12 +191,23 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
     const isPaid = row.status === 'จ่ายเงินแล้ว' || payStatusById[row.id] === 'ชำระเงินแล้ว'
     const isReimb = row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
 
-    if (isPaid) {
+    // before isPaid: an advance settles the bill (pay_status = paid) while the employee is still owed
+    if (isReimb) {
+      const owed = reimburseOwed(row)
+      summary.pendingReimburseCount += 1
+      summary.pendingReimburseTotal = round2(summary.pendingReimburseTotal + owed)
+      if (row.advanceOwed !== undefined) {
+        // the company's own payments, and what the vendor is still owed
+        summary.paidTotal = round2(summary.paidTotal + Math.max(0, row.cashPaid - owed))
+        const rest = round2(net - row.cashPaid)
+        if (rest > 0 && !isPaid) {
+          summary.pendingApCount += 1
+          summary.pendingApTotal = round2(summary.pendingApTotal + rest)
+        }
+      }
+    } else if (isPaid) {
       summary.paidCount += 1
       summary.paidTotal = round2(summary.paidTotal + net)
-    } else if (isReimb) {
-      summary.pendingReimburseCount += 1
-      summary.pendingReimburseTotal = round2(summary.pendingReimburseTotal + total)
     } else {
       const cash = row.cashPaid || 0 // partial payments: only the rest is still owed
       summary.paidTotal = round2(summary.paidTotal + cash)
@@ -305,6 +316,11 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
 
   const paid = live.filter((p) => ['EXP', 'PO'].includes(p.document_type) && p.payment_stage !== 'advance_reimburse')
   out.paySlipKeys = paid.flatMap((p) => p.slip_keys || [])
+  // same rows reimburse_expense_advance (168) sums; undefined = payments could not be loaded
+  if (payments) {
+    out.advanceOwed = round2(paid.filter((p) => p.document_type === 'EXP' && p.payment_method === 'employee_advance')
+      .reduce((s, p) => s + (Number(p.amount_paid) || 0), 0))
+  }
   out.cashPaid = 0
   out.bankPaid = {}
   for (const p of paid) {
@@ -321,6 +337,13 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
   else out.fundingLabel = paid.some((p) => p.payment_method === 'cash') ? 'เงินสด' : 'จ่ายแล้ว'
   return out
 }
+
+/** What the employee gets back. Falls back to the document total for rows without payment data. */
+export const reimburseOwed = (row) => Number(row.advanceOwed ?? row.total_amount) || 0
+
+export const isReimbursable = (row) =>
+  row.is_legacy === false && row.status !== 'ยกเลิก' &&
+  (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
 
 // these own a journal or a PO: status changes only through the RPCs
 export const isRpcDoc = (row) => row.is_legacy === false && Boolean(row.journal_entry_id || row.po_id)

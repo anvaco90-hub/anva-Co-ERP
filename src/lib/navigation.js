@@ -135,9 +135,6 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   if (pathname.startsWith('/accounting/expenses/form')) {
     return { module: 'ค่าใช้จ่าย', feature: 'บันทึกค่าใช้จ่าย (EXP)', modulePath: '/accounting/expenses' }
   }
-  if (pathname.startsWith('/accounting/expenses/list')) {
-    return { module: 'ค่าใช้จ่าย', feature: 'รายการค่าใช้จ่าย (EXP)', modulePath: '/accounting/expenses' }
-  }
   if (pathname.startsWith('/accounting/expenses/') && pathname !== '/accounting/expenses/') {
     return { module: 'ค่าใช้จ่าย', feature: 'รายละเอียดเอกสารค่าใช้จ่าย (EXP)', modulePath: '/accounting/expenses' }
   }

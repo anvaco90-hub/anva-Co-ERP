@@ -27,6 +27,7 @@ import {
   generatePayDocNo,
   computePayBatchTotals,
   buildBankTransferCsvRows,
+  openPrepByExpense,
 } from '../../lib/paymentPrepUtils'
 import {
   CreditCard,
@@ -112,7 +113,8 @@ export default function PaymentPreparationPage() {
           resolved_bank_account: v?.bank_account_no || '',
         }
       })
-      setUnpaidExpenses(enrichedExp)
+      const inPrep = openPrepByExpense(payRes.data || [])
+      setUnpaidExpenses(enrichedExp.filter((e) => !inPrep[e.id]))
       setVendors(venList || [])
     } finally {
       setLoading(false)

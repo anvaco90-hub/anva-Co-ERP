@@ -25,7 +25,7 @@ import AccountingDateFilter from '../../components/accounting/AccountingDateFilt
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import ReimburseExpenseModal from '../../components/expenses/ReimburseExpenseModal'
 import { ReasonDialog } from '../expenses/ExpenseDetailPage'
-import { cancelExpense, createExpense, setExpenseStatus, withPayState } from '../../lib/expensesApi'
+import { cancelExpenseDoc, createExpense, setExpenseStatus, withPayState } from '../../lib/expensesApi'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -61,6 +61,8 @@ import {
   expenseStatusOptionsFor,
   expenseStatusAction,
   isRpcDoc,
+  isReimbursable,
+  reimburseOwed,
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
   parseBillCsv,
@@ -202,7 +204,7 @@ export default function ExpensesPage() {
   const pendingReimburseItems = liveExpenses.filter(
     (e) => e.status === 'รอคืนเงินสำรองจ่าย' || e.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
   )
-  const pendingReimburseTotal = pendingReimburseItems.reduce((s, e) => s + Number(e.total_amount || 0), 0)
+  const pendingReimburseTotal = pendingReimburseItems.reduce((s, e) => s + reimburseOwed(e), 0)
   // new EXP store 'รอดำเนินการ' for good; their paid state is the view's pay_status
   const isPaid = (e) =>
     e.status === 'จ่ายเงินแล้ว' || payStatusById[e.id] === 'ชำระเงินแล้ว'
@@ -313,12 +315,12 @@ export default function ExpensesPage() {
     setPayTarget({ row, method, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
   }
 
-  // one reason for all; a doc the RPC refuses (e.g. still has payments) is reported and the rest go through
+  // one reason for all; payments are reversed too; a doc the RPC refuses (e.g. in a PAY preparation) is reported and the rest go through
   const handleConfirmCancel = async (reason) => {
     const failed = []
     for (const row of cancelTargets) {
       try {
-        await cancelExpense(row.id, reason)
+        await cancelExpenseDoc(row, paidById[row.id], reason)
       } catch (err) {
         failed.push(`${row.expense_no}: ${err.message}`)
       }
@@ -329,6 +331,8 @@ export default function ExpensesPage() {
     else toast(`ยกเลิก ${cancelTargets.length} รายการแล้ว`, 'success')
     await loadData()
   }
+
+  const paidTargets = (cancelTargets || []).filter((r) => paidById[r.id] > 0 && !r.po_id)
 
   const handleInlineStatusChange = async (row, newStatus) => {
     const action = expenseStatusAction(row, payStatusById[row.id], newStatus)
@@ -926,7 +930,7 @@ export default function ExpensesPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             <TableState cols={8} loading={loading} isEmpty={filteredExpenses.length === 0} emptyText={error ? 'โหลดรายการไม่สำเร็จ' : 'ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก'}>
               {paginatedExpenses.map((row) => {
-                const isReimbursable = row.is_legacy === false && !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
+                const canReimburse = isReimbursable(row)
                 const isAdvance = row.payment_source === 'advance_payment'
                 const netAmount = Number(row.total_amount) - Number(row.wht_amount || 0)
                 const attachCount =
@@ -1130,7 +1134,7 @@ export default function ExpensesPage() {
                             {
                               label: 'คืนเงินสำรองจ่าย',
                               icon: ArrowRightLeft,
-                              hidden: !isReimbursable,
+                              hidden: !canReimburse,
                               divider: true,
                               onClick: () => {
                                 if (!requireWrite(profile?.role, 'accounting')) return
@@ -1190,7 +1194,8 @@ export default function ExpensesPage() {
 
       {cancelTargets && (
         <ReasonDialog
-          title={cancelTargets.length === 1 ? `ยกเลิกเอกสาร ${cancelTargets[0].expense_no}` : `ยกเลิกค่าใช้จ่าย ${cancelTargets.length} รายการ`}
+          title={(cancelTargets.length === 1 ? `ยกเลิกเอกสาร ${cancelTargets[0].expense_no}` : `ยกเลิกค่าใช้จ่าย ${cancelTargets.length} รายการ`)
+            + (paidTargets.length ? ` พร้อมยกเลิกการชำระเงินและกลับรายการบัญชีของใบที่จ่ายแล้ว ${paidTargets.length} ใบ (${paidTargets.map((r) => r.expense_no).join(', ')})` : '')}
           onClose={() => setCancelTargets(null)}
           onConfirm={handleConfirmCancel}
         />
@@ -1271,7 +1276,7 @@ export default function ExpensesPage() {
       {/* Modal แสดงรายละเอียดค่าใช้จ่าย (Expense Detail Modal) */}
       {selectedExpenseDetail && (() => {
         const row = selectedExpenseDetail
-        const isReimbursable = row.is_legacy === false && !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
+        const canReimburse = isReimbursable(row)
         const isAdvance = row.payment_source === 'advance_payment'
         const netAmount = Number(row.total_amount || 0) - Number(row.wht_amount || 0)
         const subtotal = Number(row.subtotal_amount || 0) > 0 ? Number(row.subtotal_amount) : Number(row.total_amount || 0) - Number(row.vat_amount || 0)
@@ -1404,7 +1409,7 @@ export default function ExpensesPage() {
                     <Printer className="h-3.5 w-3.5" />
                     <span>พิมพ์ใบสำคัญจ่าย (PDF)</span>
                   </button>
-                  {isReimbursable && (
+                  {canReimburse && (
                     <button
                       type="button"
                       onClick={() => {

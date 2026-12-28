@@ -261,3 +261,16 @@ test('expense accounts come from the live chart; a missing category account fall
   assert.equal(resolveExpenseAccount('5230-01', accounts), '5270-01')
   assert.equal(resolveExpenseAccount('5230-01', []), '5230-01') // chart not loaded yet
 })
+
+test('waiting reimbursement counts what the employee paid, not the document total', () => {
+  const base = { id: 'e1', is_legacy: false, status: 'รอดำเนินการ', reimbursement_status: 'รอคืนเงินสำรองจ่าย', total_amount: 1070, wht_amount: 30 }
+  const pay = (amount_paid, payment_method) => ({ document_type: 'EXP', amount_paid, payment_method })
+
+  const full = deriveExpenseRow(base, { payStatus: 'ชำระเงินแล้ว', payments: [pay(1040, 'employee_advance')] })
+  const a = computeExpensesAccountingSummary([full], { e1: 'ชำระเงินแล้ว' })
+  assert.deepEqual([a.pendingReimburseTotal, a.paidTotal, a.pendingApTotal], [1040, 0, 0])
+
+  const mixed = deriveExpenseRow(base, { payStatus: 'ชำระบางส่วน', payments: [pay(300, 'transfer'), pay(200, 'employee_advance')] })
+  const b = computeExpensesAccountingSummary([mixed], { e1: 'ชำระบางส่วน' })
+  assert.deepEqual([b.pendingReimburseTotal, b.paidTotal, b.pendingApTotal], [200, 300, 540])
+})

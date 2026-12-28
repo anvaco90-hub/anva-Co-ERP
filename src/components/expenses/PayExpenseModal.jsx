@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { payExpense, previewPaymentWht } from '../../lib/expensesApi'
 import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { baht } from '../../lib/projects'
+import { supabase } from '../../lib/supabase'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { fetchOpenPreps } from '../../lib/paymentPrepUtils'
 import PaymentWindow from '../payment/PaymentWindow'
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
@@ -25,6 +28,11 @@ export default function PayExpenseModal({ expense, party, paidSoFar = 0, whtPaid
     !(amt > 0) ? 'ยอดชำระต้องมากกว่า 0' : amt > remaining ? `ยอดชำระเกินยอดคงเหลือ (${baht(remaining)})` : net <= 0 ? 'ยอดจ่ายสุทธิหลังหักภาษีต้องมากกว่า 0' : ''
 
   const submit = async ({ slips, ...values }) => {
+    const payNo = (await fetchOpenPreps(supabase, [expense.id]))[expense.id]
+    if (payNo && !(await confirmDialog(
+      `${expense.expense_no} อยู่ในใบเตรียมจ่าย ${payNo} ที่ยังไม่ได้บันทึกโอนจ่าย\nถ้าโอนเงินตามใบนั้นแล้ว การจ่ายตรงนี้จะเป็นการจ่ายซ้ำ ให้บันทึกโอนจ่ายที่ใบเตรียมจ่าย หรือยกเลิกใบเตรียมจ่ายก่อน`,
+      { title: 'บิลนี้อยู่ในใบเตรียมจ่าย', confirmLabel: 'จ่ายตรงต่อ', cancelLabel: 'กลับไปตรวจสอบ', danger: true }
+    ))) return false
     const go = await confirmWhtPayment({
       whtAmount: wht, payDate: values.payDate, docNos: [expense.expense_no], vendorId: expense.vendor_id, contactId: expense.contact_id,
     })
