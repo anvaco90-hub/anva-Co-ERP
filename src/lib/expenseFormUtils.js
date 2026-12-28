@@ -1,4 +1,5 @@
 import { round2 } from './tax.js'
+import { whtFormOf } from './contactsUtils.js'
 export const EXPENSE_STATUS_OPTIONS = [
   { value: 'รอดำเนินการ', label: 'รอดำเนินการ' },
   { value: 'รอชำระเงิน', label: 'รอชำระเงิน' },
@@ -28,12 +29,8 @@ export function calcDueDateFromCredit(issueDate, creditDays = 0) {
 /**
  * Determine WHT form type (ภ.ง.ด.53 for juristic person vs ภ.ง.ด.3 for natural person).
  */
-export function detectWhtFormType(vendorName = '', entityType = '') {
-  const et = String(entityType || '').toLowerCase()
-  if (et === 'juristic' || et === 'นิติบุคคล' || et === 'company') return 'ภ.ง.ด.53'
-  if (et === 'individual' || et === 'natural' || et === 'บุคคลธรรมดา') return 'ภ.ง.ด.3'
-  const isJuristic = /บริษัท|บจก|หจก|ห้างหุ้นส่วน|จำกัด|มหาชน|corp|co\.,?\s*ltd|inc\.?/i.test(String(vendorName || ''))
-  return isJuristic ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3'
+export function detectWhtFormType(vendorName = '', entityType = '', taxId = '') {
+  return whtFormOf({ name: vendorName, taxId, entityType }) === 'WHT_53' ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3'
 }
 
 /**
@@ -184,7 +181,7 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
           ? 'ภ.ง.ด.3'
           : row.wht_form === 'WHT_53'
             ? 'ภ.ง.ด.53'
-            : detectWhtFormType(row.vendors?.vendor_name || row.vendor_name || '')
+            : detectWhtFormType(row.vendors?.vendor_name || row.vendor_name || '', '', row.vendors?.tax_id)
       if (form === 'ภ.ง.ด.3') {
         summary.wht3Total = round2(summary.wht3Total + wht)
       } else {

@@ -6,6 +6,7 @@ import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
+import { fetchEntityType } from '../../lib/contactsSync'
 import Modal from '../../components/common/Modal'
 import Select from '../../components/common/Select'
 
@@ -24,13 +25,19 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
   const [kind, setKind] = useState('bank')
   const [accounts, setAccounts] = useState([])
   const [accountId, setAccountId] = useState('')
-  const [whtForm, setWhtForm] = useState(() => detectWhtFormType({ vendorName: doc.recipient_name }).taxType)
+  const [entityType, setEntityType] = useState('')
+  const [whtFormPick, setWhtForm] = useState('') // chosen by the user; empty = follow the payee
+  const whtForm = whtFormPick || detectWhtFormType({ vendorName: doc.recipient_name, taxId: doc.vendor_tax_id, entityType }).taxType
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     fetchPaymentAccounts().then(setAccounts).catch((e) => setError(e.message))
   }, [])
+
+  useEffect(() => {
+    fetchEntityType(doc.recipient_name).then(setEntityType).catch(() => {})
+  }, [doc.recipient_name])
 
   const options = accounts.filter((a) => a.kind === kind)
   // the picked account must match the chosen kind; fall back to the first one

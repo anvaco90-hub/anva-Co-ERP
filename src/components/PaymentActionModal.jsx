@@ -15,7 +15,7 @@ import {
   computePayStage,
 } from '../lib/poPaymentAccounting'
 import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
-import { ensureContactIdForEntity } from '../lib/contactsSync'
+import { ensureContactIdForEntity, fetchEntityType } from '../lib/contactsSync'
 import { findVendorBankDetails } from '../lib/vendorBankLookup'
 
 import { usePaymentAccounts } from './usePaymentAccounts'
@@ -204,15 +204,17 @@ export default function PaymentActionModal({
       fallbackWhtAmount: whtAmount,
       roleCodes,
     })
-      .then((ctx) => {
+      .then(async (ctx) => {
+        const entityType = await fetchEntityType(ctx.vendorName || contactName)
         if (!active) return
         setPoPayCtx((prev) => ({
           ...ctx,
+          entityType,
           hasGoodsReceipt:
             hasGoodsReceipt === null ? ctx.hasGoodsReceipt : Boolean(hasGoodsReceipt) || ctx.hasGoodsReceipt,
           vendorTaxId: ctx.vendorTaxId || vendorTaxId || prev.vendorTaxId || '',
         }))
-        setWhtFormOverride((cur) => cur || detectWhtFormType({ vendorName: ctx.vendorName || contactName }).taxType)
+        setWhtFormOverride((cur) => cur || detectWhtFormType({ vendorName: ctx.vendorName || contactName, taxId: ctx.vendorTaxId || vendorTaxId, entityType }).taxType)
       })
       .catch((err) => console.warn('fetchPoPaymentContext notice:', err))
     return () => { active = false }

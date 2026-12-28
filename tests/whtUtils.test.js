@@ -7,10 +7,26 @@ import {
   computeWhtDocumentSummary,
   findWhtDuplicates,
 } from '../src/lib/whtUtils.js'
+import { mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
 
 test('resolveWhtTaxType maps juristic to WHT_53 and natural person to WHT_3', () => {
   assert.equal(resolveWhtTaxType('บริษัท อันวา โซลาร์ จำกัด'), 'WHT_53')
   assert.equal(resolveWhtTaxType('นายวิชัย ช่างไฟ'), 'WHT_3')
+})
+
+test('resolveWhtTaxType: tax ID, then name, then the register', () => {
+  assert.equal(resolveWhtTaxType('ร้านวัสดุ', 'individual', '0-1055-12345-67-8'), 'WHT_53')
+  assert.equal(resolveWhtTaxType('บริษัท ก จำกัด', 'corporate', '3101234567890'), 'WHT_3')
+  assert.equal(resolveWhtTaxType('บริษัท ก จำกัด', 'individual', '0000000000000'), 'WHT_53') // placeholder ID is ignored
+  assert.equal(resolveWhtTaxType('นายสมชาย', 'corporate'), 'WHT_3')
+  assert.equal(resolveWhtTaxType('SCG', 'corporate'), 'WHT_53')
+  assert.equal(resolveWhtTaxType('SCG', 'individual'), 'WHT_3')
+  assert.equal(resolveWhtTaxType('Prince Shop'), 'WHT_3') // "inc" inside a word
+})
+
+test('merged vendors keep entity_type', () => {
+  const [v] = mergeUnifiedEntities([{ id: 'c1', business_name: 'SCG', is_vendor: true, entity_type: 'corporate' }], [], 'vendor')
+  assert.equal(v.entity_type, 'corporate')
 })
 
 test('computeWhtAmount computes pre-VAT WHT accurately', () => {

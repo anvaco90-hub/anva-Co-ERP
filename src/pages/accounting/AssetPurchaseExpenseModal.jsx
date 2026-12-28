@@ -1,7 +1,7 @@
 import { assetPurchaseHtml } from '../../lib/documentPrints'
 import { printDoc } from '../../lib/printDoc'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
-import { vendorFormFields } from '../../lib/contactsUtils'
+import { vendorFormFields, whtFormOf } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { localToday } from '../../lib/dates'
@@ -16,7 +16,6 @@ import {
   calcDueDateFromCredit,
   calcExpenseLineTotal,
   computeExpenseTotals,
-  detectWhtFormType,
 } from '../../lib/expenseFormUtils'
 import { createExpense, payExpense, cancelExpense } from '../../lib/expensesApi'
 import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
@@ -167,7 +166,7 @@ export default function AssetPurchaseExpenseModal({
 
   const payOptions = payAccounts.filter((a) => a.kind === paymentKind)
   const payAccount = payOptions.find((a) => a.id === payAccountId) || payOptions[0]
-  const whtForm = whtFormPick || (detectWhtFormType(vendorName) === 'ภ.ง.ด.53' ? 'WHT_53' : 'WHT_3')
+  const whtForm = whtFormPick || whtFormOf({ name: vendorName, taxId: vendorTaxId, entityType: vendors.find((v) => v.id === vendorId)?.entity_type })
   useEffect(() => {
     if (isOpen && recordPaymentNow && payAccounts.length === 0) fetchPaymentAccounts().then(setPayAccounts).catch(() => setPayAccounts([]))
   }, [isOpen, recordPaymentNow, payAccounts.length])
@@ -196,6 +195,7 @@ export default function AssetPurchaseExpenseModal({
 
   const handleSelectVendor = (selectedVal) => {
     setVendorId(selectedVal)
+    setWhtFormPick('')
     const v = vendors.find((x) => x.id === selectedVal)
     if (v) {
       const f = vendorFormFields(v)
@@ -583,7 +583,10 @@ export default function AssetPurchaseExpenseModal({
                     value={vendorName}
                     onChange={(e) => {
                       setVendorName(e.target.value)
-                      if (vendorId) setVendorId('')
+                      if (vendorId) {
+                        setVendorId('')
+                        setVendorTaxId('') // it belongs to the vendor just left
+                      }
                     }}
                     placeholder="หรือพิมพ์ชื่อผู้จำหน่าย"
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"

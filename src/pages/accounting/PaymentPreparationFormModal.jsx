@@ -137,8 +137,8 @@ export default function PaymentPreparationFormModal({
   const [paymentKind, setPaymentKind] = useState('bank') // company_payment_accounts.kind
   const [payAccounts, setPayAccounts] = useState([])
   const [payAccountId, setPayAccountId] = useState('')
-  const [whtFormPick, setWhtFormPick] = useState('') // chosen by the user; empty = follow the payee name
-  const whtForm = whtFormPick || detectWhtFormType({ vendorName }).taxType
+  const [whtFormPick, setWhtFormPick] = useState('') // chosen by the user; empty = follow the payee
+  const whtForm = whtFormPick || detectWhtFormType({ vendorName, taxId: vendorTaxId, entityType: vendors.find((v) => v.id === vendorId)?.entity_type }).taxType
   const [paymentDate, setPaymentDate] = useState(today)
   const payOptions = payAccounts.filter((a) => a.kind === paymentKind)
   // the picked account must match the chosen kind; fall back to the first one
@@ -717,6 +717,7 @@ export default function PaymentPreparationFormModal({
                       setVendorName(e.target.value)
                       if (vendorId) {
                         setVendorId('')
+                        setVendorTaxId('') // it belongs to the vendor just left
                         applyVendorBank(null)
                       }
                     }}

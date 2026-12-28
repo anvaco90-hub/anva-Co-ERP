@@ -1,5 +1,6 @@
 import { inferPoTaxType, computePoTotals, round2 } from './tax.js'
 import { supabase as defaultSupabase } from './supabase.js'
+import { whtFormOf } from './contactsUtils.js'
 
 export const ADVANCE_DEPOSIT_ACCOUNT_CODE = '1170-01'
 
@@ -22,6 +23,7 @@ export function resolvePoRoleCodes(roleCodes = {}) {
  */
 export function detectWhtFormType({
   vendorName = '',
+  taxId = '',
   entityType = '',
   whtFormHint = '',
   isExplicitDeposit = false,
@@ -36,13 +38,7 @@ export function detectWhtFormType({
     }
   }
 
-  const isJuristic =
-    entityType === 'corporate' ||
-    /บริษัท|บจก|หจก|ห้างหุ้นส่วน|จำกัด|มหาชน|corp|co\.,?\s*ltd|ltd\.?|inc\.?/i.test(
-      String(vendorName || '')
-    )
-
-  const taxType = isJuristic ? 'WHT_53' : 'WHT_3'
+  const taxType = whtFormOf({ name: vendorName, taxId, entityType })
   return {
     taxType,
     accountCode: taxType === 'WHT_3' ? codes.wht_payable_pnd3 : codes.wht_payable_pnd53,

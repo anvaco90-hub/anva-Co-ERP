@@ -28,6 +28,22 @@ export function isJuristicName(name) {
   return /บริษัท|บจก|หจก|ห้างหุ้นส่วน|จำกัด|มหาชน/i.test(String(name || ''))
 }
 
+/**
+ * ภ.ง.ด. form of a payee: 'WHT_53' (juristic) | 'WHT_3' (person). Order: tax ID, name, then the register.
+ * The register comes last: migration 029 stored every old vendor as 'corporate'.
+ */
+export function whtFormOf({ name = '', taxId = '', entityType = '' } = {}) {
+  const tax = normalizeTaxId(taxId)
+  if (/^\d{13}$/.test(tax) && !/^0+$/.test(tax)) {
+    if (tax[0] === '0') return 'WHT_53'
+    if (tax[0] !== '9') return 'WHT_3'
+  }
+  const n = String(name || '').trim()
+  if (isJuristicName(n) || /\bcorp|\bco\.,?\s*ltd|\bltd\b|\binc\b/i.test(n)) return 'WHT_53'
+  if (/^(นาย|นาง|น\.\s*ส\.)/.test(n)) return 'WHT_3'
+  return entityType === 'corporate' ? 'WHT_53' : 'WHT_3'
+}
+
 export function buildMatchKeys(row) {
   const keys = []
   const tax = normalizeTaxId(row?.tax_id)
@@ -144,6 +160,7 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
       vendor_code: resolvedCode,
       vendor_name: displayName,
       tax_id: resolvedTaxId,
+      entity_type: c.entity_type || null,
       branch_type: c.branch_type || leg?.branch_type || 'สำนักงานใหญ่',
       branch_code: c.branch_code || leg?.branch_no || '00000',
       branch_no: c.branch_code || leg?.branch_no || '00000',
@@ -196,6 +213,7 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
       vendor_code: resolvedCode,
       vendor_name: displayName,
       tax_id: leg.tax_id || '',
+      entity_type: null,
       branch_type: leg.branch_type || 'สำนักงานใหญ่',
       branch_code: leg.branch_no || '00000',
       branch_no: leg.branch_no || '00000',

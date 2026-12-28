@@ -10,7 +10,7 @@ import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { useAuth } from '../../context/AuthContext'
 import { ACCEPT_ALL, openFile, uploadFile } from '../../lib/files'
-import { ensureLegacyVendorId, ensureVendorByName, fetchUnifiedVendors } from '../../lib/contactsSync'
+import { ensureLegacyVendorId, ensureVendorByName, fetchEntityType, fetchUnifiedVendors } from '../../lib/contactsSync'
 import { computeDocTotals, emptyItem } from '../../lib/salesDocForm'
 import { applyDocVatOverride } from '../../lib/expenseFormUtils'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
@@ -216,6 +216,8 @@ export default function ExpenseFormPage() {
         if (p.status === 'cancelled') setBlocked('PO ถูกยกเลิกแล้ว สร้างค่าใช้จ่ายไม่ได้')
         const { header, items } = buildExpenseFromPo(p, poItems || [])
         const whtRate = Number(p.wht_rate) || 0
+        const entityType = whtRate > 0 ? await fetchEntityType(p.vendors?.vendor_name) : ''
+        if (!alive) return
         setForm((f) => ({
           ...f,
           vendorId: header.vendor_id,
@@ -226,7 +228,7 @@ export default function ExpenseFormPage() {
           taxType: header.tax_type,
           vendorTaxInvoiceNo: p.vendor_tax_invoice_no || '',
           whtRate: whtRateToInput(whtRate),
-          whtForm: whtRate > 0 ? detectWhtFormType({ vendorName: p.vendors?.vendor_name }).taxType : '',
+          whtForm: whtRate > 0 ? detectWhtFormType({ vendorName: p.vendors?.vendor_name, taxId: p.vendors?.tax_id, entityType }).taxType : '',
           items,
         }))
       }
@@ -288,12 +290,12 @@ export default function ExpenseFormPage() {
       vendorNew: opt?.isCustom ? v : '',
       vendorId: null,
       contactId: null,
-      whtForm: whtParsed.rate > 0 && entry ? detectWhtFormType({ vendorName: entry.vendor_name }).taxType : form.whtForm,
+      whtForm: whtParsed.rate > 0 && v ? detectWhtFormType({ vendorName: entry?.vendor_name || v, taxId: entry?.tax_id, entityType: entry?.entity_type }).taxType : form.whtForm,
     })
   }
   const setWhtRate = (raw) => {
     const r = parseWhtRate(raw).rate
-    set({ whtRate: raw, whtForm: r > 0 ? form.whtForm || detectWhtFormType({ vendorName }).taxType : '' })
+    set({ whtRate: raw, whtForm: r > 0 ? form.whtForm || detectWhtFormType({ vendorName: vendorName || form.vendorNew, taxId: vendor?.tax_id || po?.vendors?.tax_id, entityType: vendor?.entity_type }).taxType : '' })
   }
   const setItemAccount = (i, code) => set({ items: form.items.map((it, j) => (j === i ? { ...it, account_code: code } : it)) })
 

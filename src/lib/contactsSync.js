@@ -47,6 +47,13 @@ export async function fetchUnifiedVendors(options = {}, client = defaultSupabase
   return mergeUnifiedEntities(contactRows, vendorRows, 'vendor', options)
 }
 
+/** entity_type of the registered contact with this name; '' when unknown. For callers that hold only the vendors row. */
+export async function fetchEntityType(name, client = defaultSupabase) {
+  if (!String(name || '').trim()) return ''
+  const { data } = await client.from('contacts').select('entity_type').eq('business_name', String(name).trim()).limit(1)
+  return data?.[0]?.entity_type || ''
+}
+
 function generateAutoCode(prefix) {
   return `${prefix}-${Date.now().toString().slice(-4)}${Math.floor(Math.random() * 90 + 10)}`
 }

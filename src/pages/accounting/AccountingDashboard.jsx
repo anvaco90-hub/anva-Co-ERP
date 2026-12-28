@@ -10,6 +10,7 @@ import { withPayState } from '../../lib/expensesApi'
 import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
+import { whtFormOf } from '../../lib/contactsUtils'
 import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
@@ -330,8 +331,7 @@ export default function AccountingDashboard() {
                   ) : (
                     filteredExpenses.map((exp) => {
                       const vendorName = exp.vendors?.vendor_name || exp.vendor_name || 'ผู้จำหน่าย/ร้านค้า'
-                      const isJuristic = /บริษัท|บจก|หจก|ห้างหุ้นส่วน|จำกัด|มหาชน/i.test(vendorName)
-                      const whtForm = exp.wht_rate > 0 ? (isJuristic ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3') : null
+                      const whtForm = exp.wht_rate > 0 ? ((exp.wht_form || whtFormOf({ name: vendorName, taxId: exp.vendors?.tax_id })) === 'WHT_53' ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3') : null
 
                       return (
                           <tr

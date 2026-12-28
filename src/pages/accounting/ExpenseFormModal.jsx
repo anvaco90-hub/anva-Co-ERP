@@ -29,6 +29,7 @@ import { createExpense, payExpense, fetchChartAccounts, savePaymentSchedule } fr
 import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { REMINDER_CHANNELS, validatePaymentSchedule } from '../../lib/paymentReminders'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
+import { whtFormOf } from '../../lib/contactsUtils'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
 import WhtRateInput from '../../components/WhtRateInput'
@@ -39,7 +40,6 @@ import { loadInternalCategories, syncInternalCategoriesFromDb, addInternalCatego
 import {
   EXPENSE_PRICE_TYPES,
   calcDueDateFromCredit,
-  detectWhtFormType,
   calcExpenseLineTotal,
   computeExpenseTotals,
   pickExpenseAccounts,
@@ -142,6 +142,7 @@ export default function ExpenseFormModal({
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(today)
   const [whtEnabled, setWhtEnabled] = useState(false)
   const [whtRate, setWhtRate] = useState('3') // free input string
+  const [whtFormPick, setWhtFormPick] = useState('') // chosen by the user; empty = follow the vendor
   const [isAsset, setIsAsset] = useState(false)
   const [notes, setNotes] = useState('')
   const [internalNotes, setInternalNotes] = useState('')
@@ -152,8 +153,7 @@ export default function ExpenseFormModal({
 
   const selectedVendor = vendors.find((v) => v.id === vendorId)
   const effectiveVendorName = selectedVendor ? (selectedVendor.vendor_name || selectedVendor.name || '') : vendorNameCustom
-  const whtFormCode = whtEnabled ? detectWhtFormType(effectiveVendorName, selectedVendor?.entity_type) : null
-  const whtFormLabel = whtFormCode === 'ภ.ง.ด.53' ? 'ภ.ง.ด.53 (นิติบุคคล)' : whtFormCode === 'ภ.ง.ด.3' ? 'ภ.ง.ด.3 (บุคคลธรรมดา)' : null
+  const whtForm = whtFormPick || whtFormOf({ name: effectiveVendorName, taxId: selectedVendor?.tax_id, entityType: selectedVendor?.entity_type })
 
   const whtParsed = parseWhtRate(whtRate)
 
@@ -313,7 +313,7 @@ export default function ExpenseFormModal({
           vat_rate: 7,
           vat_override: vatTyped ? totals.vatAmount : null,
           wht_rate: totals.whtAmount > 0 ? totals.whtRate : 0,
-          wht_form: totals.whtAmount > 0 ? (whtFormCode === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53') : null,
+          wht_form: totals.whtAmount > 0 ? whtForm : null,
           vendor_tax_invoice_no: hasVat ? vendorTaxInvoiceNo.trim() || null : null,
           tax_invoice_date: hasVat ? taxInvoiceDate || null : null,
           expense_category: isAsset
@@ -474,7 +474,7 @@ export default function ExpenseFormModal({
                 </label>
                 <SearchableSelect
                   value={vendorId}
-                  onChange={(val) => setVendorId(val)}
+                  onChange={(val) => { setVendorId(val); setWhtFormPick('') }}
                   options={[
                     { value: '', label: '-- ระบุชื่อเอง / ร้านค้าทั่วไป --' },
                     ...vendors.map((v) => ({
@@ -835,10 +835,16 @@ export default function ExpenseFormModal({
                     <span>หักภาษี ณ ที่จ่าย (สร้างข้อมูล WT อัตโนมัติ)</span>
                   </label>
 
-                  {whtFormLabel && (
-                    <span className="text-purple-800 text-xs font-semibold">
-                      {whtFormLabel}
-                    </span>
+                  {whtEnabled && (
+                    <Select
+                      aria-label="แบบ ภ.ง.ด."
+                      value={whtForm}
+                      onChange={(e) => setWhtFormPick(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-semibold"
+                    >
+                      <option value="WHT_3">ภ.ง.ด.3 (บุคคลธรรมดา)</option>
+                      <option value="WHT_53">ภ.ง.ด.53 (นิติบุคคล)</option>
+                    </Select>
                   )}
                 </div>
 

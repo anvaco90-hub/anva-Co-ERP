@@ -15,6 +15,7 @@ import {
   resolveTypedVendor,
   upsertUnifiedContactFromLegacy,
 } from '../../lib/contactsSync'
+import { whtFormOf } from '../../lib/contactsUtils'
 import { useAuth } from '../../context/AuthContext'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { digitsInput, normalizeTaxIdInput, PHONE_DIGITS } from '../../lib/taxId'
@@ -468,7 +469,7 @@ export default function POForm() {
   // หาข้อมูลผู้ขายที่เลือก เพื่อวิเคราะห์ประเภทแบบภาษี ภ.ง.ด.3 / ภ.ง.ด.53
   const selectedVendor = vendors.find((v) => v.id === vendorId)
   const isJuristicVendor = selectedVendor
-    ? /บริษัท|บจก|หจก|ห้างหุ้นส่วน|จำกัด/i.test(selectedVendor.vendor_name)
+    ? whtFormOf({ name: selectedVendor.vendor_name, taxId: selectedVendor.tax_id, entityType: selectedVendor.entity_type }) === 'WHT_53'
     : true
   const whtFormType = isJuristicVendor ? 'ภ.ง.ด.53 (นิติบุคคล)' : 'ภ.ง.ด.3 (บุคคลธรรมดา)'
 

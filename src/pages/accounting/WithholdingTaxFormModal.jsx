@@ -179,15 +179,19 @@ export default function WithholdingTaxFormModal({
       setVendorPostalCode(f.postalCode)
       setVendorTaxId(f.taxId)
       setVendorBranchNo(f.branchNo)
-      setTaxType(resolveWhtTaxType(resolvedName, v.entity_type))
+      setTaxType(resolveWhtTaxType(resolvedName, v.entity_type, f.taxId))
       setTaxTypePicked(false)
     }
   }
 
   const handleCustomVendorNameChange = (val) => {
     setVendorName(val)
-    if (vendorId) setVendorId('')
-    if (val.trim() && !taxTypePicked) setTaxType(resolveWhtTaxType(val))
+    const taxId = vendorId ? '' : vendorTaxId // a picked vendor's tax ID does not belong to a typed name
+    if (vendorId) {
+      setVendorId('')
+      setVendorTaxId('')
+    }
+    if (val.trim() && !taxTypePicked) setTaxType(resolveWhtTaxType(val, '', taxId))
   }
 
   const handleLineChange = (lineId, field, value) => {
@@ -583,7 +587,11 @@ export default function WithholdingTaxFormModal({
                     inputMode="numeric"
                     maxLength={13}
                     value={vendorTaxId}
-                    onChange={(e) => setVendorTaxId(e.target.value.replace(/\D/g, '').slice(0, 13))}
+                    onChange={(e) => {
+                      const id = e.target.value.replace(/\D/g, '').slice(0, 13)
+                      setVendorTaxId(id)
+                      if (id.length === 13 && !taxTypePicked) setTaxType(resolveWhtTaxType(vendorName, vendors.find((v) => v.id === vendorId)?.entity_type, id))
+                    }}
                     placeholder="เลขประจำตัวผู้เสียภาษี (13 หลัก) *"
                     className={`w-full rounded-md border px-3 py-1.5 text-sm font-mono outline-none ${
                       vendorTaxId && !isTaxIdValid

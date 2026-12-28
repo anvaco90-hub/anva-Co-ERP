@@ -1,5 +1,5 @@
 import { round2 } from './tax.js'
-import { detectWhtFormType } from './expenseFormUtils.js'
+import { whtFormOf } from './contactsUtils.js'
 import { normalizeName, normalizeTaxId } from './contactsUtils.js'
 
 // the ก forms are the annual ones; tax_records.tax_type holds the id
@@ -57,11 +57,10 @@ export const WHT_VAT_TYPE_OPTIONS = [
 ]
 
 /**
- * Resolve tax_type ('WHT_3' | 'WHT_53') from vendor name or explicit entity type.
+ * Resolve tax_type ('WHT_3' | 'WHT_53') from the vendor's tax ID, name or registered entity type.
  */
-export function resolveWhtTaxType(vendorName = '', entityType = '') {
-  const form = detectWhtFormType(vendorName, entityType)
-  return form === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53'
+export function resolveWhtTaxType(vendorName = '', entityType = '', taxId = '') {
+  return whtFormOf({ name: vendorName, taxId, entityType })
 }
 
 /**
