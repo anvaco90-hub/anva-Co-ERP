@@ -4,6 +4,7 @@ import { formatThaiDate, formatBaht } from './accounting.js'
 import { normalizeTaxId } from './companyProfile.js'
 import { escHtml } from './printElement.js'
 import { pndLines, RD_FORMS, PAYROLL_FORMS } from './rdFile.js'
+import { PRINT_FONT_FAMILY, PRINT_FONT_HEAD, PRINT_SIZE } from './printFont.js'
 
 const TITLES = { WHT_1: 'ภ.ง.ด.1', WHT_1K: 'ภ.ง.ด.1ก', WHT_3: 'ภ.ง.ด.3', WHT_3K: 'ภ.ง.ด.3ก', WHT_53: 'ภ.ง.ด.53' }
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
@@ -31,19 +32,19 @@ export function buildPndSheetHtml({ form, rows, company, year, month }) {
 <html lang="th"><head><meta charset="utf-8"/>
 <title>ใบแนบ ${TITLES[form]} - ${escHtml(period)}</title>
 <style>
-  @page { size: A4 landscape; margin: 10mm; @bottom-right { content: "แผ่นที่ " counter(page) " / " counter(pages); font: 9pt Tahoma, sans-serif; } }
-  body { font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', Tahoma, sans-serif; font-size: 10pt; color: #111; margin: 0; }
-  h1 { font-size: 14pt; margin: 0 0 1mm; }
+  @page { size: A4 landscape; margin: 10mm; @bottom-right { content: "แผ่นที่ " counter(page) " / " counter(pages); font: ${PRINT_SIZE.note}pt ${PRINT_FONT_FAMILY}; } }
+  body { font-size: ${PRINT_SIZE.table}pt; color: #111; margin: 0; }
+  h1 { font-size: ${PRINT_SIZE.title}pt; margin: 0 0 1mm; }
   .head th { border: 0; border-bottom: 1px solid #111; padding: 0 0 1mm; text-align: left; font-weight: normal; }
   table { width: 100%; border-collapse: collapse; margin-top: 3mm; }
   th, td { border: 1px solid #111; padding: .8mm 1.5mm; vertical-align: top; }
   tr { break-inside: avoid; }
-  .sub { font-size: 8.5pt; color: #333; }
+  .sub { font-size: ${PRINT_SIZE.note}pt; color: #333; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .mid { text-align: center; white-space: nowrap; }
   .total td { font-weight: bold; }
   .sign { margin-top: 12mm; text-align: right; }
-</style></head>
+</style>${PRINT_FONT_HEAD}</head>
 <body>
   <table>
     <thead><tr class="head"><th colspan="8"><h1>ใบแนบ ${TITLES[form]} · ${escHtml(period)}</h1>${escHtml(company.name)} · เลขประจำตัวผู้เสียภาษีอากร ${escHtml(company.taxId)} · สาขา ${escHtml(company.branchCode || '00000')}<div><strong>สรุป:</strong> จำนวน ${lines.length} ราย · เงินได้รวม ${money(sum(items, 'base'))} บาท · ภาษีนำส่งรวม ${money(sum(items, 'wht'))} บาท</div></th></tr>

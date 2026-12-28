@@ -198,7 +198,7 @@ export default function PRDetail() {
 
   const projectName =
     pr.custom_project_name ||
-    (pr.projects ? `[${pr.projects.project_code}] ${pr.projects.project_name}` : 'ของกลางบริษัท / สต็อกส่วนกลาง')
+    (pr.projects ? `[${pr.projects.project_code}] ${pr.projects.project_name}` : 'ส่วนกลางบริษัท')
   const activePos = pos.filter((p) => p.status !== 'cancelled')
   const prActs = prActions(pr, pos)
 
@@ -326,19 +326,19 @@ export default function PRDetail() {
               <span>วันที่ขอซื้อ: <strong className="text-slate-900 dark:text-white tabular-nums">{formatThaiDate(pr.request_date)}</strong></span>
             </span>
 
-            <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+            <span className="flex items-center gap-1.5 min-w-0">
               <Store className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <span>ผู้ขายแนะนำ: <strong className="text-slate-900 dark:text-white">{pr.suggested_vendor || 'ฝ่ายจัดซื้อเทียบราคา'}</strong></span>
             </span>
 
             {pr.customer_name && (
-              <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+              <span className="flex items-center gap-1.5 min-w-0">
                 <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                 <span>ลูกค้า: <strong className="text-slate-900 dark:text-white">{pr.customer_name}</strong></span>
               </span>
             )}
 
-            <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+            <span className="flex items-center gap-1.5 min-w-0">
               <FolderGit2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <span>โครงการ: <strong className="text-slate-900 dark:text-white">{projectName}</strong></span>
             </span>
@@ -374,7 +374,7 @@ export default function PRDetail() {
                   <Link
                     key={p.id}
                     to={`/purchasing/po/${p.id}`}
-                    className="inline-flex items-center gap-0.5 rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline whitespace-nowrap"
+                    className="inline-flex items-center gap-1 text-sm font-mono font-bold text-slate-700 dark:text-slate-200 hover:underline whitespace-nowrap"
                   >
                     {p.po_no}
                     <ExternalLink className="h-2.5 w-2.5" />

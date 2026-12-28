@@ -633,7 +633,7 @@ export default function ProjectDetail() {
           <div className="min-w-0 flex-1 basis-72">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold leading-tight">{project.project_name}</h1>
-              <span className="rounded-md bg-sky-100 px-2 py-0.5 font-mono text-xs font-bold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">{project.project_code}</span>
+              <span className="font-mono text-xs font-bold text-sky-800 dark:text-sky-300">{project.project_code}</span>
               {isSimulation && <StatusBadge status="warning" label="ข้อมูลจำลอง" />}
             </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">

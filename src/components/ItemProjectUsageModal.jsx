@@ -110,7 +110,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <span className="font-semibold text-sky-700 dark:text-amber-400 font-mono">[{item.item_code || 'ITM'}]</span>
                   <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">{item.item_name}</span>
-                  {item.unit && <span className="bg-slate-200/60 dark:bg-slate-800 px-1.5 py-0.2 rounded text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">{item.unit}</span>}
+                  {item.unit && <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{item.unit}</span>}
                 </div>
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           {/* ปฏิทินเลือกวันที่เริ่มต้น - สิ้นสุด */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-1">
               <Calendar className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
               <input
                 type="date"
@@ -179,7 +179,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                 className="bg-transparent text-sm text-slate-800 dark:text-slate-200 outline-none"
                 title="จากวันที่"
               />
-              <span className="text-slate-400 dark:text-slate-500">ถึง</span>
+              <span className="text-slate-500 dark:text-slate-400">ถึง</span>
               <input
                 type="date"
                 value={endDate}
@@ -379,12 +379,12 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                                 {baht(p.totalAmount)}
                               </td>
                               <td className="py-1.5 px-3 text-right tabular-nums font-mono">
-                                <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${
+                                <span className={`text-xs font-bold ${
                                   p.qtyReceived >= p.quantity
-                                    ? 'bg-emerald-100 text-emerald-800'
+                                    ? 'text-emerald-800'
                                     : p.qtyReceived > 0
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-slate-100 text-slate-600 dark:text-slate-400 dark:bg-slate-800'
+                                    ? 'text-amber-800'
+                                    : 'text-slate-600 dark:text-slate-400'
                                 }`}>
                                   {p.qtyReceived} / {p.quantity}
                                 </span>

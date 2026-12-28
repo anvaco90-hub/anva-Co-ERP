@@ -403,7 +403,7 @@ export default function CreditNoteModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white">ออกใบลดหนี้ / ใบกำกับภาษี (Credit Note)</h3>
-                <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/30 text-rose-300 border border-rose-400/30">
+                <span className="text-xs font-semibold text-rose-300">
                   ลดหนี้ &amp; ภ.พ.30
                 </span>
               </div>

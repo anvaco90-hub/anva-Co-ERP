@@ -1,5 +1,6 @@
 import { computeDeliveryProgress, canRequestPurchase, canCreatePrFromQuotation } from './quotationStockCheck.js'
 import { computeQuotationWorkflow, getCustomerApprovalDisplay } from './salesFlowUtils.js'
+import { formatThaiDate } from './accounting.js'
 
 const step = (num, key, title, state, badge, detail = '', docs = []) => ({ num, key, title, state, badge, detail, docs })
 
@@ -98,4 +99,31 @@ export function buildDocumentChain({
     : step(8, 'ar', 'บัญชี (AR)', 'off', 'ไม่เกี่ยวข้อง')
 
   return [quote, sent, approvedStep, pr, po, receive, deliver, ar]
+}
+
+/**
+ * The four steps of one PO in working order, plus one sentence that says what to do next.
+ * rows are [label, value] pairs. An empty badge means the screen shows its usual word for that state.
+ */
+export function buildPoDocumentSteps({ pr = null, po, grns = [], fullyReceived = false, term = '' }) {
+  const cancelled = po.status === 'cancelled'
+  const received = grns.filter((g) => g.accounting_status !== 'ยกเลิก')
+  const later = (state) => (cancelled ? 'off' : fullyReceived ? 'done' : state)
+  const lastReceived = received.map((g) => g.received_date).sort().at(-1)
+
+  const poStep = (num, key, title, state, badge, rows, docs = []) => ({ num, key, title, state, badge, rows, docs })
+
+  const steps = [
+    pr
+      ? poStep(1, 'pr', 'ใบขอซื้อ (PR)', 'done', '', [['วันที่ขอ', formatThaiDate(pr.request_date)]], [{ id: pr.id, no: pr.pr_no, to: `/purchasing/pr/${pr.id}`, current: false }])
+      : poStep(1, 'pr', 'ใบขอซื้อ (PR)', 'off', '', [['ที่มา', 'สั่งซื้อตรง ไม่มี PR']]),
+    poStep(2, 'po', 'ใบสั่งซื้อ (PO)', cancelled ? 'off' : 'done', cancelled ? 'ยกเลิกแล้ว' : '', [['วันที่สั่ง', formatThaiDate(po.order_date)]], [{ id: po.id, no: po.po_no, to: `/purchasing/po/${po.id}`, current: true }]),
+    poStep(3, 'receive', 'ใบรับของ (RI)', later('active'), !cancelled && !fullyReceived && received.length > 0 ? 'รับแล้วบางส่วน' : '', lastReceived ? [['รับล่าสุด', formatThaiDate(lastReceived)]] : [], received.map((g) => ({ id: g.id, no: g.grn_no, to: '/store?tab=receipts', current: false }))),
+    poStep(4, 'close', 'ส่งต่อบัญชี', later('pending'), '', term ? [['เงื่อนไขจ่าย', term]] : []),
+  ]
+  const summary = cancelled ? 'ใบสั่งซื้อนี้ถูกยกเลิก ไม่มีขั้นตอนถัดไป'
+    : fullyReceived ? 'ครบทุกขั้นตอนแล้ว'
+    : received.length > 0 ? 'ขั้นตอนถัดไป: รับของส่วนที่เหลือ'
+    : 'ขั้นตอนถัดไป: รับของเข้าสโตร์'
+  return { steps, summary }
 }

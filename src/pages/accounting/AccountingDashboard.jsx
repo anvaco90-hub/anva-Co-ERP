@@ -364,7 +364,7 @@ export default function AccountingDashboard() {
                                   {exp.account_code || '5110-01'}
                                 </span>
                                 {exp.is_asset && (
-                                  <span className="text-xs font-medium text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 px-1.5 py-px rounded-md whitespace-nowrap">
+                                  <span className="text-xs font-medium text-purple-700 dark:text-purple-300 whitespace-nowrap">
                                     สินทรัพย์ถาวร
                                   </span>
                                 )}
@@ -391,7 +391,7 @@ export default function AccountingDashboard() {
                                   <span className="font-bold text-amber-700 text-xs font-sans tabular-nums">
                                     หัก {exp.wht_rate}% ({baht(exp.wht_amount)} บ.)
                                   </span>
-                                  <span className="inline-block text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 dark:bg-amber-500/15 px-1 rounded font-bold">
+                                  <span className="inline-block text-[11px] text-amber-800 dark:text-amber-300 font-bold">
                                     {whtForm}
                                   </span>
                                 </div>

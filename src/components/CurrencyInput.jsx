@@ -119,27 +119,27 @@ export default function CurrencyInput({
   const colorStyles = {
     sky: {
       focus: 'focus:border-sky-500 focus:ring-1 focus:ring-sky-500',
-      badge: 'bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+      badge: 'text-sky-800 dark:text-sky-300',
       text: 'text-sky-900 dark:text-sky-200',
     },
     emerald: {
       focus: 'focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500',
-      badge: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+      badge: 'text-emerald-800 dark:text-emerald-300',
       text: 'text-emerald-900 dark:text-emerald-200',
     },
     amber: {
       focus: 'focus:border-amber-500 focus:ring-1 focus:ring-amber-500',
-      badge: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+      badge: 'text-amber-800 dark:text-amber-300',
       text: 'text-amber-900 dark:text-amber-200',
     },
     rose: {
       focus: 'focus:border-rose-500 focus:ring-1 focus:ring-rose-500',
-      badge: 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+      badge: 'text-rose-800 dark:text-rose-300',
       text: 'text-rose-900 dark:text-rose-200',
     },
     slate: {
       focus: 'focus:border-slate-500 focus:ring-1 focus:ring-slate-500',
-      badge: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700',
+      badge: 'text-slate-800 dark:text-slate-300',
       text: 'text-slate-900 dark:text-slate-200',
     },
   }[color] || colorStyles.sky
@@ -169,7 +169,7 @@ export default function CurrencyInput({
       {showScaleHelper && (hasValue || isFocused) && (
         <div className="mt-1 flex items-center justify-between gap-1 text-xs leading-tight select-none animate-in fade-in">
           <span
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-bold border shadow-2xs ${colorStyles.badge}`}
+            className={`inline-flex items-center gap-1 font-bold ${colorStyles.badge}`}
           >
             <span>{hasValue ? scaleInfo.scaleName : '0.00 บาท'}</span>
           </span>

@@ -1,6 +1,9 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { rowClick } from '../../lib/rowClick'
-import { escHtml } from '../../lib/printElement'
+import { expenseListHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
+import { localToday } from '../../lib/dates'
+import { printExpenseVoucher } from '../../lib/expensePrint'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -53,17 +56,17 @@ import TableState from '../../components/common/TableState'
 function getCategoryBadgeCls(key) {
   switch (key) {
     case 'utilities':
-      return 'bg-sky-50 text-sky-700 border-sky-200'
+      return 'text-sky-700'
     case 'repair':
-      return 'bg-orange-50 text-orange-700 border-orange-200'
+      return 'text-orange-700'
     case 'travel':
-      return 'bg-amber-50 text-amber-700 border-amber-200'
+      return 'text-amber-700'
     case 'fees':
-      return 'bg-indigo-50 text-indigo-700 border-indigo-200'
+      return 'text-indigo-700'
     case 'office':
-      return 'bg-slate-100 text-slate-700 border-slate-200'
+      return 'text-slate-700'
     default:
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      return 'text-emerald-700'
   }
 }
 
@@ -215,147 +218,13 @@ export default function InternalExpensesPage() {
   }
 
   const handlePrintReport = () => {
-    const win = window.open('', '_blank', 'width=1024,height=760')
-    if (!win) return
-    const periodLabel = formatAccountingDateFilterLabel(dateFilter)
-    const catLabel = categoryFilter === 'all' ? 'ทั้งหมด' : getCategoryLabel(categoryFilter)
-    const reportRows = filteredExpenses.filter((e) => !isCancelledStatus(e.status))
-    const sumSub = reportRows.reduce((s, e) => s + Number(e.subtotal || 0), 0)
-    const sumVat = reportRows.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
-    const sumTotal = reportRows.reduce((s, e) => s + Number(e.total_amount || 0), 0)
-
-    const rowsHtml = reportRows
-      .map(
-        (r, i) => `
-        <tr>
-          <td style="text-align:center;">${i + 1}</td>
-          <td>${escHtml(formatThaiDate(r.expense_date))}</td>
-          <td style="font-weight:bold;">${escHtml(r.expense_no)}</td>
-          <td>${escHtml(getCategoryLabel(r.categoryKey))}</td>
-          <td>${escHtml(r.description || '-')}</td>
-          <td>${escHtml(r.vendorName || '-')}</td>
-          <td style="text-align:right;">${baht(r.subtotal || 0)}</td>
-          <td style="text-align:right;">${baht(r.vat_amount || 0)}</td>
-          <td style="text-align:right;font-weight:bold;">${baht(r.total_amount || 0)}</td>
-        </tr>`
-      )
-      .join('')
-
-    win.document.write(`<!doctype html>
-<html lang="th"><head><meta charset="utf-8" /><title>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน</title>
-<style>
-  body { font-family: 'Sarabun', 'Prompt', sans-serif; color: #0f172a; padding: 24px; font-size: 12px; }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  .meta { font-size: 11px; color: #475569; margin-bottom: 14px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
-  th { background: #f1f5f9; font-weight: bold; text-align: left; font-size: 11px; }
-  tfoot td { background: #f8fafc; font-weight: bold; }
-  .sigs { display: flex; justify-content: space-between; margin-top: 40px; text-align: center; font-size: 11px; }
-  .sig-box { width: 28%; border-top: 1px solid #64748b; padding-top: 6px; }
-  @media print { body { padding: 0; } }
-</style></head><body>
-  <h1>${escHtml(company.name)}</h1>
-  <div class="meta"><strong>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${reportRows.length} รายการ</div>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:32px;text-align:center;">#</th>
-        <th style="width:82px;">วันที่</th>
-        <th style="width:110px;">เลขที่เอกสาร</th>
-        <th style="width:130px;">หมวดหมู่</th>
-        <th>รายละเอียดรายการ</th>
-        <th style="width:120px;">ผู้รับเงิน/ร้านค้า</th>
-        <th style="width:85px;text-align:right;">ก่อน VAT</th>
-        <th style="width:75px;text-align:right;">VAT 7%</th>
-        <th style="width:95px;text-align:right;">รวมสุทธิ</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center;">ไม่มีรายการ</td></tr>'}</tbody>
-    <tfoot>
-      <tr>
-        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${reportRows.length} รายการ)</td>
-        <td style="text-align:right;">${baht(sumSub)}</td>
-        <td style="text-align:right;">${baht(sumVat)}</td>
-        <td style="text-align:right;">${baht(sumTotal)} บาท</td>
-      </tr>
-    </tfoot>
-  </table>
-  <div class="sigs">
-    <div class="sig-box">ผู้จัดทำ / ผู้เบิกจ่าย</div>
-    <div class="sig-box">ผู้ตรวจสอบ (ฝ่ายบัญชี)</div>
-    <div class="sig-box">ผู้อนุมัติ</div>
-  </div>
-</body></html>`)
-    win.document.close()
-    win.focus()
-    setTimeout(() => win.print(), 250)
+    const rows = filteredExpenses.filter((e) => !isCancelledStatus(e.status)).map((e) => ({ ...e, categoryLabel: getCategoryLabel(e.categoryKey), payee: e.vendorName }))
+    const criteria = [['ช่วงเวลา', formatAccountingDateFilterLabel(dateFilter)], ['หมวดหมู่', categoryFilter === 'all' ? 'ทั้งหมด' : getCategoryLabel(categoryFilter)]]
+    printDoc(expenseListHtml({ company, title: 'รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน', rows, column: { label: 'หมวดหมู่', key: 'categoryLabel' }, criteria, today: localToday() }))
   }
 
-  const handlePrintVoucher = (row) => {
-    if (!row) return
-    const win = window.open('', '_blank', 'width=840,height=700')
-    if (!win) return
-    const cat = getCategoryLabel(row.categoryKey)
-    win.document.write(`<!doctype html>
-<html lang="th"><head><meta charset="utf-8" /><title>ใบสำคัญจ่าย ${escHtml(row.expense_no)}</title>
-<style>
-  body { font-family: 'Sarabun', 'Prompt', sans-serif; color: #0f172a; padding: 28px; font-size: 13px; }
-  .head { display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px; }
-  h1 { font-size: 18px; margin: 0; }
-  .badge { font-size: 12px; font-weight: bold; border: 1px solid #0f172a; padding: 4px 10px; border-radius: 6px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; background: #f8fafc; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; }
-  th { background: #f1f5f9; text-align: left; }
-  .sigs { display: flex; justify-content: space-between; margin-top: 52px; text-align: center; font-size: 12px; }
-  .sig-box { width: 28%; border-top: 1px solid #475569; padding-top: 6px; }
-</style></head><body>
-  <div class="head">
-    <div>
-      <h1>${escHtml(company.name)}</h1>
-      <div>ใบสำคัญจ่ายค่าใช้จ่ายสำนักงานและดำเนินงาน (Payment Voucher)</div>
-    </div>
-    <div class="badge">${escHtml(row.expense_no)}</div>
-  </div>
-  <div class="grid">
-    <div><strong>วันที่จ่าย:</strong> ${escHtml(formatThaiDate(row.expense_date))}</div>
-    <div><strong>หมวดหมู่:</strong> ${escHtml(cat)}</div>
-    <div><strong>ผู้รับเงิน / ร้านค้า:</strong> ${escHtml(row.vendorName || '-')}</div>
-    <div><strong>ช่องทางชำระเงิน:</strong> ${escHtml(row.payment_method || '-')}</div>
-    <div><strong>เลขที่ใบกำกับภาษี:</strong> ${escHtml(row.vendor_tax_invoice_no || '-')}</div>
-    <div><strong>รหัสบัญชี:</strong> ${escHtml(row.account_code || '-')}</div>
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th>รายละเอียดค่าใช้จ่าย</th>
-        <th style="width:120px;text-align:right;">ยอดก่อน VAT</th>
-        <th style="width:100px;text-align:right;">VAT 7%</th>
-        <th style="width:110px;text-align:right;">หัก ณ ที่จ่าย</th>
-        <th style="width:130px;text-align:right;">รวมสุทธิ</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>${escHtml(row.description || '-')}</td>
-        <td style="text-align:right;">${baht(row.subtotal || 0)}</td>
-        <td style="text-align:right;">${baht(row.vat_amount || 0)}</td>
-        <td style="text-align:right;">${baht(row.wht_amount || 0)}</td>
-        <td style="text-align:right;font-weight:bold;">${baht(row.total_amount || 0)} บาท</td>
-      </tr>
-    </tbody>
-  </table>
-  <div class="sigs">
-    <div class="sig-box">ผู้เบิก / ผู้บันทึก<br/>วันที่ ....../....../......</div>
-    <div class="sig-box">ผู้ตรวจสอบ (บัญชี)<br/>วันที่ ....../....../......</div>
-    <div class="sig-box">ผู้อนุมัติจ่าย<br/>วันที่ ....../....../......</div>
-  </div>
-</body></html>`)
-    win.document.close()
-    win.focus()
-    setTimeout(() => win.print(), 250)
-  }
+  const handlePrintVoucher = (row) =>
+    printExpenseVoucher({ company, expense: row, payee: row.vendorName, category: getCategoryLabel(row.categoryKey) })
 
   return (
     <div className="space-y-3">
@@ -524,7 +393,7 @@ export default function InternalExpensesPage() {
                       </td>
                       <td className="py-1.5 px-2 whitespace-nowrap tabular-nums">{formatThaiDate(row.expense_date)}</td>
                       <td className="py-1.5 px-2 whitespace-nowrap">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${getCategoryBadgeCls(row.categoryKey)}`}>
+                        <span className={`inline-flex items-center text-xs font-medium ${getCategoryBadgeCls(row.categoryKey)}`}>
                           {getCategoryLabel(row.categoryKey)}
                         </span>
                       </td>

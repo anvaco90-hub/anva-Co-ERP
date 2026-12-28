@@ -301,7 +301,7 @@ export default function SalesDocListPage({ docType }) {
                             {row._ref.no}
                           </Link>
                         ) : (
-                          <span className="inline-flex px-1.5 py-0.5 rounded text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                          <span className="inline-flex text-xs font-medium text-slate-600 dark:text-slate-300">
                             ออกตรง
                           </span>
                         )}

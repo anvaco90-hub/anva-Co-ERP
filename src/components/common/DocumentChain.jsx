@@ -59,11 +59,7 @@ export default function DocumentChain({ steps, statusText = '', actions = {}, li
                         to={`${d.to}${linkSuffix}`}
                         state={linkState}
                         aria-current={d.current ? 'page' : undefined}
-                        className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-mono hover:underline ${
-                          d.current
-                            ? 'font-black bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                            : 'font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
+                        className="inline-flex items-center gap-1 text-xs font-mono font-bold text-slate-700 dark:text-slate-200 hover:underline"
                       >
                         <span>{d.no}</span>
                         {!d.current && <ExternalLink className="h-2.5 w-2.5" />}
@@ -71,7 +67,7 @@ export default function DocumentChain({ steps, statusText = '', actions = {}, li
                     ))}
                     {s.docs.length > 2 && (
                       <span
-                        className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        className="text-xs font-semibold text-slate-600 dark:text-slate-300"
                         title={s.docs.slice(2).map((d) => d.no).join(', ')}
                       >
                         +{s.docs.length - 2}

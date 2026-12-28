@@ -44,12 +44,12 @@ export default function PRDocumentModal({ pr, items, onClose }) {
             {/* หัวบริษัท */}
             <div className="flex justify-between items-start border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">{company.name}</h1>
+                <h1 className="text-base font-bold">{company.name}</h1>
                 <p className="text-[11px] text-neutral-500 mt-1">ฝ่ายควบคุมงานก่อสร้างและพัสดุ</p>
               </div>
               <div className="text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-3 py-1.5 inline-block text-center">
-                  <h2 className="text-base font-extrabold uppercase tracking-wide">ใบขอซื้อ</h2>
+                  <h2 className="text-lg font-extrabold uppercase tracking-wide">ใบขอซื้อ</h2>
                   <p className="text-[10px] font-bold">PURCHASE REQUISITION (PR)</p>
                 </div>
                 <div className="mt-2 text-xs space-y-0.5">
@@ -61,7 +61,7 @@ export default function PRDocumentModal({ pr, items, onClose }) {
 
             {/* ข้อมูลโครงการ */}
             <div className="my-4 rounded border border-neutral-300 p-3 text-xs space-y-1">
-              {show.internalInfo && <div>โครงการ: <b className="text-sm">{pr.custom_project_name || (pr.projects ? `${pr.projects.project_code} ${pr.projects.project_name}` : 'ของกลางบริษัท / สต็อกส่วนกลาง')}</b></div>}
+              {show.internalInfo && <div>โครงการ: <b className="text-sm">{pr.custom_project_name || (pr.projects ? `${pr.projects.project_code} ${pr.projects.project_name}` : 'ส่วนกลางบริษัท')}</b></div>}
               {show.internalInfo && pr.customer_name && <div>ลูกค้า / ผู้ว่าจ้าง: <b>{pr.customer_name}</b></div>}
               {show.internalInfo && pr.suggested_vendor && <div>ร้านค้าแนะนำ / แหล่งซื้อ: <b>{pr.suggested_vendor}</b></div>}
               <div>ผู้ขอซื้อ: <b>{pr.creator?.full_name || 'เจ้าหน้าที่หน้างาน / สโตร์'}</b></div>

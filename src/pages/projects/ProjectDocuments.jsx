@@ -86,7 +86,7 @@ export default function ProjectDocuments({ docs, actions, storeSummary }) {
               {rows.map((d) => (
                 <tr key={d.key} className={`transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${d.cancelled ? "bg-rose-50/50 dark:bg-rose-950/20" : ""}`} {...rowClick(d.to && (() => navigate(d.to)))}>
                   <td className="px-3 py-1.5">
-                    <span className={`inline-block rounded border px-1.5 text-xs font-bold ${KIND_TONE[d.group]}`}>{d.kind}</span>
+                    <span className={`inline-block text-xs font-bold ${KIND_TONE[d.group]}`}>{d.kind}</span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-1.5 font-mono font-semibold">
                     {d.to ? <Link to={d.to} className="text-sky-700 hover:underline dark:text-sky-400">{d.no || "-"}</Link> : d.no || "-"}

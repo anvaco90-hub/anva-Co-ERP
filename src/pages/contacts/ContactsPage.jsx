@@ -389,12 +389,12 @@ export default function ContactsPage() {
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-center gap-1 flex-wrap">
                           {c.is_customer && (
-                            <span className="rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 font-bold">
+                            <span className="text-sky-800 dark:text-sky-300 font-bold">
                               ลูกค้า
                             </span>
                           )}
                           {c.is_vendor && (
-                            <span className="rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.2 font-bold">
+                            <span className="text-emerald-800 dark:text-emerald-300 font-bold">
                               ผู้จำหน่าย
                             </span>
                           )}

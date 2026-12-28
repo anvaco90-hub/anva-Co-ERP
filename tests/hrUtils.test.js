@@ -285,3 +285,56 @@ test('leaveDaysBetween: inclusive calendar days from the date range, 0 when the 
   assert.equal(leaveDaysBetween('2026-12-01', ''), 0)
   assert.equal(leaveDaysBetween('', '2026-12-01'), 0)
 })
+
+test('paying OT after the salary of the same period is not a duplicate, paying OT twice is', () => {
+  const selectedEmployees = [{ id: 'e1', full_name: 'สมชาย' }]
+  const period = { payPeriodStart: '2026-12-01', payPeriodEnd: '2026-12-31' }
+  const salaryPaid = [{ emp_id: 'e1', pay_type: 'salary', pay_period_start: '2026-12-01', pay_period_end: '2026-12-31', status: 'paid' }]
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: salaryPaid, ...period, payTypes: ['ot'] }).hasDuplicates, false)
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: salaryPaid, ...period, payTypes: ['salary', 'ot'] }).hasDuplicates, true)
+  const otPaid = [{ ...salaryPaid[0], pay_type: 'ot' }]
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: otPaid, ...period, payTypes: ['ot'] }).hasDuplicates, true)
+  // a row saved before pay types existed counts as salary
+  const oldRow = [{ emp_id: 'e1', pay_period_start: '2026-12-01', pay_period_end: '2026-12-31', status: 'paid' }]
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: oldRow, ...period, payTypes: ['ot'] }).hasDuplicates, false)
+})
+
+import { buildPayrollBankCsvRows as bankRows, monthlyTopUpWithholding, monthlyPitWithholding as pit, capWht } from '../src/lib/hrUtils.js'
+
+test('salary and OT paid on the same date and run are one bank transfer per person', () => {
+  const rows = bankRows([
+    { run_code: 'PAY-1', pay_date: '2026-12-31', emp_id: 'e1', emp_name: 'ก', pay_type: 'salary', net_pay: 29000, status: 'paid' },
+    { run_code: 'PAY-1', pay_date: '2026-12-31', emp_id: 'e1', emp_name: 'ก', pay_type: 'ot', net_pay: 500, status: 'paid' },
+    { run_code: 'PAY-1', pay_date: '2026-12-31', emp_id: 'e2', emp_name: 'ข', net_pay: 100, status: 'paid' },
+  ])
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].ยอดโอนสุทธิ, 29500)
+  assert.equal(rows[1].ยอดโอนสุทธิ, 100)
+})
+
+test('OT paid on its own is taxed on the month total minus tax already withheld', () => {
+  const paid = [{ emp_id: 'e1', pay_date: '2026-12-01', status: 'paid', gross_pay: 60000, ssf_employee: 875, wht_amount: 3000 }]
+  const full = pit({ monthlyIncome: 65000, monthlySso: 875 })
+  assert.equal(monthlyTopUpWithholding({ empId: 'e1', income: 5000, payDate: '2026-12-15', payrollHistory: paid }), Math.max(0, Math.round((full - 3000) * 100) / 100))
+  // cancelled rows and other months do not count
+  const noise = [{ ...paid[0], status: 'cancelled' }, { ...paid[0], pay_date: '2026-11-30' }]
+  assert.equal(monthlyTopUpWithholding({ empId: 'e1', income: 5000, payDate: '2026-12-15', payrollHistory: noise }), pit({ monthlyIncome: 5000, monthlySso: 0 }))
+})
+
+test('tax is never more than the amount paid', () => {
+  assert.equal(capWht(1500, 1000), 1000)
+  assert.equal(capWht(-5, 1000), 0)
+  assert.equal(capWht(50, 1000), 50)
+})
+
+test('salary paid after OT of the same month is taxed on both, minus the tax of the OT row', () => {
+  const ot = [{ emp_id: 'e1', pay_type: 'ot', pay_date: '2026-12-10', status: 'paid', gross_pay: 5000, wht_amount: 20 }]
+  const got = monthlyTopUpWithholding({ empId: 'e1', income: 60000, sso: 875, payDate: '2026-12-31', payrollHistory: ot, payTypes: ['ot'] })
+  assert.equal(got, Math.round((pit({ monthlyIncome: 65000, monthlySso: 875 }) - 20) * 100) / 100)
+  assert.ok(got > pit({ monthlyIncome: 60000, monthlySso: 875 }))
+})
+
+test('a bonus of the month is not annualised into the OT tax', () => {
+  const bonus = [{ emp_id: 'e1', pay_type: 'bonus', pay_date: '2026-12-10', status: 'paid', gross_pay: 200000, wht_amount: 0 }]
+  assert.equal(monthlyTopUpWithholding({ empId: 'e1', income: 5000, payDate: '2026-12-15', payrollHistory: bonus }), pit({ monthlyIncome: 5000, monthlySso: 0 }))
+})

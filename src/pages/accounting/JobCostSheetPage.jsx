@@ -6,11 +6,12 @@ import { toast } from '../../lib/toast'
 import { baht } from '../../lib/projects'
 import { can, requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { COST_BUCKETS, buildJobCostSheet, costDocGroups, projectAlerts } from '../../lib/jobCostSheet'
+import { COST_BUCKETS, COST_SOURCES, buildJobCostSheet, costDocGroups, monthLabel, projectAlerts } from '../../lib/jobCostSheet'
 import { PO_STATUS } from '../../lib/purchasing'
 import { localToday } from '../../lib/dates'
 import { loadProjectCost } from '../../lib/projectCostData'
-import { printElement } from '../../lib/printElement'
+import { printDoc } from '../../lib/printDoc'
+import { projectReportHtml } from '../../lib/projectReportPrint'
 import StatusBadge from '../projects/StatusBadge'
 import Button from '../../components/common/Button'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
@@ -25,18 +26,7 @@ const good = 'text-emerald-700 dark:text-emerald-400'
 const th = `py-1.5 text-xs font-semibold ${muted}`
 const num = 'text-right tabular-nums whitespace-nowrap'
 const maxDate = (...ds) => ds.flat().filter(Boolean).map((d) => String(d).slice(0, 10)).sort().pop() || ''
-const monthLabel = (m) => (m ? new Date(`${m}-01`).toLocaleDateString('th-TH', { year: '2-digit', month: 'short' }) : 'ไม่ระบุวันที่')
 
-const SOURCES = {
-  po: 'สั่งซื้อ (PO)',
-  stockIn: 'รับเข้าสโตร์ตรง (ไม่ผ่าน PO)',
-  expense: 'ค่าใช้จ่ายทั่วไป',
-  stock: 'เบิกจากสต็อก (หักของคืนแล้ว)',
-  fleet: 'ค่าน้ำมัน (ฟีดการ์ด)',
-  labor: 'ค่าแรงรายวัน',
-  retention: 'ค่าประกันงาน',
-  payroll: 'เงินเดือน (รอบจ่ายที่ระบุโครงการ)',
-}
 const TOP_DOCS = 5
 const DOC_PATHS = { po: '/purchasing/po/', expense: '/accounting/expenses/' }
 
@@ -193,7 +183,7 @@ function CostDetails({ sheet }) {
               return (
                 <tbody key={key}>
                   <tr className="border-t border-slate-200 bg-slate-50 font-semibold dark:border-slate-700 dark:bg-slate-800/60">
-                    <td colSpan={4} className="px-2 py-1.5">{SOURCES[key]} <span className={`text-xs font-normal ${muted}`}>{rows.length} รายการ</span></td>
+                    <td colSpan={4} className="px-2 py-1.5">{COST_SOURCES[key]} <span className={`text-xs font-normal ${muted}`}>{rows.length} รายการ</span></td>
                     <td className={`px-2 py-1.5 ${num}`}>{baht(amount)}</td>
                   </tr>
                   {rows.map((r, i) => (
@@ -306,11 +296,13 @@ export default function JobCostSheetPage() {
   if (!projectId) return <ProjectPicker projects={projects} onPick={(id) => setParams({ project: id })} />
 
   const p = raw?.project || {}
-  const name = [p.project_code, p.project_name].filter(Boolean).join(' · ')
   const exportLines = () =>
     exportToCSV(`ProjectCost_${p.project_code}`, sheet.lines.map((l) => ({
-      ประเภท: SOURCES[l.source], เลขที่: l.no || '', วันที่: String(l.date || '').slice(0, 10), รายการ: l.label, รายละเอียด: l.detail || '', หมวดงบ: l.category, จำนวนเงิน: l.amount,
+      ประเภท: COST_SOURCES[l.source], เลขที่: l.no || '', วันที่: String(l.date || '').slice(0, 10), รายการ: l.label, รายละเอียด: l.detail || '', หมวดงบ: l.category, จำนวนเงิน: l.amount,
     })))
+
+  const printReport = () =>
+    printDoc(projectReportHtml({ sheet, project: p, company, today: localToday(), lastUpdate, canSeeOffice, warnings }))
 
   return (
     <div className="mx-auto max-w-5xl space-y-3 text-sm text-slate-900 dark:text-slate-100">
@@ -325,7 +317,7 @@ export default function JobCostSheetPage() {
         {sheet && !loading && (
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={exportLines}>Excel</Button>
-            <Button size="sm" icon={<Printer className="h-4 w-4" />} onClick={() => printElement('project-report', `รายงานสรุปโครงการ ${name}`)}>พิมพ์รายงาน</Button>
+            <Button size="sm" icon={<Printer className="h-4 w-4" />} onClick={printReport}>พิมพ์รายงาน</Button>
           </div>
         )}
       </div>

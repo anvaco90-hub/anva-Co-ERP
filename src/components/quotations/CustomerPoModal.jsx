@@ -296,7 +296,7 @@ export default function CustomerPoModal({
               </label>
               {customerPoFileUrl ? (
                 customerPoFileUrl.includes('example.com') ? (
-                  <span className="inline-flex items-center gap-1 text-sm text-emerald-800 font-semibold bg-emerald-100/70 px-2.5 py-0.5 rounded-md">
+                  <span className="inline-flex items-center gap-1 text-sm text-emerald-800 font-semibold">
                     <FileText className="h-3.5 w-3.5 text-emerald-600" />
                     <span>ไฟล์ตัวอย่างจำลองในระบบ</span>
                   </span>

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Mail } from 'lucide-react'
 import Modal from '../common/Modal'
 import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow } from './PrintModalHeader'
+import { printWhenReady } from '../../lib/printFont'
 
 // docName/docCode: label for a quotation-shaped document that is not a quotation (e.g. BOQ)
 export default function EnvelopePrintModal({ po, quotation, contact, onClose, docName = 'ใบเสนอราคา', docCode = 'QT' }) {
@@ -63,7 +64,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
     : (po?.vendors?.tax_id || po?.tax_id || '')
 
   const handlePrint = () => {
-    window.print()
+    printWhenReady(window)
   }
 
   return (

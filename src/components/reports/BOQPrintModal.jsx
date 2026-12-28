@@ -49,13 +49,13 @@ export default function BOQPrintModal({ boq, items, onClose }) {
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex justify-between items-start gap-6 border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">{company.name}</h1>
+                <h1 className="text-base font-bold">{company.name}</h1>
                 <p className="text-[11px] text-neutral-500 mt-1">{companyAddressLine(company)}</p>
                 <p className="text-[11px] text-neutral-500">{companyTaxLine(company)}</p>
               </div>
               <div className="text-right shrink-0">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
-                  <h2 className="text-base font-extrabold tracking-wider">ใบถอดแบบและประมาณราคา</h2>
+                  <h2 className="text-lg font-extrabold tracking-wider">ใบถอดแบบและประมาณราคา</h2>
                   <p className="text-[10px] font-bold">BILL OF QUANTITIES (BOQ)</p>
                 </div>
                 <div className="mt-2 text-xs space-y-0.5">

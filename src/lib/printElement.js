@@ -1,3 +1,14 @@
+import { PRINT_FONT_HEAD, printWhenReady } from './printFont.js'
+
+// Paper is black, white and grey: every tint a screen class can bring is neutralised, and icons are dropped.
+const HUES = ['red', 'rose', 'pink', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple']
+const each = (prop) => HUES.map((h) => `#print-root [class*="${prop}-${h}-"]`).join(', ')
+export const NEUTRAL_CSS = `
+        ${each('text')}, #print-root [class*="text-[#"], #print-root [class*="text-[var("] { color: #000000 !important; }
+        ${each('bg')} { background: #ffffff !important; }
+        ${each('border')} { border-color: #999999 !important; }
+        #print-root svg.lucide { display: none !important; }`
+
 /**
  * Utility: พิมพ์เอกสาร A4 ผ่าน Isolated Offscreen iframe
  * 100% Bulletproof สำหรับ Chrome, Edge และ Safari
@@ -15,8 +26,8 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
     : elementOrId
 
   if (!element) {
-    console.warn('[printElement] ไม่พบ Element ที่ต้องการพิมพ์ กำลังเรียก window.print()')
-    window.print()
+    console.warn('[printElement] ไม่พบ Element ที่ต้องการพิมพ์ กำลังพิมพ์ทั้งหน้าแทน')
+    printWhenReady(window)
     return
   }
 
@@ -54,9 +65,6 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <title>${title}</title>
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-      <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
       ${headStyles}
       <style>
         @page {
@@ -74,7 +82,6 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
           background-color: #ffffff !important;
           background: #ffffff !important;
           color: #000000 !important;
-          font-family: 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
           margin: 0 !important;
           padding: 0 !important;
           width: 100% !important;
@@ -106,22 +113,21 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
           color: #000000 !important;
         }
         .text-black { color: #000000 !important; }
-        .text-neutral-800, .text-neutral-700, .text-neutral-600 { color: #1e293b !important; }
-        .text-emerald-800, .text-emerald-700 { color: #047857 !important; }
+        .text-neutral-800, .text-neutral-700, .text-neutral-600 { color: #333333 !important; }
         
         /* สีกรอบและแถบหัวตาราง */
         .bg-neutral-100, .bg-slate-100, .bg-steel-100 {
-          background-color: #f1f5f9 !important;
+          background-color: #f2f2f2 !important;
         }
         .bg-neutral-50, .bg-slate-50, .bg-steel-50 {
-          background-color: #f8fafc !important;
+          background-color: #f7f7f7 !important;
         }
         table {
           width: 100% !important;
           border-collapse: collapse !important;
         }
         table th, table td {
-          border-color: #cbd5e1 !important;
+          border-color: #cccccc !important;
         }
         img {
           max-width: 100% !important;
@@ -147,8 +153,9 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
         }
         #print-root [class*="bg-slate-9"], #print-root [class*="bg-slate-8"], #print-root [class*="bg-black"] {
           background: #ffffff !important;
-        }
+        }${NEUTRAL_CSS}
       </style>
+      ${PRINT_FONT_HEAD}
     </head>
     <body class="bg-white text-black p-4">
       <div id="print-root">
@@ -160,33 +167,12 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
   doc.close()
 
   // 5. รอให้รูปภาพและ Fonts ภายในเอกสารพร้อม ก่อนเปิดหน้าต่างสั่งพิมพ์
-  const checkReadyAndPrint = () => {
-    const images = Array.from(doc.images)
-    const allImagesDone = images.every((img) => img.complete)
-
-    if (allImagesDone || images.length === 0) {
-      setTimeout(() => {
-        try {
-          iframe.contentWindow.focus()
-          iframe.contentWindow.print()
-        } catch (err) {
-          console.error('[printElement] Iframe print failed, falling back:', err)
-          window.print()
-        } finally {
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe)
-            }
-          }, 2000)
-        }
-      }, 250)
-    } else {
-      setTimeout(checkReadyAndPrint, 100)
-    }
-  }
-
-  // เริ่มกระบวนการตรวจสอบ
-  setTimeout(checkReadyAndPrint, 150)
+  printWhenReady(iframe.contentWindow)
+    .catch((err) => {
+      console.error('[printElement] Iframe print failed, falling back:', err)
+      return printWhenReady(window)
+    })
+    .finally(() => setTimeout(() => iframe.remove(), 2000))
 }
 
 export const escHtml = (val) =>

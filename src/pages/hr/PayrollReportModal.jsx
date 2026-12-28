@@ -13,8 +13,8 @@ import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, Prin
 import Select from '../../components/common/Select'
 
 const MONEY_COLS = [
-  ['base', 'เงินเดือน'], ['ot', 'ค่าล่วงเวลา'], ['bonus', 'เบี้ยขยัน'], ['commission', 'คอมมิชชั่น'], ['gross', 'รวมรายได้'],
-  ['ssf', 'ประกันสังคม'], ['wht', 'ภาษีหัก ณ ที่จ่าย'], ['deduct', 'รวมรายการหัก'], ['net', 'จ่ายสุทธิ'],
+  ['base', 'เงินเดือน'], ['ot', 'ค่าล่วงเวลา'], ['bonus', 'เบี้ยขยัน/โบนัส'], ['commission', 'คอมมิชชั่น'], ['gross', 'รวมรายได้'],
+  ['ssf', 'ประกันสังคม'], ['wht', 'ภาษีหัก ณ ที่จ่าย'], ['deptReport', 'หักกรมรายงาน'], ['deduct', 'รวมรายการหัก'], ['net', 'จ่ายสุทธิ'],
 ]
 const STRONG = new Set(['gross', 'deduct', 'net'])
 const cell = 'border border-neutral-300 px-1.5 py-1'
@@ -113,12 +113,12 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
       </div>
 
       <div className="flex-1 overflow-auto bg-slate-100 p-4">
-        <div id="printable-report" className="paper-sheet mx-auto w-full min-w-[900px] max-w-6xl bg-white p-6 text-[11px] leading-snug text-black shadow">
+        <div id="printable-report" className="paper-sheet mx-auto w-full min-w-[900px] max-w-6xl bg-white p-6 text-xs leading-snug text-black shadow">
           <div className="text-center">
             <h1 className="text-base font-bold">{company.name}</h1>
             <p>{companyAddressLine(company)}</p>
             <p>{companyTaxLine(company)}</p>
-            <h2 className="mt-2 text-sm font-bold">รายงานการจ่ายเงินเดือนพนักงาน{perEntry ? '' : ' (สรุปรายคน)'}</h2>
+            <h2 className="mt-2 text-lg font-bold">รายงานการจ่ายเงินเดือนพนักงาน{perEntry ? '' : ' (สรุปรายคน)'}</h2>
             <p>วันที่จ่าย {badRange ? '-' : periodText}{activeDept ? ` · แผนก${activeDept}` : ''}</p>
           </div>
           <div className="mb-1 mt-2 flex justify-between">

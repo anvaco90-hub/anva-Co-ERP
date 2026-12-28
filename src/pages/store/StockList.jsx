@@ -441,7 +441,7 @@ export default function StockList() {
           >
             <span>ทั้งหมด</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-xs ${cat === '' ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+              className={`rounded-full px-1.5 py-0.2 text-xs ${cat === '' ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                 }`}
             >
               {items.length}
@@ -464,7 +464,7 @@ export default function StockList() {
               >
                 <span>{c.name}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-xs ${isSelected ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                  className={`rounded-full px-1.5 py-0.2 text-xs ${isSelected ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                     }`}
                 >
                   {count}
@@ -636,23 +636,6 @@ export default function StockList() {
                       <span className="text-xs font-semibold text-slate-400 dark:text-slate-400">ANVA &amp; CO.</span>
                     </div>
                   )}
-
-                  {/* Top-Right Stock Status Pill อย่างเดียวที่ด้านบน เพื่อไม่ให้ชนกับชื่อหมวด */}
-                  <div className="absolute right-2.5 top-2.5">
-                    {itemOut ? (
-                      <span className="rounded-md bg-rose-600 px-2.5 py-0.5 text-xs font-black text-white shadow-xs">
-                        หมดสต็อก
-                      </span>
-                    ) : itemLow ? (
-                      <span className="rounded-md bg-amber-500 px-2.5 py-0.5 text-xs font-black text-slate-950 shadow-xs">
-                        ใกล้หมด
-                      </span>
-                    ) : (
-                      <span className="rounded-md bg-emerald-600 px-2.5 py-0.5 text-xs font-black text-white shadow-xs">
-                        พร้อมเบิก
-                      </span>
-                    )}
-                  </div>
                 </div>
 
                 {/* 2. Product Information Details (จัดบรรทัดให้อ่านง่าย ไม่ทับซ้อน) */}
@@ -663,7 +646,7 @@ export default function StockList() {
                       <span className="font-mono font-bold text-sky-700 dark:text-amber-400 truncate">
                         {it.item_code}
                       </span>
-                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2 py-0.5 text-xs font-semibold truncate max-w-[130px] border border-slate-200 dark:border-slate-700">
+                      <span className="text-slate-700 dark:text-slate-200 text-xs font-semibold truncate max-w-[130px]">
                         {it.item_categories?.name || 'วัสดุทั่วไป'}
                       </span>
                     </div>
@@ -675,6 +658,10 @@ export default function StockList() {
                     >
                       {it.item_name}
                     </h3>
+                    <StatusBadge
+                      group={itemOut ? 'danger' : itemLow ? 'warning' : 'success'}
+                      label={itemOut ? 'หมดสต็อก' : itemLow ? 'ใกล้หมด' : 'พร้อมเบิก'}
+                    />
                   </div>
 
                   <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
@@ -849,7 +836,7 @@ export default function StockList() {
 
                         {/* หมวด */}
                         <td className="py-1.5 px-3 text-slate-600 dark:text-slate-300 text-sm">
-                          <span className="whitespace-nowrap rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          <span className="whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">
                             {i.item_categories?.name ?? '-'}
                           </span>
                         </td>

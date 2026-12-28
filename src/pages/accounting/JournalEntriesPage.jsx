@@ -928,7 +928,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                 <h3 className="text-base font-bold text-white">
                   สร้างใบสำคัญรายวันทั่วไป
                 </h3>
-                <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-sky-500/30 text-sky-300 border border-sky-400/30">
+                <span className="text-xs font-semibold text-sky-300">
                   {referenceType}
                 </span>
               </div>
@@ -1022,7 +1022,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                     สถานะการผ่านรายการ
                   </label>
                   <div className="pt-0.5">
-                    <span className="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-2.5 py-1.5 rounded-lg font-bold border border-amber-300 dark:border-amber-800 w-full justify-center">
+                    <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300 font-bold w-full justify-center">
                       <AlertCircle className="w-3.5 h-3.5" />
                       <span>รอดำเนินการ (Draft)</span>
                     </span>

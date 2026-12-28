@@ -150,10 +150,10 @@ export default function AccountingDateFilter({
       {/* Active Filter Pill + Reset */}
       <div className="flex items-center gap-2">
         <span
-          className={`rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${
+          className={`text-xs font-medium tabular-nums ${
             isFiltered
-              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-              : 'bg-slate-200/70 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300'
+              ? 'text-amber-800 dark:text-amber-300'
+              : 'text-slate-600 dark:text-slate-300'
           }`}
         >
           {formatAccountingDateFilterLabel(filter)}

@@ -118,7 +118,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
           <div id="printable-report" className="mx-auto max-w-[210mm] bg-white p-10 text-xs leading-relaxed text-black shadow-md">
             <div className="flex items-start justify-between border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">{company.name}</h1>
+                <h1 className="text-base font-bold">{company.name}</h1>
                 <p className="text-[11px] text-neutral-600">{companyAddressLine(company)}</p>
                 <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
               </div>
@@ -127,7 +127,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                 <div
                   className={`inline-block rounded border-2 px-4 py-2 text-center ${title === 'ใบกำกับภาษี/ใบเสร็จรับเงิน' ? 'border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A]' : 'border-black bg-neutral-100'}`}
                   style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
-                ><h2 className="text-base font-extrabold">{title}</h2></div>
+                ><h2 className="text-lg font-extrabold">{title}</h2></div>
                 <div className="mt-2 space-y-0.5">
                   <div>เลขที่: <b className="font-mono text-sm">{no}</b></div>
                   <div>วันที่: <b>{fmtDate(doc.issue_date)}</b></div>

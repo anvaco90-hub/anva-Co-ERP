@@ -289,7 +289,7 @@ export default function QuotationPrintModal({
           title="พิมพ์ใบเสนอราคา"
           docNo={quotation.quotation_no}
           tag={
-            <span className={`rounded-full border px-2 py-0.5 text-xs font-bold ${isProjectType ? 'border-amber-200 bg-amber-100 text-amber-800' : 'border-emerald-200 bg-emerald-100 text-emerald-800'}`}>
+            <span className={`text-xs font-bold ${isProjectType ? 'text-amber-800' : 'text-emerald-800'}`}>
               {isProjectType ? 'งานโครงการ' : 'งานขายสินค้า'}
             </span>
           }
@@ -388,13 +388,13 @@ export default function QuotationPrintModal({
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex justify-between items-start border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">{company.name}</h1>
+                <h1 className="text-base font-bold">{company.name}</h1>
                 <p className="text-[11px] text-neutral-500 mt-1">{companyAddressLine(company)}</p>
                 <p className="text-[11px] text-neutral-500">{companyTaxLine(company)}</p>
               </div>
               <div className="text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
-                  <h2 className="text-base font-extrabold uppercase tracking-wider">ใบเสนอราคา</h2>
+                  <h2 className="text-lg font-extrabold uppercase tracking-wider">ใบเสนอราคา</h2>
                   <p className="text-[10px] font-bold">ใช้ภายใน ห้ามส่งลูกค้า</p>
                 </div>
                 <div className="mt-2 text-xs space-y-0.5">

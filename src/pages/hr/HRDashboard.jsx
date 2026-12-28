@@ -9,17 +9,20 @@ import { rowClick } from '../../lib/rowClick'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
-import { uploadFile } from '../../lib/files'
+import { getFileUrl, uploadFile } from '../../lib/files'
 import { can, requireWrite, errorMessage } from '../../lib/permissions'
 import { toast } from '../../lib/toast'
 import { promptDialog } from '../../lib/confirmDialog'
 import { callAdminUsers } from '../../lib/userAccounts'
 import UserAccounts from './UserAccounts'
 import R2Image, { FileLink } from '../../components/R2Image'
-import { escHtml } from '../../lib/printElement'
+import { staffRosterHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
 import {
   computePayrollTotals,
   savePayrollRun,
+  splitPayrollEntry,
+  deptReportDeduction,
   payrollDeleteBlock,
   fetchPayrollHistory,
   cancelPayrollRun,
@@ -40,20 +43,25 @@ import {
   findPendingCheckouts,
   computeAbsentDeduction,
   sumPayrollOtHours,
-  monthlyPitWithholding,
   ssoContribution,
+  monthlyTopUpWithholding,
+  capWht,
   leaveDaysBetween,
 } from '../../lib/hrUtils'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
 import PayslipModal from './PayslipModal'
+import BonusPanel from './BonusPanel'
+import PayPeriodPicker from './PayPeriodPicker'
+import { NAV_ITEMS } from '../../lib/roles'
+import { payrollPeriod, payPeriodLabel } from '../../lib/payrollReport'
+import PayrollPreviewList from './PayrollPreviewList'
 import PayrollReportModal from './PayrollReportModal'
 import HrAssetModal from './HrAssetModal'
 import LeaveDetailModal from './LeaveDetailModal'
 import AttendanceDetailModal from './AttendanceDetailModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
-import CurrencyInput from '../../components/CurrencyInput'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
 import PageHeader from '../../components/common/PageHeader'
 import StatusTabs from '../../components/common/StatusTabs'
@@ -97,11 +105,13 @@ import {
   Eye,
   Trash2,
   KeyRound,
+  Gift,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import { localToday } from '../../lib/dates'
 
 const OT_MULT = 1.5
+const PAY_TYPE_LABEL = { salary: 'เงินเดือน', ot: 'OT', bonus: 'โบนัส' }
 const SEARCH_INPUT = 'h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800'
 const ASSET_CATEGORIES = [
   { key: 'ALL', label: 'ทั้งหมด' },
@@ -119,6 +129,9 @@ const LEAVE_TABS = [
 const leaveTab = (l) => (l.status === 'manager_approved' ? 'pending' : l.status)
 const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT)
 
+// page names come from the menu, so the sidebar, tabs and breadcrumb stay the same
+const HR_PAGES = NAV_ITEMS.find((i) => i.path === '/hr').children
+
 export default function HRDashboard() {
   const company = useCompanyProfile()
   const { profile } = useAuth()
@@ -128,12 +141,8 @@ export default function HRDashboard() {
   const [accountsError, setAccountsError] = useState('')
 
   const urlTab = searchParams.get('tab')
-  const [activeTab, setActiveTab] = useState(urlTab || 'employees')
-  useEffect(() => {
-    if (urlTab) setActiveTab(urlTab)
-  }, [urlTab])
+  const activeTab = urlTab || 'employees'
   const selectHrTab = useCallback((tabKey) => {
-    setActiveTab(tabKey)
     setSearchParams({ tab: tabKey }, { replace: true })
   }, [setSearchParams])
   const [employees, setEmployees] = useState([])
@@ -198,14 +207,16 @@ export default function HRDashboard() {
   const [rejectSaving, setRejectSaving] = useState(false)
 
   // Payroll form state
+  const thisMonth = payrollPeriod({ mode: 'month', year: Number(localToday().slice(0, 4)), month: Number(localToday().slice(5, 7)) })
   const [payrollForm, setPayrollForm] = useState({
     runCode: '',
-    payPeriodStart: '',
-    payPeriodEnd: '',
+    payPeriodStart: thisMonth.from,
+    payPeriodEnd: thisMonth.to,
     payDate: localToday(),
     projectId: '',
     selectedEmpIds: [],
     deductAbsent: true,
+    payMode: 'salary_ot', // 'salary' | 'ot' | 'salary_ot' (วันเดียวกัน)
     notes: '',
   })
   // Per-employee bonus & commission overrides: { [empId]: { diligenceBonus: number, commission: number } }
@@ -395,47 +406,8 @@ export default function HRDashboard() {
   }
 
   const handlePrintEmployeeReport = () => {
-    const win = window.open('', '_blank', 'width=960,height=720')
-    if (!win) return
-    const rowsHtml = filteredEmployees
-      .map(
-        (emp) => `
-      <tr>
-        <td style="text-align:center">
-          ${
-            /^(https?:|data:)/.test(emp.avatar_url || '')
-              ? `<img src="${escHtml(emp.avatar_url)}" style="width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid #cbd5e1;" />`
-              : `<div style="width:40px;height:40px;border-radius:8px;background:#f1f5f9;display:inline-flex;align-items:center;justify-content:center;color:#94a3b8;font-size:11px;">ไม่มีรูป</div>`
-          }
-        </td>
-        <td style="font-family:monospace;font-weight:bold;color:#1e88e5">${escHtml(emp.emp_code)}</td>
-        <td><strong>${escHtml(emp.full_name)}</strong></td>
-        <td>${escHtml(emp.department)}</td>
-        <td>${escHtml(emp.position)}</td>
-        <td style="font-family:monospace">${escHtml(emp.start_date || '-')}</td>
-        <td>${escHtml(emp.phone || '-')}</td>
-        <td style="text-align:right;font-family:monospace">${canEdit ? baht(emp.salary) : '***'}</td>
-      </tr>`
-      )
-      .join('')
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>รายงานทะเบียนพนักงาน</title>
-<style>
-  body { font-family: 'Sarabun', sans-serif; color: #0f172a; padding: 24px; font-size: 12px; }
-  h1 { margin: 0 0 4px; font-size: 18px; color: #1e88e5; }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: middle; }
-  th { background: #f8fafc; text-align: left; }
-</style></head><body>
-  <h1>รายงานทะเบียนพนักงาน (${escHtml(company.name)})</h1>
-  <div>จำนวนทั้งหมด ${filteredEmployees.length} คน · พิมพ์เมื่อ ${new Date().toLocaleString('th-TH')}</div>
-  <table>
-    <thead><tr><th style="width:52px;text-align:center">รูป</th><th>รหัส</th><th>ชื่อ - นามสกุล</th><th>แผนก</th><th>ตำแหน่ง</th><th>วันเริ่มงาน</th><th>เบอร์โทร</th><th style="text-align:right">เงินเดือน</th></tr></thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-</body></html>`)
-    win.document.close()
-    win.focus()
-    setTimeout(() => win.print(), 250)
+    const withPhotos = Promise.all(filteredEmployees.map(async (e) => ({ ...e, photo: await getFileUrl(e.avatar_url).catch(() => null) })))
+    printDoc(withPhotos.then((employees) => staffRosterHtml({ company, employees, showSalary: canEdit, today: localToday() })))
   }
 
   const addDaysIso = (iso, deltaDays) => {
@@ -677,7 +649,10 @@ export default function HRDashboard() {
         payPeriodEnd: payrollForm.payPeriodEnd,
       })
 
-      const salary = Number(e.salary || 0)
+      // salaryManual: HR พิมพ์เงินเดือนเองแทนฐานเงินเดือนในทะเบียน
+      const salary = empExtras[e.id]?.salaryManual
+        ? Math.max(0, round2(Number(empExtras[e.id].salary || 0)))
+        : Number(e.salary || 0)
       const absentInfo = computeAbsentDeduction({
         employee: e,
         attendance,
@@ -690,24 +665,42 @@ export default function HRDashboard() {
           ? Math.min(salary, round2(Number(empExtras[e.id].absentDeduction || 0)))
           : autoAbsentDed
       const effectiveBaseSalary = Math.max(0, round2(salary - absentDeduction))
-      const otRate = calcOtRate(salary)
-      const otAmount = round2(otHours * otRate)
-      const diligenceBonus = round2(Number(empExtras[e.id]?.diligenceBonus || 0))
-      const commission = round2(Number(empExtras[e.id]?.commission || 0))
-      const ssfEmp = ssoContribution({ wage: effectiveBaseSalary, payDate: payrollForm.payDate })
-      const ssfEmpr = ssfEmp
-      const grossBeforeTax = round2(effectiveBaseSalary + otAmount + diligenceBonus + commission)
+      const x = empExtras[e.id] || {}
+      const typed = (v) => v !== undefined && v !== ''
+      // ประเภทที่จ่ายรอบนี้: ส่วนที่ไม่จ่ายเป็น 0 ในยอดพรีวิว
+      const paySalary = payrollForm.payMode !== 'ot'
+      const payOt = payrollForm.payMode !== 'salary'
+      const otHoursPaid = typed(x.otHours) ? Math.max(0, Number(x.otHours) || 0) : otHours
+      const otRate = typed(x.otRate) ? Math.max(0, round2(Number(x.otRate) || 0)) : calcOtRate(salary)
+      const otAmount = payOt ? round2(otHoursPaid * otRate) : 0
+      const diligenceBonus = paySalary ? round2(Number(x.diligenceBonus || 0)) : 0
+      const commission = paySalary ? round2(Number(x.commission || 0)) : 0
+      const salaryPaid = paySalary ? effectiveBaseSalary : 0
+      const autoSsf = paySalary ? ssoContribution({ wage: effectiveBaseSalary, payDate: payrollForm.payDate }) : 0
+      const ssfEmp = paySalary && typed(x.ssfEmployee) ? Math.max(0, round2(Number(x.ssfEmployee) || 0)) : autoSsf
+      const ssfEmpr = autoSsf
+      const autoDeptReport = paySalary ? deptReportDeduction(effectiveBaseSalary) : 0
+      const deptReport = paySalary && typed(x.deptReport) ? Math.max(0, round2(Number(x.deptReport) || 0)) : autoDeptReport
+      const grossBeforeTax = round2(salaryPaid + otAmount + diligenceBonus + commission)
       // ภ.ง.ด.1 อัตราก้าวหน้า (ประมาณทั้งปี) แก้รายคนได้ในตาราง
-      const autoWht = monthlyPitWithholding({ monthlyIncome: grossBeforeTax, monthlySso: ssfEmp })
-      const whtOverride = empExtras[e.id]?.whtAmount
-      const whtAmount = whtOverride !== undefined && whtOverride !== '' ? Math.max(0, round2(Number(whtOverride) || 0)) : autoWht
+      // แยกจ่ายคนละวัน: คิดภาษีจากรายได้ทั้งเดือน ลบภาษีที่หักไปแล้ว (รอบเงินเดือนนับเฉพาะ OT ที่จ่ายไปก่อน)
+      const autoWht = monthlyTopUpWithholding({
+        empId: e.id,
+        income: grossBeforeTax,
+        sso: ssfEmp,
+        payDate: payrollForm.payDate,
+        payrollHistory,
+        payTypes: paySalary ? ['ot'] : ['salary', 'ot'],
+      })
+      const whtAmount = capWht(typed(x.whtAmount) ? x.whtAmount : autoWht, grossBeforeTax)
       const { grossPay, netPay } = computePayrollTotals({
-        baseSalary: effectiveBaseSalary,
+        baseSalary: salaryPaid,
         otAmount,
         diligenceBonus,
         commission,
         ssfEmployee: ssfEmp,
         whtAmount,
+        deptReport,
       })
 
       return {
@@ -716,7 +709,7 @@ export default function HRDashboard() {
         absentDays: absentInfo.absentDays,
         absentDeduction,
         effectiveBaseSalary,
-        otHours,
+        otHours: otHoursPaid,
         otUnapprovedHours,
         otRate,
         otAmount,
@@ -724,13 +717,14 @@ export default function HRDashboard() {
         commission,
         ssfEmp,
         ssfEmpr,
+        deptReport,
         grossPay,
         whtAmount,
         autoWht,
         netPay,
       }
     })
-  }, [selectedEmployees, attendance, payrollForm, empExtras])
+  }, [selectedEmployees, attendance, payrollForm, empExtras, payrollHistory])
 
   const previewTotal = useMemo(
     () => payrollPreviewRows.reduce((s, r) => s + r.netPay, 0),
@@ -782,23 +776,26 @@ export default function HRDashboard() {
       payrollHistory,
       payPeriodStart: payrollForm.payPeriodStart,
       payPeriodEnd: payrollForm.payPeriodEnd,
+      payTypes: payrollForm.payMode === 'salary_ot' ? ['salary', 'ot'] : [payrollForm.payMode],
     })
-  }, [selectedEmployees, payrollHistory, payrollForm.payPeriodStart, payrollForm.payPeriodEnd])
+  }, [selectedEmployees, payrollHistory, payrollForm.payPeriodStart, payrollForm.payPeriodEnd, payrollForm.payMode])
 
   async function handleCancelPayrollRun(p) {
-    const count = payrollHistory.filter((x) => x.run_code === p.run_code && x.pay_date === p.pay_date && x.status !== 'cancelled').length
-    const reason = await promptDialog(`ยกเลิกรอบ ${p.run_code} จ่ายวันที่ ${p.pay_date} ทั้งรอบ ${count} คน?`, {
-      title: 'ยกเลิกรอบเงินเดือน', confirmLabel: 'ยกเลิกรอบนี้', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลที่ยกเลิก',
+    const count = payrollHistory.filter((x) => x.run_code === p.run_code && x.pay_date === p.pay_date && (x.pay_type || 'salary') === (p.pay_type || 'salary') && x.status !== 'cancelled').length
+    const typeLabel = PAY_TYPE_LABEL[p.pay_type] || PAY_TYPE_LABEL.salary
+    const reason = await promptDialog(`ยกเลิกการจ่าย ${typeLabel} รอบ ${p.run_code} จ่ายวันที่ ${p.pay_date} ทั้งรอบ ${count} คน?`, {
+      title: `ยกเลิกการจ่าย ${typeLabel}`, confirmLabel: 'ยกเลิกรอบนี้', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลที่ยกเลิก',
     })
     if (reason === null) return
     try {
-      const done = await cancelPayrollRun({ runCode: p.run_code, payDate: p.pay_date, reason })
-      toast(`ยกเลิกรอบ ${p.run_code} แล้ว ${done} รายการ`)
+      const done = await cancelPayrollRun({ runCode: p.run_code, payDate: p.pay_date, reason, payType: p.pay_type || 'salary' })
+      toast(`ยกเลิกการจ่าย ${typeLabel} รอบ ${p.run_code} แล้ว ${done} รายการ`)
       await loadPayrollHistory()
     } catch (err) {
       toast(`ยกเลิกไม่สำเร็จ: ${errorMessage(err)}`, 'error')
     }
   }
+
 
   async function handlePostPayroll(e) {
     e.preventDefault()
@@ -813,6 +810,7 @@ export default function HRDashboard() {
     if (!payrollForm.payPeriodStart || !payrollForm.payPeriodEnd || !payrollForm.payDate) {
       return setPayrollError('กรุณาระบุงวดและวันที่จ่ายเงินเดือนให้ครบ')
     }
+    if (payrollForm.payPeriodEnd < payrollForm.payPeriodStart) return setPayrollError('งวดไม่ถูกต้อง: "ถึงวันที่" อยู่ก่อน "ตั้งแต่วันที่"')
     if (payrollDuplicateCheck.hasDuplicates) {
       return setPayrollError(payrollDuplicateCheck.message)
     }
@@ -820,8 +818,8 @@ export default function HRDashboard() {
 
     setPayrollSaving(true)
     try {
-      await savePayrollRun(
-        payrollPreviewRows.map((row) => ({
+      const mode = payrollForm.payMode
+      const entries = payrollPreviewRows.flatMap((row) => splitPayrollEntry({
           runCode,
           payPeriodStart: payrollForm.payPeriodStart,
           payPeriodEnd: payrollForm.payPeriodEnd,
@@ -837,14 +835,19 @@ export default function HRDashboard() {
           commission: row.commission,
           ssfEmployee: row.ssfEmp,
           ssfEmployer: row.ssfEmpr,
-          whtAmount: row.whtAmount,
+          deptReport: row.deptReport,
+          // ภาษีทั้งก้อนอยู่กับรายการเงินเดือน ยกเว้นจ่าย OT อย่างเดียว
+          whtAmount: mode === 'ot' ? 0 : row.whtAmount,
+          otWhtAmount: mode === 'ot' ? row.whtAmount : 0,
+          otNotes: payrollForm.notes,
           notes:
-            row.absentDeduction > 0
+            row.absentDeduction > 0 && mode !== 'ot'
               ? `${payrollForm.notes ? `${payrollForm.notes} · ` : ''}หักขาดงาน ${row.absentDays} วัน (-${baht(row.absentDeduction)} บ.)`
               : payrollForm.notes,
-        }))
-      )
-      setPayrollSuccess(`บันทึกรอบจ่าย ${runCode} จำนวน ${payrollPreviewRows.length} คน สำเร็จ`)
+        }, mode))
+      if (entries.length === 0) return setPayrollError('ไม่มียอดที่จะจ่าย (OT ของพนักงานที่เลือกเป็น 0)')
+      await savePayrollRun(entries)
+      setPayrollSuccess(`บันทึกรอบจ่าย ${runCode} จำนวน ${payrollPreviewRows.length} คน (${entries.length} รายการ) สำเร็จ`)
       setPayrollForm((f) => ({ ...f, selectedEmpIds: [], runCode: '', notes: '' }))
       await loadPayrollHistory()
     } catch (err) {
@@ -859,16 +862,22 @@ export default function HRDashboard() {
     exportToCSV(`Payroll_Bank_Transfer_${localToday()}`, rows)
   }
 
+  const canManageBonus = ['management', 'admin'].includes(profile?.role)
   const visibleTabs = [
-    { key: 'employees', label: 'ข้อมูลพนักงาน', Icon: Users, subtitle: 'ทะเบียนพนักงาน เอกสาร และเงินเดือน' },
-    { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock, subtitle: 'เวลาเข้า-ออก พิกัด รูปยืนยัน และชั่วโมง OT' },
-    { key: 'leaves', label: 'ระบบลา', Icon: FileText, badge: pendingLeaveItems.length, subtitle: 'พนักงานยื่น → HR อนุมัติ' },
-    { key: 'approvals', label: 'ศูนย์อนุมัติ', Icon: ShieldCheck, badge: totalPendingApprovals, subtitle: 'คำขอลาและ OT ที่รออนุมัติ' },
-    { key: 'payroll', label: 'เงินเดือน (Payroll)', Icon: DollarSign, subtitle: 'ทำรอบจ่าย ประวัติจ่าย และสลิป PDF' },
-    { key: 'assets', label: 'ทรัพย์สินบริษัท', Icon: Briefcase, subtitle: 'ทรัพย์สินและอุปกรณ์ที่พนักงานถือครอง' },
-    { key: 'accounts', label: 'บัญชีผู้ใช้', Icon: KeyRound, subtitle: 'บัญชีเข้าระบบและสิทธิ์ตามฝ่าย' },
-  ]
+    { key: 'employees', Icon: Users, subtitle: 'ทะเบียนพนักงาน เอกสาร และเงินเดือน' },
+    { key: 'attendance', Icon: Clock, subtitle: 'เวลาเข้า-ออก พิกัด รูปยืนยัน และชั่วโมง OT' },
+    { key: 'leaves', Icon: FileText, badge: pendingLeaveItems.length, subtitle: 'พนักงานยื่น → HR อนุมัติ' },
+    { key: 'approvals', Icon: ShieldCheck, badge: totalPendingApprovals, subtitle: 'คำขอลาและ OT ที่รออนุมัติ' },
+    { key: 'payroll', Icon: DollarSign, subtitle: 'ทำรอบจ่าย ประวัติจ่าย และสลิป PDF' },
+    ...(canManageBonus ? [{ key: 'bonus', Icon: Gift, subtitle: 'ผู้จัดการจ่ายและยกเลิกโบนัส' }] : []),
+    { key: 'assets', Icon: Briefcase, subtitle: 'ทรัพย์สินและอุปกรณ์ที่พนักงานถือครอง' },
+    { key: 'accounts', Icon: KeyRound, subtitle: 'บัญชีเข้าระบบและสิทธิ์ตามฝ่าย' },
+  ].map((t) => ({ ...t, label: HR_PAGES.find((p) => p.path === `/hr?tab=${t.key}`).label }))
   const currentTab = visibleTabs.find((t) => t.key === activeTab) || visibleTabs[0]
+  // ?tab=bonus by a user without the right (or before the profile loads): fall back to a visible tab
+  useEffect(() => {
+    if (profile && !visibleTabs.some((t) => t.key === activeTab)) selectHrTab(visibleTabs[0].key)
+  }, [profile, activeTab, visibleTabs, selectHrTab])
 
   // ใช้ในแท็บพนักงานและทรัพย์สิน
   const heldAssetAlert = inactiveAssetAlerts.length > 0 && (
@@ -1109,7 +1118,7 @@ export default function HRDashboard() {
                       <div className="inline-flex flex-col items-center gap-1">
                         <StatusBadge group={emp.status === 'inactive' ? 'danger' : 'success'} label={emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'} />
                         {emp.status === 'inactive' && inactiveHeldAssetMap.get(emp.id) > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 border border-amber-300 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
                             ค้างคืนทรัพย์สิน {inactiveHeldAssetMap.get(emp.id)} ชิ้น
                           </span>
                         )}
@@ -1340,12 +1349,12 @@ export default function HRDashboard() {
                     >
                       <td className="px-3 py-1.5 font-semibold text-slate-900">{l.emp_name}</td>
                       <td className="px-3 py-1.5 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
+                        <span className={`inline-flex items-center gap-1 font-semibold ${
                           l.leave_type === 'sick'
-                            ? 'bg-rose-100 text-rose-800'
+                            ? 'text-rose-800'
                             : l.leave_type === 'annual'
-                              ? 'bg-sky-100 text-sky-800'
-                              : 'bg-amber-100 text-amber-800'
+                              ? 'text-sky-800'
+                              : 'text-amber-800'
                         }`}>
                           {l.leave_type === 'sick' ? <HeartPulse className="h-3 w-3" /> : <Calendar className="h-3 w-3" />}
                           <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
@@ -1501,6 +1510,10 @@ export default function HRDashboard() {
         </div>
       )}
 
+      {activeTab === 'bonus' && canManageBonus && (
+        <BonusPanel employees={employees} payrollHistory={payrollHistory} historyReady={payrollHistoryReady} onSaved={loadPayrollHistory} />
+      )}
+
       {/* TAB 5: Payroll (Simplified 2-SubTab Layout) */}
       {activeTab === 'payroll' && (
         <div className="space-y-3">
@@ -1521,28 +1534,17 @@ export default function HRDashboard() {
               {/* Step 1: Period */}
               <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span className="font-bold text-slate-900 text-sm">ขั้นที่ 1: กำหนดงวดและวันที่จ่าย</span>
+                  <span className="font-bold text-slate-900 text-sm">ขั้นที่ 1: จ่ายของเดือนไหน</span>
                   <span className="text-xs text-slate-400">ระบบคำนวณ OT, ประกันสังคม 5% และภาษี ภ.ง.ด.1 อัตราก้าวหน้าให้อัตโนมัติ (แก้ภาษีรายคนได้)</span>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+                <PayPeriodPicker
+                  form={payrollForm}
+                  onChange={(patch) => setPayrollForm((f) => ({ ...f, ...patch }))}
+                  monthLabel="จ่ายของเดือน"
+                  autoCode={`PAY-${payrollForm.payPeriodEnd.slice(0, 7).replace('-', '')}`}
+                >
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">ต้นงวด *</label>
-                    <input type="date" required value={payrollForm.payPeriodStart} onChange={(e) => setPayrollForm({ ...payrollForm, payPeriodStart: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">สิ้นงวด *</label>
-                    <input type="date" required value={payrollForm.payPeriodEnd} onChange={(e) => setPayrollForm({ ...payrollForm, payPeriodEnd: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">วันที่จ่ายจริง *</label>
-                    <input type="date" required value={payrollForm.payDate} onChange={(e) => setPayrollForm({ ...payrollForm, payDate: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">รหัสรอบ (อัตโนมัติได้)</label>
-                    <input type="text" placeholder="PAY-202612" value={payrollForm.runCode} onChange={(e) => setPayrollForm({ ...payrollForm, runCode: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">โครงการ (นับเป็นต้นทุนค่าแรงของโครงการ)</label>
+                    <span className="block font-semibold text-slate-700 mb-1">คิดเป็นค่าแรงของโครงการ</span>
                     <SearchableSelect
                       size="sm"
                       icon={Building2}
@@ -1560,7 +1562,7 @@ export default function HRDashboard() {
                       placeholder="เลือกโครงการ..."
                     />
                   </div>
-                </div>
+                </PayPeriodPicker>
               </div>
 
               {/* Step 2: Select Employees (Active only) */}
@@ -1589,91 +1591,38 @@ export default function HRDashboard() {
 
               {/* Step 3: Calculation & Submit */}
               <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                <div className="p-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-bold text-slate-900 text-sm">ขั้นที่ 3: ตรวจสอบยอดและยืนยันจ่ายเงินเดือน</span>
-                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={payrollForm.deductAbsent}
-                        onChange={(e) => setPayrollForm((f) => ({ ...f, deductAbsent: e.target.checked }))}
+                <div className="p-3 border-b border-slate-100 space-y-2.5">
+                  <h3 className="font-bold text-slate-900 text-sm">ขั้นที่ 3: ตรวจสอบยอดของงวด {payPeriodLabel(payrollForm.payPeriodStart, payrollForm.payPeriodEnd) || 'ที่เลือก'}</h3>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm text-slate-600">รอบนี้จ่าย</span>
+                      <StatusTabs
+                        ariaLabel="ประเภทการจ่าย"
+                        value={payrollForm.payMode}
+                        onChange={(v) => setPayrollForm((f) => ({ ...f, payMode: v }))}
+                        items={[
+                          { key: 'salary_ot', label: 'เงินเดือน + OT' },
+                          { key: 'salary', label: 'เงินเดือนอย่างเดียว' },
+                          { key: 'ot', label: 'OT อย่างเดียว' },
+                        ]}
                       />
-                      <span>หักขาดงานอัตโนมัติ (วันละ ฐาน/26)</span>
-                    </label>
+                    </div>
+                    {payrollForm.payMode !== 'ot' && (
+                      <label className="inline-flex items-center gap-1.5 text-sm text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={payrollForm.deductAbsent}
+                          onChange={(e) => setPayrollForm((f) => ({ ...f, deductAbsent: e.target.checked }))}
+                        />
+                        <span>หักขาดงานอัตโนมัติ (วันละ ฐาน/26)</span>
+                      </label>
+                    )}
                   </div>
-                  <span className="text-sm font-mono font-bold text-emerald-700">ยอดโอนสุทธิรวม: {baht(previewTotal)} บาท</span>
                 </div>
                 {payrollPreviewRows.length === 0 ? (
                   <div className="p-4 text-center text-slate-400">กรุณาติ๊กเลือกพนักงานในขั้นที่ 2 เพื่อดูรายละเอียดการคำนวณ</div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full table-auto text-left text-sm">
-                      <thead className="erp-thead whitespace-nowrap">
-                        <tr>
-                          <th className="px-3 py-2">พนักงาน</th>
-                          <th className="px-3 py-2 text-right">เงินเดือน</th>
-                          <th className="px-3 py-2 text-right">หักขาดงาน</th>
-                          <th className="px-3 py-2 text-right">OT</th>
-                          <th className="px-3 py-2 text-right">เบี้ยขยัน</th>
-                          <th className="px-3 py-2 text-right">คอมมิชชั่น</th>
-                          <th className="px-3 py-2 text-right">ประกันสังคม</th>
-                          <th className="px-3 py-2 text-right">ภาษี</th>
-                          <th className="px-3 py-2 text-right">โอนสุทธิ</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {payrollPreviewRows.map((r) => (
-                          <tr key={r.emp.id} className="hover:bg-slate-50">
-                            <td className="px-3 py-1.5 font-semibold text-slate-900">{r.emp.full_name}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums font-mono">{baht(r.salary)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums font-mono">
-                              <div className={r.absentDeduction > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}>
-                                {r.absentDeduction > 0 ? `-${baht(r.absentDeduction)}` : '-'}
-                              </div>
-                              {r.absentDays > 0 && (
-                                <div className="text-xs text-rose-500">ขาด {r.absentDays} วัน</div>
-                              )}
-                            </td>
-                            <td className="px-3 py-1.5 text-right tabular-nums font-mono">
-                              <div className="text-purple-700">{baht(r.otAmount)}</div>
-                              {r.otUnapprovedHours > 0 && (
-                                <div className="text-xs text-amber-600">ยังไม่อนุมัติ {r.otUnapprovedHours} ชม. (ไม่รวมจ่าย)</div>
-                              )}
-                            </td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">
-                              <CurrencyInput
-                                value={empExtras[r.emp.id]?.diligenceBonus ?? ''}
-                                onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: val } }))}
-                                placeholder="0"
-                                color="sky"
-                                className="w-28"
-                              />
-                            </td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">
-                              <CurrencyInput
-                                value={empExtras[r.emp.id]?.commission ?? ''}
-                                onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: val } }))}
-                                placeholder="0"
-                                color="emerald"
-                                className="w-28"
-                              />
-                            </td>
-                            <td className="px-3 py-1.5 text-right tabular-nums font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">
-                              <CurrencyInput
-                                value={empExtras[r.emp.id]?.whtAmount ?? ''}
-                                onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], whtAmount: val } }))}
-                                placeholder={baht(r.autoWht)}
-                                color="rose"
-                                className="w-28"
-                              />
-                            </td>
-                            <td className="px-3 py-1.5 text-right tabular-nums font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <PayrollPreviewList rows={payrollPreviewRows} extras={empExtras} setExtras={setEmpExtras} payMode={payrollForm.payMode} total={previewTotal} />
                 )}
                 {payrollDuplicateCheck.hasDuplicates && (
                   <div className="mx-4 mb-3 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-700 flex items-center gap-2">
@@ -1730,7 +1679,11 @@ export default function HRDashboard() {
                         className={p.status === 'cancelled' ? 'text-slate-400' : 'hover:bg-slate-50 cursor-pointer transition'}
                         title={p.status === 'cancelled' ? `ยกเลิกแล้ว: ${p.cancel_reason || ''}` : 'คลิกเพื่อดูและพิมพ์สลิปเงินเดือน PDF'}
                       >
-                        <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
+                        <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
+                          {p.run_code}
+                          <span className="ml-1.5 font-sans text-xs font-medium text-slate-600">{PAY_TYPE_LABEL[p.pay_type] || PAY_TYPE_LABEL.salary}</span>
+                          <div className="font-sans text-xs font-normal text-slate-500">งวด {payPeriodLabel(p.pay_period_start, p.pay_period_end)}</div>
+                        </td>
                         <td className="px-3 py-1.5 font-mono whitespace-nowrap">{p.pay_date}</td>
                         <td className="px-3 py-1.5 font-semibold text-slate-900">{p.emp_name}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
@@ -1748,7 +1701,7 @@ export default function HRDashboard() {
                             <Printer className="h-3 w-3" />
                             <span>สลิป PDF</span>
                           </button>
-                          {canEdit && (
+                          {canEdit && p.pay_type !== 'bonus' && (
                             <button
                               type="button"
                               onClick={(e) => {

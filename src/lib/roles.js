@@ -8,6 +8,7 @@ export const ROLE_LABELS = {
 
 // Every department views every module; writing is limited by lib/permissions.js.
 const ALL_ROLES = Object.keys(ROLE_LABELS)
+const HR_ROLES = ['admin', 'management']
 
 // Page names live here only: sidebar, module tabs and breadcrumb all read these labels.
 export const NAV_ITEMS = [
@@ -95,7 +96,21 @@ export const NAV_ITEMS = [
     ],
   },
   { path: '/audit-log', label: 'ประวัติการแก้ไข', roles: ALL_ROLES },
-  { path: '/hr', label: 'บุคลากร', roles: ['admin', 'management'] },
+  {
+    path: '/hr',
+    label: 'บุคลากร',
+    roles: HR_ROLES,
+    children: [
+      { path: '/hr?tab=employees', label: 'ข้อมูลพนักงาน', roles: HR_ROLES },
+      { path: '/hr?tab=attendance', label: 'ลงเวลา GPS & OT', roles: HR_ROLES },
+      { path: '/hr?tab=leaves', label: 'ระบบลา', roles: HR_ROLES },
+      { path: '/hr?tab=approvals', label: 'ศูนย์อนุมัติ', roles: HR_ROLES },
+      { path: '/hr?tab=payroll', label: 'เงินเดือน (Payroll)', roles: HR_ROLES },
+      { path: '/hr?tab=bonus', label: 'โบนัส', roles: HR_ROLES },
+      { path: '/hr?tab=assets', label: 'ทรัพย์สินบริษัท', roles: HR_ROLES },
+      { path: '/hr?tab=accounts', label: 'บัญชีผู้ใช้', roles: HR_ROLES },
+    ],
+  },
 ]
 
 // สโตร์ has no sidebar children; its tabs and breadcrumb share these names.

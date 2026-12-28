@@ -555,11 +555,11 @@ export default function ArAgingPage() {
                       <span className="font-mono font-bold text-sky-800 block">{row.invoice_no}</span>
                       <div className="flex flex-wrap items-center gap-1 mt-0.5">
                         {row.is_opening_balance ? (
-                          <span className="inline-block text-[11px] bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded font-bold">
+                          <span className="inline-block text-[11px] text-purple-800 font-bold">
                             ยอดยกมา
                           </span>
                         ) : (
-                          <span className="inline-block text-[11px] bg-sky-100 text-sky-800 px-1.5 py-0.2 rounded font-bold">
+                          <span className="inline-block text-[11px] text-sky-800 font-bold">
                             ใบแจ้งหนี้จริง
                           </span>
                         )}
@@ -934,7 +934,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               <>
                 <StatusBadge group={isOverdue ? 'danger' : 'success'} label={isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'} />
                 {row.is_opening_balance && (
-                  <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">ยอดยกมา</span>
+                  <span className="text-xs font-medium text-slate-700">ยอดยกมา</span>
                 )}
               </>
             }
@@ -1001,7 +1001,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
                   <Receipt className="w-3.5 h-3.5" />
                   <span>รายละเอียดใบลดหนี้</span>
                 </h4>
-                <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-xs font-bold">
+                <span className="text-rose-800 dark:text-rose-200 text-xs font-bold">
                   {row.cnNo || 'CN-RECORDED'}
                 </span>
               </div>

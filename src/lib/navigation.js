@@ -30,6 +30,9 @@ export function isNavChildActive(subPath, pathname = '/', search = '') {
 
     if (pathname !== path) return false
 
+    // /hr without ?tab= opens the first tab
+    if (path === '/hr') return (currentParams.get('tab') || 'employees') === targetParams.get('tab')
+
     for (const [key, val] of targetParams.entries()) {
       if (currentParams.get(key) !== val) return false
     }
@@ -169,20 +172,8 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   }
 
   if (pathname.startsWith('/hr')) {
-    const hrTabLabels = {
-      employees: 'ข้อมูลพนักงาน',
-      attendance: 'ลงเวลา GPS & OT',
-      leaves: 'ระบบลา',
-      approvals: 'ศูนย์อนุมัติ',
-      payroll: 'เงินเดือน (Payroll)',
-      assets: 'ทรัพย์สินบริษัท',
-      accounts: 'บัญชีผู้ใช้',
-    }
-    return {
-      module: 'บุคลากร',
-      feature: hrTabLabels[tab] || hrTabLabels.employees,
-      modulePath: '/hr',
-    }
+    // an unknown ?tab= opens the first tab
+    return menuPageBreadcrumb('/hr', '')
   }
 
   if (pathname === '/') {

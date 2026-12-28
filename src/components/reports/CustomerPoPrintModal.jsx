@@ -45,7 +45,7 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
           icon={FileCheck}
           title={approval.docTitle}
           docNo={approval.refNo}
-          tag={<span className="rounded-full border border-emerald-200 bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">{approval.badgeLabel}</span>}
+          tag={<span className="text-xs font-bold text-emerald-800">{approval.badgeLabel}</span>}
           subtitle={`อ้างอิงใบเสนอราคา: ${quotation.quotation_no}`}
           actions={
             <>
@@ -68,13 +68,13 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-black pb-5">
               <div>
-                <h1 className="text-lg font-black text-black">{company.name}</h1>
+                <h1 className="text-base font-black text-black">{company.name}</h1>
                 <p className="text-[11px] text-neutral-600 mt-1">{companyAddressLine(company)}</p>
                 <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
               </div>
               <div className="sm:text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
-                  <h2 className="text-base font-extrabold uppercase tracking-wider text-black">
+                  <h2 className="text-lg font-extrabold uppercase tracking-wider text-black">
                     {approval.isDirectQt ? 'เอกสารอนุมัติใบเสนอราคา' : 'ใบสั่งซื้อจากลูกค้า'}
                   </h2>
                   <p className="text-[10px] font-bold text-neutral-700">

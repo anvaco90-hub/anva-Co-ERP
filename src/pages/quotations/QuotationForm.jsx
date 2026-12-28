@@ -1093,7 +1093,7 @@ export default function QuotationForm() {
             <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
             <span>กำลังสร้างใบเสนอราคาใหม่โดยคัดลอกข้อมูลจาก: <strong className="font-mono text-sky-800 dark:text-sky-200">{duplicatedFromNo}</strong></span>
           </div>
-          <span className="text-xs text-sky-800 dark:text-sky-300 font-bold bg-sky-200/70 dark:bg-sky-900/60 px-3 py-0.5 rounded-md border border-sky-300 dark:border-sky-700">
+          <span className="text-xs text-sky-800 dark:text-sky-300 font-bold">
             สำเนาฉบับร่างใหม่
           </span>
         </div>
@@ -1392,7 +1392,7 @@ export default function QuotationForm() {
             </h2>
             <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
               {id && existingStatus !== 'draft' && (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                   Snapshot ราคาถูกล็อกแล้ว ({existingStatus})
                 </span>
               )}

@@ -22,7 +22,7 @@ export default function DocAlertPills({ alerts, className = '' }) {
   return (
     <div className={`flex flex-wrap gap-1 ${className}`}>
       {alerts.map(({ key, icon: Icon, text }) => (
-        <span key={key} title={text} className="inline-flex max-w-[280px] items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">
+        <span key={key} title={text} className="inline-flex max-w-[280px] items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
           <Icon className="h-3 w-3 shrink-0" />
           <span className="truncate">{text}</span>
         </span>

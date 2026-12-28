@@ -983,7 +983,7 @@ export default function ItemsMaster() {
             <span
               className={`rounded-full px-1.5 py-0.2 text-xs font-bold ${
                 selectedCatFilter === 'all'
-                  ? 'bg-white/20 text-white dark:bg-black/20 dark:text-slate-950'
+                  ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
             >
@@ -1010,7 +1010,7 @@ export default function ItemsMaster() {
                 <span
                   className={`rounded-full px-1.5 py-0.2 text-xs font-bold ${
                     isSelected
-                      ? 'bg-white/20 text-white dark:bg-black/20 dark:text-slate-950'
+                      ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                   }`}
                 >
@@ -1173,12 +1173,12 @@ export default function ItemsMaster() {
                       {/* 3. ชื่อวัสดุ */}
                       <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-[280px]" title={it.item_name}>
                         <div className="line-clamp-2 leading-snug">{it.item_name}</div>
-                        {it.is_active === false && <span className="mt-0.5 inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
+                        {it.is_active === false && <span className="mt-0.5 inline-block text-xs font-semibold text-slate-600 dark:text-slate-300">ปิดใช้งาน</span>}
                       </td>
 
                       {/* 4. หมวดหมู่ */}
                       <td className="py-1.5 px-3 whitespace-nowrap">
-                        <span className="inline-block whitespace-nowrap rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-block whitespace-nowrap text-xs font-semibold text-slate-700 dark:text-slate-200">
                           {catObj?.name || it.item_categories?.name || '-'}
                         </span>
                       </td>
@@ -1360,7 +1360,7 @@ export default function ItemsMaster() {
                     <span className="font-mono text-sm font-semibold text-slate-900 dark:text-amber-400">
                       {it.item_code}
                     </span>
-                    <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                       {catObj?.name || '-'}
                     </span>
                   </div>
@@ -1381,7 +1381,7 @@ export default function ItemsMaster() {
                       <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate" title={it.item_name}>
                         {it.item_name}
                       </h4>
-                      {it.is_active === false && <span className="inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
+                      {it.is_active === false && <span className="inline-block text-xs font-semibold text-slate-600 dark:text-slate-300">ปิดใช้งาน</span>}
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         ราคาซื้อล่าสุด/หน่วย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(lastPriceOf(it))}</span> บ.
                       </p>
@@ -1469,7 +1469,7 @@ export default function ItemsMaster() {
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
             ทั้งหมด {cats.length} หมวดหมู่
           </span>
         </div>

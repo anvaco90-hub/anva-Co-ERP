@@ -280,7 +280,7 @@ export default function Layout() {
               <div className="min-w-0">
                 <div className="text-base font-black tracking-tight text-[var(--sb-strong)] flex items-center gap-1.5">
                   <span>anva-Co</span>
-                  <span className="text-[11px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
+                  <span className="text-[11px] font-black text-emerald-300">
                     PRO
                   </span>
                 </div>
@@ -335,6 +335,12 @@ export default function Layout() {
                     className={`${NAV_RAIL} ${isSectionActive ? NAV_RAIL_ACTIVE : NAV_RAIL_IDLE}`}
                   >
                     {icon}
+                    {i.path === '/hr' && pendingHrLeaveCount > 0 && (
+                      <NotificationCountBadge
+                        count={pendingHrLeaveCount}
+                        className="absolute -top-1 -right-1 !min-w-[18px] !h-[18px] !px-1 !text-[9px]"
+                      />
+                    )}
                   </button>
                 )
               }
@@ -351,6 +357,7 @@ export default function Layout() {
                   >
                     <span className={navIconCls(isSectionActive)}>{icon}</span>
                     <span className="truncate flex-1 text-left">{i.label}</span>
+                    {i.path === '/hr' && !isExpanded && pendingHrLeaveCount > 0 && <NotificationCountBadge count={pendingHrLeaveCount} />}
                     <ChevronRight
                       aria-hidden="true"
                       className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
@@ -364,7 +371,7 @@ export default function Layout() {
                       {i.children.map((sub) => {
                         const active = isNavChildActive(sub.path, location.pathname, location.search)
                         return (
-                          <NavLink
+                          <Link
                             key={sub.path}
                             to={sub.path}
                             onClick={() => setOpen(false)}
@@ -377,8 +384,9 @@ export default function Layout() {
                             }`}
                           >
                             <span className={navIconCls(active)}>{getChildIcon(sub.path)}</span>
-                            <span className="truncate">{sub.label}</span>
-                          </NavLink>
+                            <span className="truncate flex-1">{sub.label}</span>
+                            {sub.path === '/hr?tab=leaves' && pendingHrLeaveCount > 0 && <NotificationCountBadge count={pendingHrLeaveCount} />}
+                          </Link>
                         )
                       })}
                     </div>
@@ -389,7 +397,7 @@ export default function Layout() {
 
             if (!isSidebarExpanded) {
               const badgeCount =
-                i.path === '/store' ? pendingStoreCount : i.path === '/hr' ? pendingHrLeaveCount : 0
+                i.path === '/store' ? pendingStoreCount : 0
               return (
                 <NavLink
                   key={i.path}
@@ -425,9 +433,6 @@ export default function Layout() {
                     <span className="truncate flex-1">{i.label}</span>
                     {i.path === '/store' && pendingStoreCount > 0 && (
                       <NotificationCountBadge count={pendingStoreCount} className="ml-auto" />
-                    )}
-                    {i.path === '/hr' && pendingHrLeaveCount > 0 && (
-                      <NotificationCountBadge count={pendingHrLeaveCount} className="ml-auto" />
                     )}
                   </>
                 )}
@@ -579,13 +584,13 @@ export default function Layout() {
                     <ChevronRight className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true" />
                     <span
                       aria-current="page"
-                      className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-1 font-bold text-slate-900 dark:text-slate-100 truncate"
+                      className="inline-flex items-center font-bold text-slate-900 dark:text-slate-100 truncate"
                     >
                       {locInfo.feature}
                     </span>
                   </nav>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-sm font-bold text-sky-600">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600">
                     <LayoutDashboard className="h-3.5 w-3.5" />
                     <span>หน้าหลักแดชบอร์ด</span>
                   </span>

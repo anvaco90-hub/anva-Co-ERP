@@ -399,11 +399,11 @@ export default function InventoryReportModal({
           >
             {/* 1. ส่วนหัวบริษัท */}
             <div className="border-b-2 border-black pb-4 text-center">
-              <h1 className="text-xl font-bold tracking-wide">{company.name}</h1>
+              <h1 className="text-base font-bold tracking-wide">{company.name}</h1>
               <p className="text-[11px] text-neutral-500">{companyAddressLine(company)}</p>
 
               <div className="mt-3 inline-block border-y border-black py-1 px-4">
-                <h2 className="text-base font-bold tracking-wider">
+                <h2 className="text-lg font-bold tracking-wider">
                   {reportType === 'movement'
                     ? 'รายงานสรุปความเคลื่อนไหวรับ-จ่ายสินค้าสโตร์ (Stock Movement Report)'
                     : reportType === 'reorder'
@@ -491,7 +491,7 @@ export default function InventoryReportModal({
 
             {/* 3. ตารางข้อมูลวัสดุ (จัดบรรทัดสวยงาม ไม่ตัดบรรทัดแคบ เต็มหน้ากระดาษ) */}
             <div className="overflow-x-auto">
-              <table className={`w-full border-collapse ${isPortrait ? 'text-[10px] [&_th]:!px-1 [&_td]:!px-1' : 'text-[11px] min-w-[800px]'}`}>
+              <table className={`w-full border-collapse ${isPortrait ? 'text-xs [&_th]:!px-1 [&_td]:!px-1' : 'text-xs min-w-[800px]'}`}>
                 <thead>
                   <tr className="border-y-2 border-black bg-neutral-100 text-neutral-900 font-bold">
                     <th className="py-2.5 px-1.5 text-center w-8 whitespace-nowrap">ลำดับ</th>
@@ -604,15 +604,15 @@ export default function InventoryReportModal({
 
                           <td className="py-2 px-2 text-center whitespace-nowrap">
                             {isOut ? (
-                              <span className="font-bold text-red-700 text-[10px] bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
+                              <span className="font-bold text-red-700 text-[10px]">
                                 หมดสต็อก
                               </span>
                             ) : isLow ? (
-                              <span className="font-bold text-amber-700 text-[10px] bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                              <span className="font-bold text-amber-700 text-[10px]">
                                 ใกล้หมด
                               </span>
                             ) : (
-                              <span className="text-emerald-700 text-[10px] bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-semibold">
+                              <span className="text-emerald-700 text-[10px] font-semibold">
                                 ปกติ
                               </span>
                             )}

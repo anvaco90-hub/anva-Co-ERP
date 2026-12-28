@@ -147,7 +147,7 @@ export default function DailyLaborPage() {
         subtitle="คิดค่าแรงจากจำนวนวัน × ค่าแรงต่อวัน แยกหน้างานได้ และรวมยอดโอนให้หัวหน้าช่าง"
         actions={
           <>
-            <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300"><Landmark className="h-4 w-4 text-slate-400" />จ่ายจากบัญชี
+            <label className="flex flex-wrap items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300"><Landmark className="h-4 w-4 text-slate-400" />จ่ายจากบัญชี
               <Select className="erp-field w-auto min-w-[14rem]" value={payCode} onChange={(e) => setPayCode(e.target.value)}>
                 {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
               </Select>

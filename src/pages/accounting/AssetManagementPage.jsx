@@ -1,4 +1,6 @@
-import { printElement } from '../../lib/printElement'
+import { assetReportHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { rowClick } from '../../lib/rowClick'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { toast } from '../../lib/toast'
@@ -78,6 +80,7 @@ const ASSET_STATUS_META = {
 }
 
 export default function AssetManagementPage() {
+  const company = useCompanyProfile()
   const { profile } = useAuth()
   const today = localToday()
   const yearStart = `${today.slice(0, 4)}-01-01`
@@ -1641,7 +1644,10 @@ export default function AssetManagementPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={(e) => printElement(e.currentTarget.closest('[role="dialog"]'), `รายงานสินทรัพย์ ${reportAsset.asset_code || ''}`)}
+                    onClick={(e) => printDoc(assetReportHtml({
+                      company, asset: reportAsset, calc: repCalc, statusLabel: repStatus.label, monthsUsed, periodStart, periodEnd, today,
+                      imageUrl: e.currentTarget.closest('[role="dialog"]').querySelector('img')?.src, // already resolved by R2Image
+                    }))}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 cursor-pointer"
                   >
                     <Printer className="h-3.5 w-3.5 text-[#1E88E5]" />

@@ -57,9 +57,9 @@ import { toneFromClass } from '../../lib/statusTone'
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
 // business-status badge colors: one hue per lot type so a stock return never looks like a purchase
 const TYPE_BADGE = {
-  receipt: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
-  adjustment: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
-  migration: 'bg-violet-50 text-violet-800 border-violet-300 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800',
+  receipt: 'text-sky-800 dark:text-sky-300',
+  adjustment: 'text-amber-800 dark:text-amber-300',
+  migration: 'text-violet-800 dark:text-violet-300',
 }
 const SOURCE_FILTERS = [
   { id: 'all', label: 'ทั้งหมด' },
@@ -645,7 +645,7 @@ export default function ReceiptsList() {
                 projects={projects}
                 value={projectId}
                 onChange={setProjectId}
-                placeholder="ค้นหาโครงการ (เว้นว่าง = ของกลางบริษัท)..."
+                placeholder="ค้นหาโครงการ (เว้นว่าง = ส่วนกลางบริษัท)..."
               />
             </div>
           </div>
@@ -755,7 +755,7 @@ export default function ReceiptsList() {
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
             <table className="table-auto w-full min-w-[860px] text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
               <thead className="erp-thead">
                 <tr>
@@ -781,7 +781,7 @@ export default function ReceiptsList() {
                     const dueStatus = getPoDueStatus(po)
                     const vendorName = po.vendors?.vendor_name || po.custom_vendor_name || 'ไม่ระบุผู้ขาย'
                     const projCode = po.projects?.project_code || ''
-                    const projName = po.projects?.project_name || po.custom_project_name || 'ของกลางบริษัท'
+                    const projName = po.projects?.project_name || po.custom_project_name || 'ส่วนกลางบริษัท'
                     const itemsList = po.purchase_order_items || []
                     const totalQty = itemsList.reduce((s, it) => s + (Number(it.quantity) || 0), 0)
                     const receivedQty = itemsList.reduce((s, it) => s + (Number(it.qty_received) || 0), 0)
@@ -1089,7 +1089,7 @@ export default function ReceiptsList() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-slate-500 dark:text-slate-400">ตั้งแต่</span>
             <input
               type="date"
@@ -1134,7 +1134,7 @@ export default function ReceiptsList() {
 
       {/* ตารางแสดงล็อตรับเข้าพร้อม Dual Status Badges */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
         <table className="w-full text-sm min-w-[960px]">
           <thead className="erp-thead">
             <tr className="text-left">
@@ -1202,14 +1202,14 @@ export default function ReceiptsList() {
                           {r.projects.project_name}
                         </div>
                       ) : (
-                        <span className="text-slate-500 dark:text-slate-400">ของกลางบริษัท</span>
+                        <span className="text-slate-500 dark:text-slate-400">ส่วนกลางบริษัท</span>
                       )}
                     </td>
 
                     {/* 5. ที่มา: ป้ายประเภท + เลข RI ในบรรทัดเดียว */}
                     <td className="py-1.5 px-2 whitespace-nowrap">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className={`px-2 py-0.5 rounded-md text-xs font-bold border ${TYPE_BADGE[r.lot_type] ?? TYPE_BADGE.receipt}`}>
+                        <span className={`text-xs font-bold ${TYPE_BADGE[r.lot_type] ?? TYPE_BADGE.receipt}`}>
                           {TYPE[r.lot_type] ?? 'รับเข้าสโตร์'}
                         </span>
                         {grn?.grn_no && <span className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400">{grn.grn_no}</span>}
@@ -1398,7 +1398,7 @@ export default function ReceiptsList() {
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">({receivingPo.po_no})</span>
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    ผู้ขาย: <b className="text-slate-800 dark:text-slate-200">{receivingPo.vendors?.vendor_name || receivingPo.custom_vendor_name || 'ไม่ระบุ'}</b> | โครงการ: <b className="text-slate-800 dark:text-slate-200">{receivingPo.projects?.project_code || ''} {receivingPo.projects?.project_name || receivingPo.custom_project_name || 'ของกลาง'}</b>
+                    ผู้ขาย: <b className="text-slate-800 dark:text-slate-200">{receivingPo.vendors?.vendor_name || receivingPo.custom_vendor_name || 'ไม่ระบุ'}</b> | โครงการ: <b className="text-slate-800 dark:text-slate-200">{receivingPo.projects?.project_code || ''} {receivingPo.projects?.project_name || receivingPo.custom_project_name || 'ส่วนกลาง'}</b>
                   </p>
                 </div>
               </div>
@@ -1555,13 +1555,13 @@ export default function ReceiptsList() {
                       {po.po_no} <ExternalLink className="h-3 w-3" />
                     </Link>
                   ) : 'รับตรงเข้าสโตร์ (ไม่มี PO)'],
-                  ['ผู้จำหน่าย', vendor?.vendor_name || 'ของกลาง / ทั่วไป'],
+                  ['ผู้จำหน่าย', vendor?.vendor_name || 'ส่วนกลาง / ทั่วไป'],
                   ['โครงการ', r.projects ? (
                     <Link to={`/projects/${r.projects.id || ''}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
                       <Building2 className="h-3.5 w-3.5 shrink-0" />
                       <span>[{r.projects.project_code}] {r.projects.project_name}</span>
                     </Link>
-                  ) : 'ของกลางบริษัท'],
+                  ) : 'ส่วนกลางบริษัท'],
                 ]}
                 unit="บาท (จำนวนตามหน่วยนับ)"
                 amounts={[

@@ -542,7 +542,7 @@ export default function TaxReportsPage() {
                             {row.document_no}
                           </span>
                           {(Number(row.base_amount) < 0 || row.document_no?.startsWith('CN-')) && (
-                            <span className="text-[11px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] text-rose-800 font-bold">
                               ใบลดหนี้
                             </span>
                           )}
@@ -740,8 +740,8 @@ export default function TaxReportsPage() {
                         <td className="px-3 py-1.5 text-center text-slate-400 font-mono whitespace-nowrap dark:text-slate-500">{idx + 1}</td>
                         <td className="px-3 py-1.5 whitespace-nowrap">{formatThaiDate(row.document_date)}</td>
                         <td className="px-3 py-1.5 text-center whitespace-nowrap">
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                            row.tax_type === 'WHT_3' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800'
+                          <span className={`text-xs font-bold ${
+                            row.tax_type === 'WHT_3' ? 'text-amber-800' : 'text-purple-800'
                           }`}>
                             {WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type}
                           </span>
@@ -882,7 +882,7 @@ export default function TaxReportsPage() {
                         )}
                       </td>
                       <td className="px-3 py-1.5">
-                        <span className="inline-block rounded-md bg-slate-100 text-slate-700 px-2 py-0.5 text-xs font-medium mb-0.5 dark:text-slate-300 dark:bg-slate-800">
+                        <span className="inline-block text-slate-700 text-xs font-medium mb-0.5 dark:text-slate-300">
                           {cn.refund_method === 'cash'
                             ? 'คืนเงินสด'
                             : cn.refund_method === 'bank'
@@ -998,7 +998,7 @@ function TaxRecordDetailModal({ row, onClose }) {
             no={row.document_no}
             sub={`วันที่เอกสาร: ${formatThaiDate(row.document_date)} · งวดภาษี ${THAI_MONTHS[row.tax_month - 1]} ${Number(row.tax_year) + 543}`}
             onClose={onClose}
-            badges={<span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">{badgeText}</span>}
+            badges={<span className="text-xs font-medium text-slate-700 dark:text-slate-200">{badgeText}</span>}
           />
         </div>
 

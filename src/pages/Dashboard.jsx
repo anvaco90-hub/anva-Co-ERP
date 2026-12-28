@@ -1094,7 +1094,7 @@ export default function Dashboard() {
             </div>
 
             {/* Row Limit Selector (เลือกจำนวนบรรทัดที่ต้องการแสดง) */}
-            <div className="flex items-center gap-1.5 text-sm shrink-0 self-end sm:self-center">
+            <div className="flex flex-wrap items-center gap-1.5 text-sm sm:shrink-0 self-end sm:self-center">
               <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs">แสดง:</span>
               {[
                 { id: '5', label: '5 บรรทัด' },
@@ -1269,7 +1269,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="text-sm font-bold text-slate-600 dark:text-slate-300 shrink-0 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-lg">
+          <div className="text-sm font-bold text-slate-600 dark:text-slate-300 shrink-0">
             ประจำปี พ.ศ. {monthlyTrend.targetYear + 543} ({monthlyTrend.targetYear})
           </div>
         </div>
@@ -1300,14 +1300,14 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="h-56 w-full flex items-end justify-between gap-1 sm:gap-3 border-b border-slate-200 dark:border-slate-700 pb-2 pt-4 px-2">
-            {monthlyTrend.months.map((m) => {
+          <div className="h-56 w-full flex items-end justify-between gap-0.5 sm:gap-3 border-b border-slate-200 dark:border-slate-700 pb-2 pt-4 sm:px-2">
+            {monthlyTrend.months.map((m, idx) => {
               const revHeight = (m.revenue / monthlyTrend.maxVal) * 100
               const recHeight = (m.receivable / monthlyTrend.maxVal) * 100
               const expHeight = (m.expense / monthlyTrend.maxVal) * 100
 
               return (
-                <div key={m.monthIndex} className="flex-1 flex flex-col items-center h-full justify-end group relative">
+                <div key={m.monthIndex} className="min-w-0 flex-1 flex flex-col items-center h-full justify-end group relative">
                   {/* Tooltip on hover */}
                   <div className="absolute -top-16 z-20 hidden group-hover:flex flex-col items-start bg-slate-900 text-white text-xs rounded-lg px-2.5 py-1.5 shadow-xl pointer-events-none whitespace-nowrap">
                     <span className="font-bold border-b border-slate-700 pb-0.5 mb-0.5 w-full">{m.monthName}</span>
@@ -1316,7 +1316,7 @@ export default function Dashboard() {
                     <span className="text-rose-300">ต้นทุนและค่าใช้จ่าย: {baht(m.expense)} บ.</span>
                   </div>
 
-                  <div className="w-full flex items-end justify-center gap-1 sm:gap-1.5 h-44">
+                  <div className="w-full flex items-end justify-center gap-0.5 sm:gap-1.5 h-44">
                     {/* Revenue Bar */}
                     <div
                       className="flex-1 max-w-[16px] bg-[#07382A] dark:bg-[#3BB273] rounded-t transition-all duration-300 hover:brightness-110"
@@ -1338,7 +1338,8 @@ export default function Dashboard() {
                       title={`ต้นทุนและค่าใช้จ่าย: ${baht(m.expense)} บ.`}
                     />
                   </div>
-                  <span className="text-xs text-slate-600 dark:text-slate-400 mt-2 font-bold">
+                  {/* จอแคบ: แสดงชื่อเดือนเว้นเดือน ไม่ให้ชนกัน */}
+                  <span className={`text-xs text-slate-600 dark:text-slate-400 mt-2 font-bold whitespace-nowrap ${idx % 2 ? '' : 'invisible sm:visible'}`}>
                     {m.shortName}
                   </span>
                 </div>
@@ -1381,7 +1382,7 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <span className="text-xs font-semibold px-3 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {recentDocuments.length} รายการ
             </span>
 
@@ -1436,7 +1437,7 @@ export default function Dashboard() {
               >
                 <span>ค้างรับ (AR)</span>
                 {arInvoicesCount > 0 && (
-                  <span className={`px-1.5 py-0.2 rounded-full text-xs font-black ${recentDocTab === 'receivables' ? 'bg-white text-amber-800 dark:bg-slate-900' : 'bg-amber-200 text-amber-900'
+                  <span className={`px-1.5 py-0.2 rounded-full text-xs font-black ${recentDocTab === 'receivables' ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-amber-200 text-amber-900 dark:bg-amber-950'
                     }`}>
                     {arInvoicesCount}
                   </span>
@@ -1483,7 +1484,7 @@ export default function Dashboard() {
 
               {/* Row Limit Selector (เลือกจำนวนบรรทัดที่ต้องการแสดง) */}
               {recentDocuments.length > 5 && (
-                <div className="flex items-center gap-1.5 text-sm shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 text-sm sm:shrink-0">
                   <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs">แสดง:</span>
                   {[
                     { id: '5', label: '5 รายการ' },
@@ -1522,9 +1523,9 @@ export default function Dashboard() {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className={`rounded-lg px-2 py-0.5 text-sm font-black shrink-0 ${doc.type === 'INV' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
-                          doc.type === 'EXP' ? 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800' :
-                            doc.type === 'PO' ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800' : 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                        <span className={`text-sm font-black shrink-0 ${doc.type === 'INV' ? 'text-emerald-800 dark:text-emerald-300' :
+                          doc.type === 'EXP' ? 'text-blue-800 dark:text-blue-300' :
+                            doc.type === 'PO' ? 'text-amber-800 dark:text-amber-300' : 'text-rose-800 dark:text-rose-300'
                           }`}>
                           {doc.type}
                         </span>
@@ -1642,7 +1643,7 @@ export default function Dashboard() {
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               {filteredApList.length > 5 && (
-                <div className="flex items-center gap-1 text-sm">
+                <div className="flex flex-wrap items-center gap-1 text-sm">
                   <span className="text-slate-500 font-semibold text-xs dark:text-slate-400">แสดง:</span>
                   {[
                     { id: '5', label: '5 รายการ' },

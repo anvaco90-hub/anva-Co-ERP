@@ -218,7 +218,7 @@ export default function SalesDocDetailPage({ docType }) {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-xl font-black text-slate-900 dark:text-white">{docNo(docType, doc)}</h1>
               <StatusBadge group={statusGroup(st)} label={st} />
-              {cashSale && <span className="rounded border border-sky-300 px-1.5 py-0.5 text-xs font-bold text-sky-700 dark:border-sky-700 dark:text-sky-300">ขายเงินสด</span>}
+              {cashSale && <span className="text-xs font-bold text-sky-700 dark:text-sky-300">ขายเงินสด</span>}
             </div>
             {st === 'ยกเลิก' && doc.cancel_reason && <p className="mt-1 text-sm text-rose-600">เหตุผลที่ยกเลิก: {doc.cancel_reason}</p>}
           </div>
@@ -246,7 +246,7 @@ export default function SalesDocDetailPage({ docType }) {
           {chain.quotation ? (
             <ChainChip to={`/quotations/${chain.quotation.id}`} label={chain.quotation.quotation_no} />
           ) : (
-            <span className="rounded border border-slate-300 dark:border-slate-700 px-1.5 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">ออกตรง</span>
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">ออกตรง</span>
           )}
         </ChainGroup>
         {chain.billings.length > 0 && (
@@ -279,7 +279,7 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">ข้อมูลลูกค้าและโครงการที่เกี่ยวข้อง</h2>
             {displaySaleType && (
-              <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {saleTypeLabel(displaySaleType)}
               </span>
             )}
@@ -292,7 +292,7 @@ export default function SalesDocDetailPage({ docType }) {
               </span>
             )}
             {doc.is_opening_balance && (
-              <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="text-xs font-bold text-purple-700">
                 ยอดยกมา (Opening Balance)
               </span>
             )}
@@ -415,7 +415,7 @@ export default function SalesDocDetailPage({ docType }) {
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {qt && (
-              <span className="rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-xs font-semibold text-sky-800 dark:text-sky-300">
+              <span className="text-xs font-semibold text-sky-800 dark:text-sky-300">
                 {isMultiInstallment
                   ? `งวดที่ ${blDoc?.installment_seq || 1}: ${currentInstallment?.label || 'ตามงวดสัญญา'} · ${qt.quotation_no}`
                   : `วางบิลเต็มจำนวน · ${qt.quotation_no}`}
