@@ -26,6 +26,7 @@ import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
 import { createExpense, payExpense, fetchChartAccounts, savePaymentSchedule } from '../../lib/expensesApi'
+import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { REMINDER_CHANNELS, validatePaymentSchedule } from '../../lib/paymentReminders'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
@@ -268,6 +269,12 @@ export default function ExpenseFormModal({
           ? 'หัวหน้างานโครงการ (Project Manager)'
           : advancePayerName.trim()
         : null
+
+      // paid on save: ask before anything is written
+      if (!isCreditAp && !(await confirmWhtPayment({
+        whtAmount: totals.whtAmount, payDate: expenseDate, docNos: [referenceNo], contactId: selectedVendor?.contactId || null,
+        name: selectedVendor?.vendor_name || vendorNameCustom.trim(), taxId: selectedVendor?.tax_id,
+      }))) return
 
       const typedVendor = !vendorId && vendorNameCustom.trim() ? await ensureVendorByName(vendorNameCustom) : null
       const resolvedVendorId = selectedVendor

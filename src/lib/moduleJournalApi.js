@@ -6,6 +6,7 @@ import { errorMessage } from './permissions'
 import { isRpcMissing } from './rpcErrors'
 import { baht } from './projects'
 import { entriesTotal } from './moduleJournal'
+import { confirmWhtEntries } from './whtDuplicateCheck'
 
 // paged and checked: a failed or cut-short read must not look like "not posted yet" (audit G5)
 async function readPostedKeys(like) {
@@ -26,6 +27,9 @@ export async function postModuleJvs(prefix, entries, what) {
   // re-read here, not from the page state: posting replaces every JV under prefix
   const { keys, error: readError } = await readPostedKeys(prefix)
   if (readError) { toast(`ตรวจสถานะการลงบัญชีไม่สำเร็จ จึงยังไม่ลงบัญชี: ${errorMessage(readError)}`, 'error'); return false }
+  try {
+    if (!(await confirmWhtEntries(entries))) return false
+  } catch (e) { toast(errorMessage(e), 'error'); return false }
   const replaced = keys.size ? ` สมุดรายวันเดิม ${keys.size} รายการจะถูกแทนที่` : ''
   const ok = await confirmDialog(`ลงบัญชี${what} ${entries.length} รายการ ยอดรวม ${baht(entriesTotal(entries))}?${replaced || ' (ถ้าเคยลงแล้วจะแทนที่ของเดิม)'}`, { danger: Boolean(keys.size) })
   if (!ok) return false

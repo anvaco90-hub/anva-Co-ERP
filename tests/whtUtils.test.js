@@ -5,7 +5,7 @@ import {
   computeWhtAmount,
   computeWhtLineItem,
   computeWhtDocumentSummary,
-  findPaidWhtDuplicates,
+  findWhtDuplicates,
 } from '../src/lib/whtUtils.js'
 
 test('resolveWhtTaxType maps juristic to WHT_53 and natural person to WHT_3', () => {
@@ -84,13 +84,13 @@ test('the filed date filter uses the Thai calendar day, not the UTC one', async 
   assert.equal(matchesWhtFilingFilter(row, 'ALL', { filedFrom: '2026-12-15', filedTo: '2026-12-15' }), true)
 })
 
-test('findPaidWhtDuplicates finds system payments that a manual document would count twice', () => {
-  const head = { contact_id: 'c1', recipient_tax_id: '1111111111111', recipient_name: 'ร้าน ก', tax_month: 12, tax_year: 2026, vendor_tax_invoice_no: null }
+test('findWhtDuplicates finds documents that a manual document would count twice', () => {
+  const head = { contact_id: 'c1', recipient_tax_id: '1111111111111', recipient_name: 'ร้าน ก', tax_month: 12, tax_year: 2026, refs: [null] }
   const paid = {
     document_no: 'WT-1', source_doc_no: 'EXP2026120036 (PV2026120051)', journal_entry_id: 'j1', contact_id: 'c1',
     tax_month: 12, tax_year: 2026, base_amount: 100, wht_amount: 3, status: 'รอยื่นภาษี',
   }
-  const nos = (rows, h = head) => findPaidWhtDuplicates(rows, h).map((d) => d.document_no)
+  const nos = (rows, h = head, origin) => findWhtDuplicates(rows, h, origin).map((d) => d.document_no)
 
   assert.deepEqual(nos([paid]), ['WT-1'])
   assert.deepEqual(nos([{ ...paid, contact_id: null, recipient_tax_id: '1-1111-11111-11-1' }]), ['WT-1'], 'tax id')
@@ -98,15 +98,21 @@ test('findPaidWhtDuplicates finds system payments that a manual document would c
   assert.deepEqual(nos([{ ...paid, contact_id: null, recipient_tax_id: '2222222222222', recipient_name: 'ร้าน ก' }]), [], 'other tax id')
   assert.deepEqual(nos([{ ...paid, contact_id: null }]), [], 'unknown payee')
   assert.deepEqual(nos([{ ...paid, status: 'ยกเลิก' }]), [], 'cancelled')
-  assert.deepEqual(nos([{ ...paid, journal_entry_id: null }]), [], 'manual document')
+  const manual = { ...paid, document_no: 'WT-2', source_doc_no: null, journal_entry_id: null, vendor_tax_invoice_no: 'EXP2026120036, PO2026-0054' }
+  assert.deepEqual(nos([paid, manual]), ['WT-1', 'WT-2'], 'manual documents count too')
+  assert.deepEqual(nos([paid, manual], head, 'manual'), ['WT-2'], 'a payment is compared with manual documents only')
+  assert.deepEqual(nos([paid, manual], { ...head, document_no: 'WT-2' }), ['WT-1'], 'not a duplicate of itself')
   assert.deepEqual(nos([{ ...paid, tax_month: 11 }]), [], 'other month')
 
-  const withRef = (ref) => ({ ...head, vendor_tax_invoice_no: ref })
+  const withRef = (ref) => ({ ...head, refs: [ref] })
   assert.deepEqual(nos([{ ...paid, tax_month: 11 }], withRef('exp2026120036')), ['WT-1'], 'reference in another month')
   assert.deepEqual(nos([{ ...paid, tax_month: 11 }], withRef('PV2026120051')), ['WT-1'], 'payment number')
   assert.deepEqual(nos([{ ...paid, tax_month: 11 }], withRef('EXP')), [], 'part of a number')
 
-  const [doc] = findPaidWhtDuplicates([paid, { ...paid, base_amount: 50.5, wht_amount: 1.52 }], head)
+  assert.deepEqual(nos([{ ...manual, tax_month: 11 }], withRef('PO2026-0054')), ['WT-2'], 'number typed in a manual document')
+  assert.deepEqual(nos([{ ...manual, tax_month: 11, vendor_tax_invoice_no: '-' }], withRef('-')), [], 'a dash is not a number')
+
+  const [doc] = findWhtDuplicates([paid, { ...paid, base_amount: 50.5, wht_amount: 1.52 }], head)
   assert.equal(doc.base, 150.5)
   assert.equal(doc.wht, 4.52)
 })

@@ -4,6 +4,7 @@ import CurrencyInput from '../CurrencyInput'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payExpense, previewPaymentWht } from '../../lib/expensesApi'
 import { ACCEPT_ALL, MAX_SIZE, discardFile, uploadPaymentSlip } from '../../lib/files'
+import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import Modal from '../common/Modal'
@@ -86,6 +87,10 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
     setBusy(true)
     setError('')
     try {
+      const go = await confirmWhtPayment({
+        whtAmount: wht, payDate, docNos: [expense.expense_no], vendorId: expense.vendor_id, contactId: expense.contact_id,
+      })
+      if (!go) return setBusy(false)
       await payExpense({
         expenseId: expense.id,
         amount: amt,

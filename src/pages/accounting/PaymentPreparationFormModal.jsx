@@ -6,6 +6,7 @@ import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payPaymentPreparation, fetchChartAccounts } from '../../lib/expensesApi'
+import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import WhtRateInput from '../../components/WhtRateInput'
@@ -400,6 +401,10 @@ export default function PaymentPreparationFormModal({
     setSaving(true)
     setShowSaveMenu(false)
     try {
+      if (recordPaymentNow && !(await confirmWhtPayment({
+        whtAmount: totals.totalWht, payDate: paymentDate || payDate, docNos: items.map((r) => r.expense?.expense_no),
+        vendorId, name: vendorName.trim(), taxId: vendorTaxId.trim(),
+      }))) return
       const finalPayNo = payNo.trim() || generatePayDocNo(payDate)
       const approvers = approversText
         .split(',')

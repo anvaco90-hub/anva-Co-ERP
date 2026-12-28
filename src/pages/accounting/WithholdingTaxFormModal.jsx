@@ -3,8 +3,8 @@ import { confirmDanger, confirmDialog } from '../../lib/confirmDialog'
 import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { localToday } from '../../lib/dates'
-import { supabase, fetchAll } from '../../lib/supabase'
-import { formatThaiDate } from '../../lib/accounting'
+import { supabase } from '../../lib/supabase'
+import { confirmWhtDocument } from '../../lib/whtDuplicateCheck'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -18,7 +18,6 @@ import {
   resolveWhtTaxType,
   computeWhtDocumentSummary,
   buildWhtTaxRows,
-  findPaidWhtDuplicates,
   WHT_FORMS,
 } from '../../lib/whtUtils'
 import { toEditRow, describeWhtChanges, mergeEditedRows, BOOKS_NOTE } from '../../lib/whtEdit'
@@ -262,6 +261,8 @@ export default function WithholdingTaxFormModal({
 
   const printRows = (rows) => onPrint?.(rows.map((r) => resolveWhtRow(r)), includeESignature)
 
+  const duplicateHead = (row) => ({ ...row, refs: [row.vendor_tax_invoice_no, row.source_doc_no] })
+
   // returns false when nothing was saved and the form stays open
   const saveEdit = async (rows) => {
     const original = editRows.map(toEditRow)
@@ -270,6 +271,7 @@ export default function WithholdingTaxFormModal({
       setFormError('ยังไม่มีการแก้ไข')
       return false
     }
+    if (!(await confirmWhtDocument(duplicateHead(rows[0]), duplicateHead(original[0])))) return false
     const warn = books && original[0].journal_entry_id
     const ok = await confirmDialog(
       `${changes.join('\n')}${warn ? `\n\nเอกสารนี้ลงบัญชีแล้ว ${BOOKS_NOTE} ยอดภาษีอาจไม่ตรงกับบัญชี` : ''}`,
@@ -282,32 +284,6 @@ export default function WithholdingTaxFormModal({
     if (error) throw error
     if (!data?.length) throw new Error('บันทึกไม่สำเร็จ: ไม่มีสิทธิ์แก้ไข')
     return true
-  }
-
-  // a payment from a PO, an expense or a preparation already made its own document; false = the user stops here
-  const confirmNoDuplicate = async (head) => {
-    const paidRows = () => supabase
-      .from('tax_records')
-      .select('id, document_no, source_doc_no, document_date, tax_month, tax_year, contact_id, recipient_tax_id, recipient_name, party_name, base_amount, wht_amount, status, journal_entry_id')
-      .like('tax_type', 'WHT%')
-      .not('journal_entry_id', 'is', null)
-      .neq('status', 'ยกเลิก')
-    const ref = head.vendor_tax_invoice_no
-    const [month, byRef] = await Promise.all([
-      fetchAll(() => paidRows().eq('tax_year', head.tax_year).eq('tax_month', head.tax_month)),
-      ref ? fetchAll(() => paidRows().ilike('source_doc_no', `%${ref.replace(/[\\%_]/g, '\\$&')}%`)) : { data: [], error: null },
-    ])
-    if (month.error || byRef.error) throw new Error('ตรวจเอกสารซ้ำไม่สำเร็จ ยังไม่ได้บันทึก กรุณาลองใหม่')
-    const rows = [...new Map([...month.data, ...byRef.data].map((r) => [r.id, r])).values()]
-    const found = findPaidWhtDuplicates(rows, head)
-    if (!found.length) return true
-    const lines = found.slice(0, 5).map((d) =>
-      `• ${d.document_no}${d.source_doc_no ? ` จาก ${d.source_doc_no}` : ''} วันที่ ${formatThaiDate(d.document_date)} ฐาน ${baht(d.base)} ภาษี ${baht(d.wht)}`)
-    if (found.length > 5) lines.push(`และอีก ${found.length - 5} ใบ`)
-    return confirmDialog(
-      `ระบบออกเอกสารหัก ณ ที่จ่ายจากการจ่ายเงินไว้แล้ว:\n${lines.join('\n')}\n\nถ้าเป็นการจ่ายครั้งเดียวกัน ภาษีจะถูกนับซ้ำ`,
-      { title: 'อาจซ้ำกับที่จ่ายผ่านระบบแล้ว', confirmLabel: 'สร้างต่อ', cancelLabel: 'กลับไปตรวจสอบ', danger: true }
-    )
   }
 
   const handleSave = async (mode = 'close') => {
@@ -346,7 +322,7 @@ export default function WithholdingTaxFormModal({
       // shortcut: a number is used up when the insert after it fails; save through one RPC if gaps matter
       let finalDocNo = docNo
       if (!editRows) {
-        if (!(await confirmNoDuplicate(buildRows(docNo)[0]))) return
+        if (!(await confirmWhtDocument(duplicateHead(buildRows(docNo)[0])))) return
         const { data, error: noErr } = await supabase.rpc('next_wht_doc_no', { p_date: docDate })
         if (noErr) throw noErr
         finalDocNo = data

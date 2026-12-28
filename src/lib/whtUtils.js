@@ -216,15 +216,21 @@ export function whtFormFromParams(params) {
   return WHT_FORMS.some((f) => f.id === form) ? form : 'ALL'
 }
 
+/** Document numbers inside typed or stored reference texts; a word without a digit is not a number. */
+export function whtRefTokens(refs = []) {
+  return refs.flatMap((r) => String(r || '').toUpperCase().split(/[\s(),]+/)).filter((t) => /\d/.test(t))
+}
+
 /**
- * System payments that may already cover a new manual document: same payee in the same tax month, or a source
- * number equal to the typed reference in any month. Only rows with a journal come from a payment in the system.
- * Lines of one document are added up.
+ * Documents that may cover the same payment as `head`: same payee in the same tax month, or a shared document
+ * number in any month. `head` holds tax_records columns plus `refs` (texts with document numbers).
+ * Only rows with a journal come from a payment in the system; `origin` 'manual' leaves those out.
+ * Lines of one document are added up; the document itself (same document_no) is skipped.
  */
-export function findPaidWhtDuplicates(rows = [], head = {}) {
+export function findWhtDuplicates(rows = [], head = {}, origin = 'all') {
   const taxId = normalizeTaxId(head.recipient_tax_id)
   const name = normalizeName(head.recipient_name)
-  const ref = String(head.vendor_tax_invoice_no || '').trim().toUpperCase()
+  const refs = new Set(whtRefTokens(head.refs))
   const samePayee = (r) => {
     if (r.contact_id && r.contact_id === head.contact_id) return true
     const rowTaxId = normalizeTaxId(r.recipient_tax_id)
@@ -234,11 +240,15 @@ export function findPaidWhtDuplicates(rows = [], head = {}) {
   }
   const docs = new Map()
   for (const r of rows) {
-    if (!r.journal_entry_id || r.status === 'ยกเลิก') continue
+    const manual = !r.journal_entry_id
+    if (r.status === 'ยกเลิก' || (origin === 'manual' && !manual)) continue
+    if (head.document_no && r.document_no === head.document_no) continue
     const sameMonth = Number(r.tax_month) === Number(head.tax_month) && Number(r.tax_year) === Number(head.tax_year)
-    const sameRef = Boolean(ref) && String(r.source_doc_no || '').toUpperCase().split(/[\s()]+/).includes(ref)
+    const sameRef = whtRefTokens([r.source_doc_no, r.vendor_tax_invoice_no]).some((t) => refs.has(t))
     if (!sameRef && !(sameMonth && samePayee(r))) continue
-    const doc = docs.get(r.document_no) || { document_no: r.document_no, source_doc_no: r.source_doc_no, document_date: r.document_date, base: 0, wht: 0 }
+    const doc = docs.get(r.document_no) || {
+      document_no: r.document_no, source_doc_no: r.source_doc_no, ref: r.vendor_tax_invoice_no, manual, document_date: r.document_date, base: 0, wht: 0,
+    }
     doc.base = round2(doc.base + Number(r.base_amount || 0))
     doc.wht = round2(doc.wht + Number(r.wht_amount || 0))
     docs.set(r.document_no, doc)

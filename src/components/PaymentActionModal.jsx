@@ -5,6 +5,7 @@ import { localToday } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
 import { uploadFile } from '../lib/files'
+import { confirmWhtPayment } from '../lib/whtDuplicateCheck'
 import {
   computePoPaymentAccountingPlan,
   detectWhtFormType,
@@ -318,6 +319,12 @@ export default function PaymentActionModal({
     setSaving(true)
     setError('')
     try {
+      const go = await confirmWhtPayment({
+        whtAmount: accountingPlan.whtForThisPayment, payDate: payDate || localToday(), docNos: [docNo],
+        vendorId: vendorId || poPayCtx.vendorId || null, contactId,
+        name: poPayCtx.vendorName || contactName, taxId: poPayCtx.vendorTaxId || vendorTaxId,
+      })
+      if (!go) return
       const uploadedAttachmentUrl = await uploadAttachment()
       const effectiveStage = computePayStage({ remainingAfter, alreadyPaid, paymentStage })
       // the WHT record needs a payee: resolve (or create) the vendor's contact here, as the old WHT writer did; the RPC refuses a WHT payment without one

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Button from '../../components/common/Button'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payPaymentPreparation } from '../../lib/expensesApi'
+import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
@@ -41,6 +42,11 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
     setBusy(true)
     setError('')
     try {
+      const go = await confirmWhtPayment({
+        whtAmount: doc.total_wht, payDate, docNos: [doc.pay_no], expenseIds: items.map((it) => it.expense_id).filter(Boolean),
+        vendorId: doc.vendor_id, name: doc.recipient_name, taxId: doc.vendor_tax_id,
+      })
+      if (!go) return setBusy(false)
       await payPaymentPreparation({
         id: doc.id,
         payDate,

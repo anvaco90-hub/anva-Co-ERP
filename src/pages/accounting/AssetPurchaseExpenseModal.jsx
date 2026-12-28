@@ -17,6 +17,7 @@ import {
   detectWhtFormType,
 } from '../../lib/expenseFormUtils'
 import { createExpense, payExpense, cancelExpense } from '../../lib/expensesApi'
+import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { toast } from '../../lib/toast'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -269,6 +270,11 @@ export default function AssetPurchaseExpenseModal({
         DEFAULT_ASSET_CATEGORIES[0]
 
       const resolvedVendorObj = vendors.find((v) => v.id === vendorId)
+      // paid on save: ask before anything is written
+      if (recordPaymentNow && !(await confirmWhtPayment({
+        whtAmount: totals.whtAmount, payDate: paymentDate || expenseDate, docNos: [refDocNo], contactId: resolvedVendorObj?.contactId || null,
+        name: resolvedVendorObj?.vendor_name || vendorName.trim(), taxId: resolvedVendorObj?.tax_id,
+      }))) return
       const legacyVendorId = resolvedVendorObj
         ? await ensureLegacyVendorId(resolvedVendorObj)
         : null
