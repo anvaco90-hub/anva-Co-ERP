@@ -335,10 +335,20 @@ export default function PODetail() {
   }
 
   async function cancelPo() {
-    if (await showCancelBlockers({ type: 'PO', id, docNo: po.po_no })) return load()
+    const blocked = await showCancelBlockers({ type: 'PO', id, docNo: po.po_no })
+    if (blocked === 'cancelled') return afterCancelled()
+    if (blocked) return load()
     setCancelReason('')
     setError('')
     setShowCancelModal(true)
+  }
+
+  function afterCancelled() {
+    setError('')
+    setDone('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว (สถานะเปลี่ยนเป็นยกเลิก และปลดล็อค PR ให้ใช้งานได้ต่อ)')
+    setShowCancelModal(false)
+    load()
+    window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
   }
 
   async function handleConfirmCancelPo() {
@@ -354,15 +364,11 @@ export default function PODetail() {
         p_reason: cancelReason.trim(),
       })
       if (rpcErr) throw rpcErr
-
-      setDone('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว (สถานะเปลี่ยนเป็นยกเลิก และปลดล็อค PR ให้ใช้งานได้ต่อ)')
-      setShowCancelModal(false)
-      load()
-      window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
+      afterCancelled()
     } catch (err) {
       console.error('Cancel PO failed:', err)
       setError(rpcErrorText(err))
-      await showCancelBlockers({ type: 'PO', id, docNo: po.po_no, error: err })
+      if (await showCancelBlockers({ type: 'PO', id, docNo: po.po_no, error: err, reason: cancelReason }) === 'cancelled') afterCancelled()
     } finally {
       setCancelling(false)
     }

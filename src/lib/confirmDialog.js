@@ -25,6 +25,15 @@ export function promptDialog(message, { title = 'ระบุข้อมูล'
   })
 }
 
+let chainCount = 0
+/** The "cancel together with its blockers" window; props as in CancelChainDialog. @returns {Promise<boolean>} true = cancelled. */
+export function cancelChainDialog(chain) {
+  return new Promise((resolve) => {
+    if (!listener) return resolve(false)
+    listener({ chain, key: ++chainCount, resolve })
+  })
+}
+
 /** Destructive actions (delete, cancel, deactivate): red confirm button. */
 export const confirmDanger = (message, opts = {}) => confirmDialog(message, { danger: true, ...opts })
 

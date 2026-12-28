@@ -56,6 +56,9 @@ union all select '1 migration', '227 payroll pay types', (to_regprocedure('publi
 union all select '1 migration', '228 company name spelling', (not exists (select 1 from public.company_profile where name like '%แอนวา%'))::text
 union all select '1 migration', '229 PO payment slips', exists (select 1 from pg_proc where proname = 'pay_po_ap' and prosrc like '%po-slip-229%')::text
 union all select '1 migration', '230 reimbursement slip reference', exists (select 1 from pg_proc where proname = 'reimburse_expense_advance' and prosrc like '%reimburse-slip-230%')::text
+union all select '1 migration', '231 cancel together with blockers', exists (select 1 from pg_proc where proname = 'cancel_with_blockers')::text
+union all select '1 migration', '232 PO keeps item_id', (select count(*) = 2 from pg_proc where proname in ('create_purchase_order', 'update_purchase_order') and prosrc like '%po-item-232%')::text
+union all select '1 migration', '233 PR keeps item_id', (select count(*) = 2 from pg_proc where proname in ('create_purchase_requisition', 'update_purchase_requisition') and prosrc like '%pr-item-233%')::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

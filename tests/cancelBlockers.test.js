@@ -1,71 +1,104 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { subscribeConfirm } from '../src/lib/confirmDialog.js'
-import { findCancelBlockers, showCancelBlockers } from '../src/lib/cancelBlockers.js'
+import { canCancelTogether, fetchCancelPlan, showBulkCancelBlockers, showCancelBlockers, toggleTicked } from '../src/lib/cancelBlockers.js'
 import { documentPath } from '../src/lib/documentLinks.js'
 
-// every filter returns the table's rows; `links` answers document_links
-const fakeClient = ({ links = [], tables = {}, error = null } = {}) => ({
-  rpc: async () => ({ data: links, error }),
-  from: (table) => {
-    const res = { data: tables[table] || [], error }
-    const q = new Proxy({}, { get: (_, k) => (k === 'then' ? (ok, no) => Promise.resolve(res).then(ok, no) : () => q) })
-    return q
-  },
-})
+const PO = { type: 'PO', id: 'p1', no: 'PO-1', status: 'open', parent: null, locked: false }
+const PV = { type: 'PV', id: 'v1', no: 'PV-1', status: 'active', parent: 'p1', locked: false, po_id: 'p1', amount: 1070 }
+const PAY = { type: 'PAY', id: 'y1', no: 'PAY-1', status: 'โอนจ่ายแล้ว', parent: null, locked: false, note: 'บิลอื่น' }
+const WT = { type: 'WT', id: 'w1', no: 'WT-1', status: 'ยื่นภาษีแล้ว', parent: 'y1', locked: true, month: 12, year: 2026 }
 
-test('PR: only live POs block, each with a link to its page', async () => {
-  const links = [
-    { doc_type: 'PO', doc_id: 'p1', doc_no: 'PO-1', status: 'open' },
-    { doc_type: 'PO', doc_id: 'p2', doc_no: 'PO-2', status: 'cancelled' },
-  ]
-  assert.deepEqual(await findCancelBlockers({ type: 'PR', id: 'x' }, fakeClient({ links })),
-    [{ text: 'ใบสั่งซื้อ PO-1 (รอรับของ)', to: '/purchasing/po/p1' }])
-})
-
-test('PO: payments and a filed month block; a goods receipt does not', async () => {
-  const items = await findCancelBlockers({ type: 'PO', id: 'p1' }, fakeClient({
-    links: [{ doc_type: 'GR', doc_no: 'RI-1' }, { doc_type: 'PV', doc_no: 'PV-1', status: 'active' }, { doc_type: 'AP', doc_no: 'AP-1' }],
-    tables: { purchase_orders: [{ po_no: 'PO-1', tax_filing_month: '2026-11' }] },
-  }))
-  assert.deepEqual(items.map((i) => i.to), ['/purchasing/po/p1?tab=receiving', '/accounting/po-tax-filing?view=all&q=PO-1'])
-})
-
-test('EXP: filed WHT comes before the PAY that must be cancelled after it', async () => {
-  const items = await findCancelBlockers({ type: 'EXP', id: 'e1' }, fakeClient({
-    links: [{ doc_type: 'PV', doc_no: 'PV-1' }, { doc_type: 'PAY', doc_no: 'PAY-1', status: 'โอนจ่ายแล้ว' }, { doc_type: 'ASSET', doc_no: 'AS-1' }],
-    tables: {
-      expenses: [{ po_id: null }],
-      payment_transactions: [{ journal_entry_id: 'j1' }],
-      tax_records: [{ document_no: 'WT-1', tax_month: 12, tax_year: 2026 }],
+// `plan(args)` answers cancel_plan; every call is kept in `calls`
+const fakeClient = (plan, { runError = null } = {}) => {
+  const calls = []
+  return {
+    calls,
+    rpc: async (name, args) => {
+      calls.push([name, args])
+      return name === 'cancel_plan' ? { data: plan(args), error: null } : { data: null, error: runError }
     },
-  }))
-  assert.deepEqual(items.map((i) => i.to), ['/expenses/withholding-tax?year=2026&month=12&q=WT-1', '/expenses/payment-prep?q=PAY-1'])
+  }
+}
+// answers the window as a user would; returns what was shown
+const withWindow = async (answer, run) => {
+  const shown = []
+  const off = subscribeConfirm(async (r) => { shown.push(r.chain); r.resolve(await answer(r.chain)) })
+  try { return [await run(), shown] } finally { off() }
+}
+
+test('plan rows become lines with a link, the amount and the parent', async () => {
+  const { items } = await fetchCancelPlan({ type: 'PR', ids: ['x'] }, fakeClient(() => ({ rows: [PO, PV, PAY, WT,
+    { type: 'POTAX', id: 'tax:p1', no: 'PO-1', status: '2026-11', parent: 'p1', locked: true }] })))
+  assert.deepEqual(items.map((i) => i.to), ['/purchasing/po/p1', '/purchasing/po/p1?tab=receiving', '/expenses/payment-prep?q=PAY-1',
+    '/expenses/withholding-tax?year=2026&month=12&q=WT-1', '/accounting/po-tax-filing?view=all&q=PO-1'])
+  assert.equal(items[0].text, 'ใบสั่งซื้อ PO-1 (รอรับของ)')
+  assert.equal(items[1].note, 'ยอด 1,070.00 บาท')
+  assert.equal(items[1].parentId, 'p1')
 })
 
-test('EXP: an asset is listed only when the refusal names it', async () => {
-  const client = fakeClient({ links: [{ doc_type: 'ASSET', doc_no: 'AS-1', status: 'in_use' }], tables: { expenses: [{ po_id: null }] } })
-  const at = async (message) => (await findCancelBlockers({ type: 'EXP', id: 'e1', error: { message } }, client)).map((i) => i.to)
-  assert.deepEqual(await at('สินทรัพย์ AS-1 (งวด DEP-9) ลงค่าเสื่อมราคาแล้ว'), ['/expenses/assets?tab=depreciation'])
-  assert.deepEqual(await at('สินทรัพย์ AS-1 จำหน่ายและลงบัญชีแล้ว'), ['/expenses/assets?q=AS-1'])
-  assert.deepEqual(await at('ไม่มีสิทธิ์'), [])
+test('a locked document or a refusal means nothing can be cancelled from the window', () => {
+  assert.equal(canCancelTogether({ items: [{ locked: false }], refusal: '' }), true)
+  assert.equal(canCancelTogether({ items: [{ locked: false }, { locked: true }], refusal: '' }), false)
+  assert.equal(canCancelTogether({ items: [{ locked: false }], refusal: 'ของถูกเบิกไปแล้ว' }), false)
 })
 
-test('EXP of a purchase order points at the order', async () => {
-  const client = fakeClient({ tables: { expenses: [{ po_id: 'p1', purchase_orders: { po_no: 'PO-1', status: 'received' } }] } })
-  assert.equal((await findCancelBlockers({ type: 'EXP', id: 'e1' }, client))[0].to, '/purchasing/po/p1')
+test('ticking takes the blockers along; unticking a blocker unticks what needs it', () => {
+  const items = [{ id: 'po', parentId: null }, { id: 'pv1', parentId: 'po' }, { id: 'pv2', parentId: 'po' }]
+  const all = toggleTicked(items, new Set(), 'po')
+  assert.deepEqual([...all].sort(), ['po', 'pv1', 'pv2'])
+  assert.deepEqual([...toggleTicked(items, all, 'pv1')], ['pv2'])
 })
 
-test('nothing found or a failed lookup shows no window', async () => {
-  let shown = 0
-  const off = subscribeConfirm((r) => { shown++; r.resolve(false) })
-  assert.equal(await showCancelBlockers({ type: 'PAY', id: 'x' }, fakeClient()), false)
-  assert.equal(await showCancelBlockers({ type: 'PR', id: 'x' }, fakeClient({ error: new Error('down') })), false)
-  assert.equal(shown, 0)
-  const links = [{ doc_type: 'PO', doc_id: 'p1', doc_no: 'PO-1', status: 'open' }]
-  assert.equal(await showCancelBlockers({ type: 'PR', id: 'x', docNo: 'PR-1' }, fakeClient({ links })), true)
-  assert.equal(shown, 1)
-  off()
+test('confirming sends the ticked documents and the reason; the result says cancelled', async () => {
+  const client = fakeClient(() => ({ rows: [PO, PV] }))
+  const [result] = await withWindow(async (c) => { await c.onConfirm('ผิดร้าน', ['p1', 'v1']); return true },
+    () => showCancelBlockers({ type: 'PR', id: 'x', docNo: 'PR-1' }, client))
+  assert.equal(result, 'cancelled')
+  assert.deepEqual(client.calls[1], ['cancel_with_blockers', { p_type: 'PR', p_ids: ['x'], p_reason: 'ผิดร้าน', p_ticked: ['p1', 'v1'], p_status: null }])
+})
+
+test('going back to unpaid keeps its status, so the expense itself is not cancelled', async () => {
+  const client = fakeClient(() => ({ rows: [PAY] }))
+  await withWindow(async (c) => { await c.onConfirm('r', ['y1']); return true },
+    () => showCancelBlockers({ type: 'EXP', id: 'e1', status: 'รอชำระเงิน' }, client))
+  assert.deepEqual(client.calls.map(([, a]) => a.p_status), ['รอชำระเงิน', 'รอชำระเงิน'])
+})
+
+test('a refused run throws to the window; closing it is not a cancel', async () => {
+  const client = fakeClient(() => ({ rows: [PAY] }), { runError: { message: 'มีเอกสารที่ยังไม่ได้เลือก' } })
+  const [result] = await withWindow(async (c) => { await assert.rejects(c.onConfirm('r', []), /ยังไม่ได้เลือก/); return false },
+    () => showCancelBlockers({ type: 'EXP', id: 'e1' }, client))
+  assert.equal(result, 'shown')
+})
+
+test('no window when nothing blocks, when the lookup fails, or when the page already shows the refusal', async () => {
+  const run = (plan, args = {}) => withWindow(async () => false, () => showCancelBlockers({ type: 'PO', id: 'x', ...args }, fakeClient(plan)))
+  assert.deepEqual(await run(() => ({ rows: [], refusal: null })), [false, []])
+  assert.deepEqual(await run(() => { throw new Error('down') }), [false, []])
+  assert.deepEqual(await run(() => ({ rows: [], refusal: 'ของถูกเบิก' }), { error: new Error('ของถูกเบิก') }), [false, []])
+  const [result, shown] = await run(() => ({ rows: [], refusal: 'ของถูกเบิก' }))
+  assert.equal(result, 'shown')
+  assert.equal(shown[0].canCancel, false)
+})
+
+test('bulk: a filed bill is reported and does not stop the others', async () => {
+  const client = fakeClient(({ p_ids }) => ({ rows: p_ids.includes('filed') ? [PAY, WT] : [PAY] }))
+  let failed = []
+  const [result, shown] = await withWindow(async (c) => { await c.onConfirm('r', ['y1']); return true },
+    () => showBulkCancelBlockers({ type: 'EXP', reason: 'r', onFailed: (r) => { failed = r },
+      rows: ['a', 'filed', 'b'].map((id) => ({ id, docNo: `EXP-${id}`, message: 'm' })) }, client))
+  assert.equal(result, true)
+  assert.deepEqual(failed.map((r) => r.id), ['filed'])
+  assert.equal(shown[0].subject, 'EXP-a, EXP-b')
+  assert.deepEqual(client.calls.at(-1)[1].p_ids, ['a', 'b'])
+})
+
+test('bulk: when none can be cancelled the window lists what to handle', async () => {
+  const [result, shown] = await withWindow(async () => false, () => showBulkCancelBlockers({ type: 'EXP', reason: 'r',
+    onFailed: () => assert.fail('listed in the window'), rows: [{ id: 'filed', docNo: 'EXP-1', message: 'm' }] }, fakeClient(() => ({ rows: [PAY, WT] }))))
+  assert.equal(result, false)
+  assert.equal(shown[0].canCancel, false)
 })
 
 test('documentPath: a payment opens the document it hangs on; types without a page have no link', () => {

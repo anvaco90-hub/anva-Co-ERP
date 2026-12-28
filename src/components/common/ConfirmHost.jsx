@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Button from './Button'
+import CancelChainDialog from './CancelChainDialog'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronUp, ExternalLink, X } from 'lucide-react'
 import { subscribeConfirm, splitSubject } from '../../lib/confirmDialog'
@@ -32,7 +33,7 @@ export default function ConfirmHost() {
   }), [])
 
   useEffect(() => {
-    if (!req) return undefined
+    if (!req || req.chain) return undefined // CancelChainDialog handles its own Escape
     const onKey = (e) => { if (e.key === 'Escape') close(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -45,6 +46,7 @@ export default function ConfirmHost() {
   }
 
   if (!req) return null
+  if (req.chain) return <CancelChainDialog key={req.key} {...req.chain} onClose={close} />
   const parts = splitSubject(req.message, req.subject)
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">

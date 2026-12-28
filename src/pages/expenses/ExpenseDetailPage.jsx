@@ -56,8 +56,11 @@ function FileList({ title, keys }) {
 }
 
 /** Reason prompt shared by "cancel EXP" and "cancel one payment" (CancelDocDialog is wired to sales docs only). */
-/** `target` ({ type, id, docNo }): the document being cancelled, to list what blocks it when the cancel is refused. */
-export function ReasonDialog({ title, target, onClose, onConfirm }) {
+/**
+ * `target` ({ type, id, docNo, status }): the document being cancelled, to list what blocks it when the cancel is refused.
+ * `onCancelled`: it was then cancelled together with its blockers.
+ */
+export function ReasonDialog({ title, target, onClose, onConfirm, onCancelled }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -69,7 +72,7 @@ export function ReasonDialog({ title, target, onClose, onConfirm }) {
     } catch (e) {
       setError(e.message)
       setBusy(false)
-      if (target) await showCancelBlockers({ ...target, error: e })
+      if (target && await showCancelBlockers({ ...target, error: e, reason: reason.trim() }) === 'cancelled') onCancelled()
     }
   }
   return (
@@ -433,6 +436,7 @@ export default function ExpenseDetailPage() {
             : `ยกเลิกเอกสาร ${e.expense_no}`}
           target={{ type: 'EXP', id, docNo: e.expense_no }}
           onClose={() => setCancelDocOpen(false)}
+          onCancelled={() => { setCancelDocOpen(false); load() }}
           onConfirm={async (reason) => { 
             await cancelExpenseDoc(e, hasPayments ? paidSoFar : 0, reason)
             setCancelDocOpen(false)
@@ -445,6 +449,7 @@ export default function ExpenseDetailPage() {
           title={`ยกเลิกการชำระเงิน ${cancelPayment.transaction_no || ''}`}
           target={{ type: 'PAYMENT', id: cancelPayment.id, docNo: cancelPayment.transaction_no }}
           onClose={() => setCancelPayment(null)}
+          onCancelled={() => { setCancelPayment(null); load() }}
           onConfirm={async (reason) => { await cancelExpensePayment(cancelPayment.id, reason); setCancelPayment(null); load() }}
         />
       )}

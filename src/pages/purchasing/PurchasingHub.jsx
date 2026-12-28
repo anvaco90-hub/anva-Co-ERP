@@ -439,7 +439,9 @@ export default function PurchasingHub() {
   // ยกเลิก PR (ได้เมื่อไม่มี PO หรือ PO ทุกใบยกเลิกแล้ว — ตรวจซ้ำใน cancel_purchase_requisition)
   const handleCancelPr = async (pr) => {
     setActiveDropdown(null)
-    if (await showCancelBlockers({ type: 'PR', id: pr.id, docNo: pr.pr_no })) return
+    const blocked = await showCancelBlockers({ type: 'PR', id: pr.id, docNo: pr.pr_no })
+    if (blocked === 'cancelled') afterChainCancel(pr.pr_no)
+    if (blocked) return
     const hasCancelledPo = (poByPrId[pr.id] || []).length > 0
     const reason = await promptDialog(
       hasCancelledPo
@@ -579,9 +581,17 @@ export default function PurchasingHub() {
     }
   }
 
+  const afterChainCancel = (docNo) => {
+    toast(`ยกเลิก ${docNo} แล้ว`, 'success')
+    loadData()
+    window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
+  }
+
   const openCancelPo = async (po) => {
     setActiveDropdown(null)
-    if (await showCancelBlockers({ type: 'PO', id: po.id, docNo: po.po_no })) return
+    const blocked = await showCancelBlockers({ type: 'PO', id: po.id, docNo: po.po_no })
+    if (blocked === 'cancelled') afterChainCancel(po.po_no)
+    if (blocked) return
     setPoToCancel(po)
     setCancelListReason('')
   }
@@ -605,7 +615,11 @@ export default function PurchasingHub() {
       window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
     } catch (err) {
       toast('ยกเลิกใบสั่งซื้อไม่สำเร็จ: ' + rpcErrorText(err))
-      await showCancelBlockers({ type: 'PO', id: poToCancel.id, docNo: poToCancel.po_no, error: err })
+      if (await showCancelBlockers({ type: 'PO', id: poToCancel.id, docNo: poToCancel.po_no, error: err, reason: cancelListReason }) === 'cancelled') {
+        setPoToCancel(null)
+        setCancelListReason('')
+        afterChainCancel(poToCancel.po_no)
+      }
     } finally {
       setCancellingList(false)
     }

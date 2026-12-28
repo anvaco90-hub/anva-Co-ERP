@@ -25,7 +25,7 @@ import AccountingDateFilter from '../../components/accounting/AccountingDateFilt
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import ReimburseExpenseModal from '../../components/expenses/ReimburseExpenseModal'
 import { ReasonDialog } from '../expenses/ExpenseDetailPage'
-import { findCancelBlockers, showBlockers } from '../../lib/cancelBlockers'
+import { showBulkCancelBlockers } from '../../lib/cancelBlockers'
 import { cancelExpenseDoc, createExpense, setExpenseStatus, withPayState } from '../../lib/expensesApi'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -318,25 +318,29 @@ export default function ExpensesPage() {
 
   // one reason for all; payments are reversed too; a doc the RPC refuses (e.g. in a PAY preparation) is reported and the rest go through
   const handleConfirmCancel = async (reason) => {
-    const failed = []
-    const blockers = [] // documents to handle first, across all refused rows
-    const blocked = new Set()
+    const refused = []
     for (const row of cancelTargets) {
       try {
         await cancelExpenseDoc(row, paidById[row.id], reason)
       } catch (err) {
-        const items = await findCancelBlockers({ type: 'EXP', id: row.id, error: err })
-        if (items.length) {
-          blocked.add(row.expense_no)
-          blockers.push(...items.map((i) => ({ ...i, text: cancelTargets.length > 1 ? `${row.expense_no}: ${i.text}` : i.text })))
-        } else failed.push(`${row.expense_no}: ${err.message}`)
+        refused.push({ id: row.id, docNo: row.expense_no, message: err.message })
       }
     }
     setCancelTargets(null)
     setSelectedIds([])
-    if (failed.length) toast(`ยกเลิกไม่สำเร็จ ${failed.length} รายการ — ${failed.join(' | ')}`, 'error')
-    if (blockers.length) showBlockers({ subject: [...blocked].join(', '), items: blockers })
-    if (!failed.length && !blocked.size) toast(`ยกเลิก ${cancelTargets.length} รายการแล้ว`, 'success')
+    const done = cancelTargets.length - refused.length
+    if (done) {
+      toast(`ยกเลิก ${done} รายการแล้ว`, 'success')
+      await loadData()
+    }
+    if (!refused.length) return
+    const cancelled = await showBulkCancelBlockers({
+      type: 'EXP',
+      rows: refused,
+      reason,
+      onFailed: (rows) => toast(`ยกเลิกไม่สำเร็จ ${rows.length} รายการ — ${rows.map((r) => `${r.docNo}: ${r.message}`).join(' | ')}`, 'error'),
+    })
+    if (cancelled) toast('ยกเลิกพร้อมเอกสารที่ติดอยู่แล้ว', 'success')
     await loadData()
   }
 
@@ -1211,9 +1215,10 @@ export default function ExpensesPage() {
 
       {revertTarget && (
         <ReasonDialog
-          target={{ type: 'EXP', id: revertTarget.row.id, docNo: revertTarget.row.expense_no }}
+          target={{ type: 'EXP', id: revertTarget.row.id, docNo: revertTarget.row.expense_no, status: revertTarget.status }}
           title={`${revertTarget.row.expense_no} → ${revertTarget.status}: ยกเลิกการจ่าย${revertTarget.status === 'รอคืนเงินสำรองจ่าย' ? 'คืนพนักงาน' : 'ทุกรายการ'}และกลับรายการบัญชี`}
           onClose={() => setRevertTarget(null)}
+          onCancelled={() => { setRevertTarget(null); loadData() }}
           onConfirm={async (reason) => {
             await setExpenseStatus(revertTarget.row.id, revertTarget.status, reason)
             setRevertTarget(null)

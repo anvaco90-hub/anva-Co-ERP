@@ -157,7 +157,9 @@ export default function PRDetail() {
 
   // ยกเลิก PR (ได้เมื่อไม่มี PO หรือ PO ทุกใบยกเลิกแล้ว — ตรวจซ้ำใน cancel_purchase_requisition)
   async function cancelPr() {
-    if (await showCancelBlockers({ type: 'PR', id, docNo: pr.pr_no })) return
+    const blocked = await showCancelBlockers({ type: 'PR', id, docNo: pr.pr_no })
+    if (blocked === 'cancelled') toast(`ยกเลิกใบขอซื้อ ${pr.pr_no} แล้ว`, 'success')
+    if (blocked) return load()
     const reason = await promptDialog(
       pos.length > 0
         ? `ยกเลิกใบขอซื้อ ${pr.pr_no}? ใบสั่งซื้อที่ยกเลิกแล้วยังอ้างอิงใบขอซื้อนี้อยู่ จึงลบไม่ได้ ใช้การยกเลิกแทน`
