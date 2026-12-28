@@ -904,7 +904,7 @@ export default function QuotationForm() {
       }).catch(() => null)
       // ใบเสนอราคายังบันทึกต่อได้ แม้ลงสมุดรายชื่อไม่สำเร็จ
       if (!created?.contactId) toast('ไม่สามารถบันทึกลูกค้าใหม่ลงสมุดรายชื่อได้', 'error')
-      if (created?.is_active === false) toast(`"${created.customer_name}" มีในทะเบียนแล้วแต่ถูกระงับอยู่ เปิดใช้งานได้ที่ทะเบียนคู่ค้า`, 'info')
+      if (created?.is_active === false) toast(`"${created.customer_name}" มีในทะเบียนแล้วแต่ถูกระงับอยู่ เปิดใช้งานได้ที่ทะเบียนลูกค้าและผู้ขาย`, 'info')
       if (created?.matchedByTax) toast(`เลขผู้เสียภาษีนี้เป็นของ "${created.customer_name}" ในทะเบียน จึงผูกกับรายเดิม ไม่ได้เพิ่มลูกค้าใหม่`, 'info')
       resolvedCustomerId = created?.id || null
     }

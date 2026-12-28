@@ -16,7 +16,7 @@ describe('Sidebar Navigation Items (src/lib/roles.js)', () => {
     assert.ok(salesSection, 'Expected งานขายและเสนอราคา section')
     const childPaths = (salesSection.children || []).map((c) => c.path)
 
-    assert.deepEqual(childPaths, ['/quotations', '/sales/billing', '/sales/receipts', '/sales/credit-notes', '/boq', '/contacts?role=customer'])
+    assert.deepEqual(childPaths, ['/quotations', '/sales/billing', '/sales/receipts', '/sales/credit-notes', '/boq'])
     assert.equal(childPaths.some((p) => p.includes('tab=pipeline')), false)
     assert.equal(childPaths.some((p) => p.includes('tab=signed')), false)
   })
@@ -37,23 +37,23 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
   const salesItem = NAV_ITEMS.find((i) => i.path === '/quotations')
   const purchasingItem = NAV_ITEMS.find((i) => i.path === '/purchasing')
 
-  it('activates and expands งานขายและเสนอราคา when visiting /boq or /contacts?role=customer', () => {
+  it('activates and expands งานขายและเสนอราคา when visiting /boq', () => {
     assert.equal(isNavChildActive('/boq', '/boq', ''), true)
     assert.equal(isNavChildActive('/boq', '/boq/123/edit', ''), true)
     assert.equal(isNavSectionActive(salesItem, '/boq', ''), true)
     assert.equal(isNavSectionActive(salesItem, '/boq/new', ''), true)
     assert.equal(isNavSectionActive(purchasingItem, '/boq', ''), false)
-
-    assert.equal(isNavChildActive('/contacts?role=customer', '/contacts', '?role=customer'), true)
-    assert.equal(isNavSectionActive(salesItem, '/contacts', '?role=customer'), true)
-    assert.equal(isNavSectionActive(purchasingItem, '/contacts', '?role=customer'), false)
   })
 
-  it('activates only จัดซื้อและพัสดุ when visiting /contacts?role=vendor or purchasing PR/PO routes', () => {
-    assert.equal(isNavChildActive('/contacts?role=vendor', '/contacts', '?role=vendor'), true)
-    assert.equal(isNavSectionActive(purchasingItem, '/contacts', '?role=vendor'), true)
-    assert.equal(isNavSectionActive(salesItem, '/contacts', '?role=vendor'), false)
+  it('customers and vendors share one top-level module, active for every role filter', () => {
+    const owners = NAV_ITEMS.filter((i) => [i, ...(i.children || [])].some((n) => n.path.startsWith('/contacts')))
+    assert.deepEqual(owners.map((i) => i.path), ['/contacts'])
+    for (const search of ['', '?role=customer', '?role=vendor', '?role=both']) {
+      assert.deepEqual(NAV_ITEMS.filter((i) => isNavSectionActive(i, '/contacts', search)).map((i) => i.path), ['/contacts'])
+    }
+  })
 
+  it('activates จัดซื้อและพัสดุ when visiting purchasing PR/PO routes', () => {
     assert.equal(isNavChildActive('/purchasing?tab=pr', '/purchasing/pr/pr-1', ''), true)
     assert.equal(isNavChildActive('/purchasing?tab=po', '/purchasing/po/new', '?quotation_id=qt-1'), true)
     assert.equal(isNavSectionActive(purchasingItem, '/purchasing/po/new', '?quotation_id=qt-1'), true)
@@ -78,10 +78,12 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
     assert.doesNotMatch(purchasingCrumb.feature, /\s{2,}/)
 
     const customerCrumb = getLocationBreadcrumb('/contacts', '?role=customer')
-    assert.equal(customerCrumb.modulePath, '/quotations')
+    assert.equal(customerCrumb.modulePath, '/contacts')
+    assert.match(customerCrumb.feature, /ลูกค้า/)
 
     const vendorCrumb = getLocationBreadcrumb('/contacts', '?role=vendor')
-    assert.equal(vendorCrumb.modulePath, '/purchasing')
+    assert.equal(vendorCrumb.modulePath, '/contacts')
+    assert.match(vendorCrumb.feature, /ผู้ขาย/)
 
     const boqCrumb = getLocationBreadcrumb('/boq', '')
     assert.equal(boqCrumb.modulePath, '/quotations')

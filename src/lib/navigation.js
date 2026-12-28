@@ -28,17 +28,7 @@ export function isNavChildActive(subPath, pathname = '/', search = '') {
       return false
     }
 
-    if (path === '/contacts' && targetParams.get('role') === 'vendor' && pathname.startsWith('/purchasing/vendors')) {
-      return true
-    }
-
     if (pathname !== path) return false
-
-    if (targetParams.has('role')) {
-      const defaultRole = path === '/contacts' ? 'all' : null
-      const currentRole = currentParams.get('role') || defaultRole
-      return currentRole === targetParams.get('role')
-    }
 
     for (const [key, val] of targetParams.entries()) {
       if (currentParams.get(key) !== val) return false
@@ -169,7 +159,12 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   }
 
   if (pathname.startsWith('/contacts')) {
-    return { module: 'ทะเบียนคู่ค้าและลูกค้า', feature: 'รายชื่อผู้ติดต่อ', modulePath: '/contacts' }
+    const roleLabels = {
+      customer: 'ทะเบียนลูกค้า (Customers)',
+      vendor: 'ทะเบียนผู้ขาย (Vendors)',
+      both: 'คู่ค้าที่เป็นทั้งลูกค้าและผู้ขาย',
+    }
+    return { module: 'ทะเบียนลูกค้าและผู้ขาย', feature: roleLabels[params.get('role')] || 'รายชื่อทั้งหมด', modulePath: '/contacts' }
   }
 
   if (pathname.startsWith('/audit-log')) {

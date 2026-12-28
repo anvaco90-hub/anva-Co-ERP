@@ -131,10 +131,9 @@ export default function ContactsPage() {
     loadData()
   }, [])
 
-  // อัปเดต roleFilter ตาม query string ถ้ามี
+  // อัปเดต roleFilter ตาม query string (ไม่มี role = ทั้งหมด เช่น กดเมนูซ้ำขณะกรองอยู่)
   useEffect(() => {
-    const r = params.get('role')
-    if (r) setRoleFilter(r)
+    setRoleFilter(params.get('role') || 'all')
   }, [params])
 
 
@@ -240,7 +239,7 @@ export default function ContactsPage() {
       {/* 1. หัวเรื่อง + ปุ่มหลัก (บรรทัดเดียว) */}
       <PageHeader
         icon={roleFilter === 'vendor' ? Building2 : Users}
-        title={{ customer: 'ทะเบียนลูกค้า (Customers)', vendor: 'ทะเบียนผู้ขาย (Vendors)', both: 'คู่ค้าที่เป็นทั้งลูกค้าและผู้ขาย' }[roleFilter] || 'ทะเบียนคู่ค้า & ผู้ติดต่อ'}
+        title={{ customer: 'ทะเบียนลูกค้า (Customers)', vendor: 'ทะเบียนผู้ขาย (Vendors)', both: 'คู่ค้าที่เป็นทั้งลูกค้าและผู้ขาย' }[roleFilter] || 'ทะเบียนลูกค้าและผู้ขาย'}
         subtitle="ข้อมูลติดต่อ ภาษี และประวัติธุรกรรม"
         actions={
           <>

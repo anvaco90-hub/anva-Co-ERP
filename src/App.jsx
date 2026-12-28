@@ -66,7 +66,6 @@ const AuditLogPage = lazy(() => import('./pages/accounting/AuditLogPage'))
 const PeriodLockPage = lazy(() => import('./pages/accounting/PeriodLockPage'))
 const HRDashboard = lazy(() => import('./pages/hr/HRDashboard'))
 const ContactsPage = lazy(() => import('./pages/contacts/ContactsPage'))
-const ContactsLayout = lazy(() => import('./pages/contacts/ContactsLayout'))
 
 const ALL_ROLES = Object.keys(ROLE_LABELS)
 const rolesOf = (path) => {
@@ -183,9 +182,7 @@ export default function App() {
         </Route>
         <Route path="audit-log" element={guard('/audit-log', <AuditLogPage />)} />
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
-        <Route path="contacts" element={guard('/contacts', <ContactsLayout />)}>
-          <Route index element={<ContactsPage />} />
-        </Route>
+        <Route path="contacts" element={guard('/contacts', <ContactsPage />)} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

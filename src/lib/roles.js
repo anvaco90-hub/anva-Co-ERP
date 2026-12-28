@@ -23,7 +23,6 @@ export const NAV_ITEMS = [
       { path: '/sales/receipts', label: 'ใบกำกับภาษี/ใบเสร็จ (INV)', roles: ALL_ROLES },
       { path: '/sales/credit-notes', label: 'ใบลดหนี้ (CN)', roles: ALL_ROLES },
       { path: '/boq', label: 'BOQ', roles: ALL_ROLES },
-      { path: '/contacts?role=customer', label: 'ทะเบียนลูกค้า (Customers)', roles: ALL_ROLES },
     ],
   },
   {
@@ -35,9 +34,9 @@ export const NAV_ITEMS = [
       { path: '/purchasing?tab=pr', label: 'ใบขอซื้อ (PR)', roles: ALL_ROLES },
       { path: '/purchasing?tab=po', label: 'ใบสั่งซื้อ (PO)', roles: ALL_ROLES },
       { path: '/purchasing?tab=receipts', label: 'ตรวจรับของ (GR)', roles: ALL_ROLES },
-      { path: '/contacts?role=vendor', label: 'ทะเบียนผู้ขาย (Vendors)', roles: ALL_ROLES },
     ],
   },
+  { path: '/contacts', label: 'ทะเบียนลูกค้าและผู้ขาย', roles: ALL_ROLES },
   { path: '/store', label: 'สโตร์', roles: ALL_ROLES },
   {
     path: '/expenses',
