@@ -13,7 +13,6 @@ const PRForm = lazy(() => import('./pages/purchasing/PRForm'))
 const PRDetail = lazy(() => import('./pages/purchasing/PRDetail'))
 const POForm = lazy(() => import('./pages/purchasing/POForm'))
 const PODetail = lazy(() => import('./pages/purchasing/PODetail'))
-const Vendors = lazy(() => import('./pages/purchasing/Vendors'))
 const StoreLayout = lazy(() => import('./pages/store/StoreLayout'))
 const StockList = lazy(() => import('./pages/store/StockList'))
 const IssueForm = lazy(() => import('./pages/store/IssueForm'))
@@ -127,7 +126,7 @@ export default function App() {
           <Route path="po/new" element={<POForm />} />
           <Route path="po/:id" element={<PODetail />} />
           <Route path="po/:id/edit" element={<ProtectedRoute write="purchasing" fallback="/purchasing"><POForm /></ProtectedRoute>} />
-          <Route path="vendors" element={<Vendors />} />
+          <Route path="vendors" element={<Navigate to="/contacts?role=vendor" replace />} />
         </Route>
         <Route path="store" element={<ProtectedRoute roles={ALL_ROLES}><StoreLayout /></ProtectedRoute>}>
           <Route index element={<StockList />} />

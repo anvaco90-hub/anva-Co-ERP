@@ -1,5 +1,6 @@
 import { round2 } from './tax.js'
 import { detectWhtFormType } from './expenseFormUtils.js'
+import { normalizeName, normalizeTaxId } from './contactsUtils.js'
 
 // the ก forms are the annual ones; tax_records.tax_type holds the id
 export const WHT_FORMS = [
@@ -213,4 +214,34 @@ export function whtPeriodFromParams(params, now = new Date()) {
 export function whtFormFromParams(params) {
   const form = params.get('form')
   return WHT_FORMS.some((f) => f.id === form) ? form : 'ALL'
+}
+
+/**
+ * System payments that may already cover a new manual document: same payee in the same tax month, or a source
+ * number equal to the typed reference in any month. Only rows with a journal come from a payment in the system.
+ * Lines of one document are added up.
+ */
+export function findPaidWhtDuplicates(rows = [], head = {}) {
+  const taxId = normalizeTaxId(head.recipient_tax_id)
+  const name = normalizeName(head.recipient_name)
+  const ref = String(head.vendor_tax_invoice_no || '').trim().toUpperCase()
+  const samePayee = (r) => {
+    if (r.contact_id && r.contact_id === head.contact_id) return true
+    const rowTaxId = normalizeTaxId(r.recipient_tax_id)
+    if (rowTaxId && taxId) return rowTaxId === taxId
+    const rowName = normalizeName(r.recipient_name || r.party_name)
+    return Boolean(rowName) && rowName === name
+  }
+  const docs = new Map()
+  for (const r of rows) {
+    if (!r.journal_entry_id || r.status === 'ยกเลิก') continue
+    const sameMonth = Number(r.tax_month) === Number(head.tax_month) && Number(r.tax_year) === Number(head.tax_year)
+    const sameRef = Boolean(ref) && String(r.source_doc_no || '').toUpperCase().split(/[\s()]+/).includes(ref)
+    if (!sameRef && !(sameMonth && samePayee(r))) continue
+    const doc = docs.get(r.document_no) || { document_no: r.document_no, source_doc_no: r.source_doc_no, document_date: r.document_date, base: 0, wht: 0 }
+    doc.base = round2(doc.base + Number(r.base_amount || 0))
+    doc.wht = round2(doc.wht + Number(r.wht_amount || 0))
+    docs.set(r.document_no, doc)
+  }
+  return [...docs.values()]
 }

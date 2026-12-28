@@ -506,6 +506,10 @@ export default function WithholdingTaxPage() {
                     <td className="py-1.5 px-3 whitespace-nowrap font-mono font-bold text-[#1E88E5]">
                       {row.document_no}
                       {row.source_doc_no && <div className="text-xs font-normal text-slate-400">{row.source_doc_no}</div>}
+                      {/* a manual document has no source; show the reference typed in its form */}
+                      {!row.source_doc_no && row.vendor_tax_invoice_no && (
+                        <div className="max-w-[220px] truncate text-xs font-normal text-slate-400" title={row.vendor_tax_invoice_no}>อ้างอิง: {row.vendor_tax_invoice_no}</div>
+                      )}
                     </td>
                     <td className="py-1.5 px-3">
                       <div className="font-semibold text-slate-800 dark:text-slate-100">{row.resolved_name}</div>

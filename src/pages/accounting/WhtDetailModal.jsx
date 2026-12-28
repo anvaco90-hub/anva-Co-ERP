@@ -15,6 +15,7 @@ export default function WhtDetailModal({ row, actions, onClose }) {
       <DetailSplit
         info={[
           row.source_doc_no && ['เอกสารต้นทาง', <span className="font-mono">{row.source_doc_no}</span>],
+          row.vendor_tax_invoice_no && ['เลขที่อ้างอิง', <span className="font-mono">{row.vendor_tax_invoice_no}</span>],
           ['ผู้รับเงิน', row.resolved_name],
           ['เลขผู้เสียภาษี', row.resolved_tax_id],
           ['ที่อยู่', row.payee.address || '-'],

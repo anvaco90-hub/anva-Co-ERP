@@ -115,9 +115,6 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   if (pathname.startsWith('/purchasing/quotation')) {
     return { module: 'จัดซื้อและพัสดุ', feature: 'เปรียบเทียบใบเสนอราคาผู้ขาย', modulePath: '/purchasing' }
   }
-  if (pathname.startsWith('/purchasing/vendors')) {
-    return { module: 'จัดซื้อและพัสดุ', feature: 'ทะเบียนผู้ขาย (Vendors)', modulePath: '/purchasing' }
-  }
 
   if (pathname.startsWith('/projects/new')) {
     return { module: 'โครงการ', feature: 'สร้างโครงการใหม่', modulePath: '/projects' }
