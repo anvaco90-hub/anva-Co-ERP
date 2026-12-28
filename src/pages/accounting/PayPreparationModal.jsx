@@ -4,6 +4,7 @@ import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payPaymentPreparation } from '../../lib/expensesApi'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
+import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import Modal from '../../components/common/Modal'
 import Select from '../../components/common/Select'
 
@@ -22,7 +23,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
   const [kind, setKind] = useState('bank')
   const [accounts, setAccounts] = useState([])
   const [accountId, setAccountId] = useState('')
-  const [whtForm, setWhtForm] = useState('WHT_3')
+  const [whtForm, setWhtForm] = useState(() => detectWhtFormType({ vendorName: doc.recipient_name }).taxType)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 

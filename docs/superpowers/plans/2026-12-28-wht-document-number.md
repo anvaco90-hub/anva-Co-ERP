@@ -10,5 +10,5 @@
 - [x] Frontend: manual form takes its number from the database on save; list, detail and search show the source; the PO withholding lookup in `poPaymentAccounting.js` reads `source_doc_no`.
 - [x] Run 226 and its checks on dev (run by the user 2026-12-28, checks passed).
 - [x] Browser test on dev 2026-12-28: list, detail, search, manual document (create, add a line, print, cancel).
-- [ ] One real payment from a PO or an expense on dev.
+- [x] One real payment from a PO on dev: `PO2026-0054`, two instalments, then cancelled (2026-12-28). Same test from an expense: `EXP2026120036`, two instalments, then cancelled (2026-12-28). Direct line of a payment preparation: `PAY2026124837`, approved, paid, then voided (2026-12-28). Same with form 53, saved and paid in one step: `PAY2026128177`, then voided (2026-12-28).
 - [ ] Preview, then production after a backup. The migration goes before the frontend.

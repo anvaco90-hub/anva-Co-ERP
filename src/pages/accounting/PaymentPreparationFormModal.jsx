@@ -10,6 +10,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate } from '../../lib/whtRate'
+import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import {
   generatePayDocNo,
@@ -135,7 +136,8 @@ export default function PaymentPreparationFormModal({
   const [paymentKind, setPaymentKind] = useState('bank') // company_payment_accounts.kind
   const [payAccounts, setPayAccounts] = useState([])
   const [payAccountId, setPayAccountId] = useState('')
-  const [whtForm, setWhtForm] = useState('WHT_3')
+  const [whtFormPick, setWhtFormPick] = useState('') // chosen by the user; empty = follow the payee name
+  const whtForm = whtFormPick || detectWhtFormType({ vendorName }).taxType
   const [paymentDate, setPaymentDate] = useState(today)
   const payOptions = payAccounts.filter((a) => a.kind === paymentKind)
   // the picked account must match the chosen kind; fall back to the first one
@@ -180,6 +182,7 @@ export default function PaymentPreparationFormModal({
     setAttachments([])
     setRecordPaymentNow(false)
     setPaymentKind('bank')
+    setWhtFormPick('')
     setPaymentDate(nextDate)
     setFormError('')
     setShowSaveMenu(false)
@@ -229,6 +232,7 @@ export default function PaymentPreparationFormModal({
 
   const handleSelectVendor = (selectedVal) => {
     setVendorId(selectedVal)
+    setWhtFormPick('')
     const v = vendors.find((x) => x.id === selectedVal)
     applyVendorBank(v)
     if (v) {
@@ -1204,7 +1208,7 @@ export default function PaymentPreparationFormModal({
                 {buildActiveItemPayloads().some((it) => !it.expense_id && it.wht_amount > 0) && (
                   <Select
                     value={whtForm}
-                    onChange={(e) => setWhtForm(e.target.value)}
+                    onChange={(e) => setWhtFormPick(e.target.value)}
                     className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                   >
                     <option value="WHT_3">ภ.ง.ด.3</option>
