@@ -97,7 +97,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
               </Select>
             </label>
           )}
-          {directWht && <WarningLine text={whtFormWarning(whtForm, doc.vendor_tax_id)} />}
+          {directWht && <WarningLine className="col-span-full" text={whtFormWarning(whtForm, doc.vendor_tax_id)} />}
           {pending && (
             <p className="text-sm text-slate-600 dark:text-slate-300">ใบนี้ยังไม่ได้อนุมัติ: การโอนจ่ายจะบันทึกชื่อบัญชีที่ล็อกอินเป็นผู้อนุมัติด้วย</p>
           )}
