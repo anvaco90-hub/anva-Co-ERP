@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generatePayDocNo, computePayBatchTotals, computePayFormSummary, buildBankTransferCsvRows, expensePayRow, buildPayLine, vendorBankFields, discardUnpaidPreparation, payeeConflict, openPrepByExpense, fetchOpenPreps } from '../src/lib/paymentPrepUtils.js'
+import { generatePayDocNo, computePayBatchTotals, computePayFormSummary, buildBankTransferCsvRows, expensePayRow, buildPayLine, vendorBankFields, discardUnpaidPreparation, payeeConflict, openPrepByExpense, fetchOpenPreps, prepWhtFormWarning } from '../src/lib/paymentPrepUtils.js'
 
 test('generatePayDocNo follows PAYYYYYMMXXXX format', () => {
   const no = generatePayDocNo('2026-12-03')
@@ -114,4 +114,16 @@ test('fetchOpenPreps stops the payment when the check cannot be read', async () 
   const q = { select: () => q, in: () => q, then: (ok) => ok({ data: null, error: { message: 'offline' } }) }
   await assert.rejects(fetchOpenPreps({ from: () => q }, ['a']), /ยังไม่ได้บันทึก/)
   assert.deepEqual(await fetchOpenPreps(null, []), {})
+})
+
+test('prepWhtFormWarning names only bills that withhold on another form', () => {
+  const bills = [
+    { expense_no: 'EXP1', wht_form: 'WHT_53', wht_amount: 30 },
+    { expense_no: 'EXP2', wht_form: 'WHT_3', wht_amount: 15 },
+    { expense_no: 'EXP3', wht_form: null, wht_amount: 0 },
+  ]
+  assert.match(prepWhtFormWarning('WHT_3', bills), /: EXP1 ตั้งไว้เป็น ภ\.ง\.ด\.53 แต่รายการจ่ายตรงเป็น ภ\.ง\.ด\.3$/)
+  assert.match(prepWhtFormWarning('WHT_53', bills), /: EXP2 ตั้งไว้เป็น ภ\.ง\.ด\.3 แต่/)
+  assert.equal(prepWhtFormWarning('WHT_53', [bills[0], bills[2]]), '')
+  assert.equal(prepWhtFormWarning('WHT_3'), '')
 })

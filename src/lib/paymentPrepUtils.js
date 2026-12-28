@@ -103,6 +103,14 @@ export function payeeConflict(bills, payeeName) {
   return `บิลที่เลือกเป็นของ ${billPayee} แต่ผู้รับเงินคือ ${payee || '(ว่าง)'}`
 }
 
+/** Warning when bills in the preparation withhold on another ภ.ง.ด. form than its direct lines; '' = same form. */
+export function prepWhtFormWarning(form, bills = []) {
+  const other = bills.filter((b) => Number(b.wht_amount) > 0 && b.wht_form && b.wht_form !== form)
+  if (!other.length) return ''
+  const label = (f) => (f === 'WHT_53' ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3')
+  return `ผู้รับเงินรายเดียวกันควรใช้แบบเดียวกัน: ${other.map((b) => b.expense_no).join(', ')} ตั้งไว้เป็น ${label(other[0].wht_form)} แต่รายการจ่ายตรงเป็น ${label(form)}`
+}
+
 // Deletes only a still-pending preparation (items cascade). The status filter is re-checked under the row lock,
 // so a payment that committed but lost its response keeps its source document. false = kept or unknown.
 export async function discardUnpaidPreparation(client, id) {

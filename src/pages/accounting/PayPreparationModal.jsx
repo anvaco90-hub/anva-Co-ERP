@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { supabase } from '../../lib/supabase'
 import { payPaymentPreparation } from '../../lib/expensesApi'
+import { prepWhtFormWarning } from '../../lib/paymentPrepUtils'
 import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import { fetchEntityType } from '../../lib/contactsSync'
@@ -20,6 +22,20 @@ export default function PayPreparationModal({ doc, initialPayDate, onClose, onPa
   useEffect(() => {
     fetchEntityType(doc.recipient_name).then(setEntityType).catch(() => {})
   }, [doc.recipient_name])
+
+  const billIds = directWht ? items.map((it) => it.expense_id).filter(Boolean).join(',') : ''
+  const [bills, setBills] = useState([])
+  const [billsError, setBillsError] = useState('')
+  useEffect(() => {
+    if (!billIds) return undefined
+    let alive = true
+    supabase.from('expenses').select('expense_no, wht_form, wht_amount').in('id', billIds.split(',')).then(({ data, error }) => {
+      if (!alive) return
+      setBills(data || [])
+      setBillsError(error ? 'ตรวจแบบ ภ.ง.ด. ของบิลในใบนี้ไม่สำเร็จ' : '')
+    })
+    return () => { alive = false }
+  }, [billIds])
 
   const submit = async ({ payDate, paymentAccountId, slips }) => {
     const go = await confirmWhtPayment({
@@ -59,6 +75,7 @@ export default function PayPreparationModal({ doc, initialPayDate, onClose, onPa
             </label>
           )}
           {directWht && <WarningLine className="col-span-full" text={whtFormWarning(whtForm, doc.vendor_tax_id)} />}
+          {directWht && <WarningLine className="col-span-full" text={billsError || prepWhtFormWarning(whtForm, bills)} />}
           {Number(doc.total_wht) > 0 && items.some((it) => it.expense_id) && (
             <p className="col-span-full text-xs font-normal text-slate-500">รายการที่ผูกใบค่าใช้จ่าย (EXP) หัก ณ ที่จ่ายตามที่ตั้งไว้ในใบค่าใช้จ่ายนั้น</p>
           )}
