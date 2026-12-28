@@ -1,5 +1,5 @@
 -- ============================================================
--- Migration 221: payroll pay types (salary / OT / bonus) + "หักกรมรายงาน"
+-- Migration 227 (was 221 on branch fix-project-date; the policy names keep 221 so a second run replaces them): payroll pay types (salary / OT / bonus) + "หักกรมรายงาน"
 -- Spec: docs/superpowers/specs/2026-12-25-payroll-pay-types-design.md
 --
 -- * payroll_entries.pay_type ('salary' | 'ot' | 'bonus'); existing rows become 'salary', amounts untouched.

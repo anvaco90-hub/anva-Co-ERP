@@ -14,7 +14,7 @@ import { errorMessage } from '../../lib/permissions'
 
 /**
  * โบนัส: ผู้จัดการ (management / admin) สร้างและยกเลิกเอง เป็นรายการ pay_type 'bonus' แยกจากเงินเดือนและ OT
- * ฐานข้อมูลบังคับสิทธิ์ซ้ำอีกชั้น (migration 221)
+ * ฐานข้อมูลบังคับสิทธิ์ซ้ำอีกชั้น (migration 227)
  */
 export default function BonusPanel({ employees = [], payrollHistory = [], historyReady = false, onSaved }) {
   const thisMonth = payrollPeriod({ mode: 'month', year: Number(localToday().slice(0, 4)), month: Number(localToday().slice(5, 7)) })

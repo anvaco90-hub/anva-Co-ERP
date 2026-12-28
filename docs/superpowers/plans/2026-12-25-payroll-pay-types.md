@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Never commit, push or merge. Each task ends by listing changed files; the user commits.
-- Migration file: `supabase/migrations/221_payroll_pay_types.sql` (next free number; 220 is the last). Never edit 001-220.
+- Migration file: `supabase/migrations/227_payroll_pay_types.sql` (written as 221; renumbered at the merge, 221 was taken). Never edit 001-220.
 - Ask the user before applying SQL to any project. Order: dev `uvtwigedoqnjevamcvre`, then preview `nlcqwnarugheqhlbipfr`, then production `kfvsncpylebtmmdqidty` (explicit yes, backup first). Reload PostgREST schema after each.
 - Check live columns / policies on dev before writing the migration (`dev_schema.sql` or SQL Editor).
 - `pay_type` values exactly: `'salary'`, `'ot'`, `'bonus'`. Existing rows default to `'salary'`.
@@ -34,10 +34,10 @@
 
 ---
 
-### Task 1: Migration 221
+### Task 1: Migration 227
 
 **Files:**
-- Create: `supabase/migrations/221_payroll_pay_types.sql`
+- Create: `supabase/migrations/227_payroll_pay_types.sql`
 
 **Interfaces:**
 - Produces: columns `pay_type text`, `bonus numeric(14,2)`, `dept_report_deduction numeric(14,2)`; constraint `payroll_entries_no_overlap` now includes `pay_type with =`; RPC `cancel_payroll_run(p_run_code text, p_pay_date date, p_reason text, p_pay_type text default 'salary')`.

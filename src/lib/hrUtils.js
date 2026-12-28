@@ -275,7 +275,7 @@ export function findOverlappingLeave({
 
 /**
  * ตรวจสอบว่ามีพนักงานที่ถูกจ่ายเงินเดือนในงวดวันที่ทับซ้อนกันแล้วหรือไม่
- * payTypes: ประเภทที่กำลังจะจ่าย ('salary' | 'ot' | 'bonus') ซ้ำเฉพาะประเภทเดียวกัน (ตรงกับ constraint 221)
+ * payTypes: ประเภทที่กำลังจะจ่าย ('salary' | 'ot' | 'bonus') ซ้ำเฉพาะประเภทเดียวกัน (ตรงกับ constraint 227)
  */
 export function findDuplicatePayrollEmployees({
   selectedEmployees = [],
