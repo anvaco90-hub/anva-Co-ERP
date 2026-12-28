@@ -27,11 +27,11 @@ import { BUDGET_CATEGORIES } from '../../lib/projects'
 import Select from '../../components/common/Select'
 
 export const ACCOUNT_CATEGORIES = [
-  { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
-  { id: 'Liability', name: '2. หนี้สิน', codePrefix: '2', badgeCls: 'bg-rose-100 text-rose-800 border-rose-300' },
-  { id: 'Equity', name: '3. ส่วนของเจ้าของ', codePrefix: '3', badgeCls: 'bg-purple-100 text-purple-800 border-purple-300' },
-  { id: 'Revenue', name: '4. รายได้', codePrefix: '4', badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-  { id: 'Expense', name: '5. ค่าใช้จ่ายและต้นทุน', codePrefix: '5', badgeCls: 'bg-amber-100 text-amber-800 border-amber-300' },
+  { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'text-sky-800' },
+  { id: 'Liability', name: '2. หนี้สิน', codePrefix: '2', badgeCls: 'text-rose-800' },
+  { id: 'Equity', name: '3. ส่วนของเจ้าของ', codePrefix: '3', badgeCls: 'text-purple-800' },
+  { id: 'Revenue', name: '4. รายได้', codePrefix: '4', badgeCls: 'text-emerald-800' },
+  { id: 'Expense', name: '5. ค่าใช้จ่ายและต้นทุน', codePrefix: '5', badgeCls: 'text-amber-800' },
 ]
 
 export default function ChartOfAccountsPage() {
@@ -204,7 +204,7 @@ export default function ChartOfAccountsPage() {
                         >
                           {isCollapsed ? <ChevronRight className="h-4 w-4 text-slate-500" /> : <ChevronDown className="h-4 w-4 text-slate-500" />}
                           <span className="font-semibold text-slate-700 dark:text-slate-200">{cat.name}</span>
-                          <span className={`rounded-md border px-1.5 text-xs font-bold ${cat.badgeCls}`}>{list.length} บัญชี</span>
+                          <span className={`text-xs font-bold ${cat.badgeCls}`}>{list.length} บัญชี</span>
                         </button>
                       </td>
                     </tr>
@@ -226,7 +226,7 @@ export default function ChartOfAccountsPage() {
                         </td>
                         <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           {acc.is_system_default ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-md dark:text-slate-300 dark:bg-slate-800">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-300">
                               <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" /> ค่าเริ่มต้นระบบ
                             </span>
                           ) : (

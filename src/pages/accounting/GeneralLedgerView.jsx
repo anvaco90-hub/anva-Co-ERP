@@ -96,17 +96,17 @@ export default function GeneralLedgerView() {
   const getCategoryBadge = (cat) => {
     switch (cat) {
       case 'Asset':
-        return <span className="bg-sky-100 text-sky-800 text-xs px-2 py-0.5 rounded-md font-bold">1 สินทรัพย์ (Asset)</span>
+        return <span className="text-sky-800 text-xs font-bold">1 สินทรัพย์ (Asset)</span>
       case 'Liability':
-        return <span className="bg-rose-100 text-rose-800 text-xs px-2 py-0.5 rounded-md font-bold">2 หนี้สิน (Liability)</span>
+        return <span className="text-rose-800 text-xs font-bold">2 หนี้สิน (Liability)</span>
       case 'Equity':
-        return <span className="bg-purple-100 text-purple-800 text-xs px-2 py-0.5 rounded-md font-bold">3 ส่วนของเจ้าของ (Equity)</span>
+        return <span className="text-purple-800 text-xs font-bold">3 ส่วนของเจ้าของ (Equity)</span>
       case 'Revenue':
-        return <span className="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded-md font-bold">4 รายได้ (Revenue)</span>
+        return <span className="text-emerald-800 text-xs font-bold">4 รายได้ (Revenue)</span>
       case 'Expense':
-        return <span className="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-md font-bold">5 ค่าใช้จ่าย (Expense)</span>
+        return <span className="text-amber-800 text-xs font-bold">5 ค่าใช้จ่าย (Expense)</span>
       default:
-        return <span className="bg-slate-100 text-slate-700 text-xs px-2 py-0.5 rounded-md font-medium dark:text-slate-300 dark:bg-slate-800">{cat}</span>
+        return <span className="text-slate-700 text-xs font-medium dark:text-slate-300">{cat}</span>
     }
   }
 

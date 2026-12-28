@@ -1,12 +1,14 @@
 import { toast } from '../../lib/toast'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, Building2, ExternalLink, FileText, Pencil, Plus, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Ban, Building2, ExternalLink, FileText, Pencil, Plus, Printer, RefreshCw } from 'lucide-react'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import { cancelExpense, cancelExpensePayment, fetchExpense } from '../../lib/expensesApi'
+import { deriveExpenseRow, EXPENSE_STATUS_TONE } from '../../lib/expenseFormUtils'
+import { printExpenseVoucher } from '../../lib/expensePrint'
 import { openFile } from '../../lib/files'
 import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
 import { supabase } from '../../lib/supabase'
@@ -14,10 +16,10 @@ import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 
 const LIST = '/accounting/expenses'
 const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-2xs'
-const PAY_GROUP = { รอชำระเงิน: 'warning', ชำระบางส่วน: 'partial', ชำระเงินแล้ว: 'success', ยกเลิก: 'danger' }
 const METHOD_LABEL = { transfer: 'โอนเงิน', cash: 'เงินสด', cheque: 'เช็ค', employee_advance: 'พนักงานสำรองจ่าย' }
 const taxTypeLabel = (tt) =>
   tt === 'vat_included' ? 'ราคารวม VAT' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'ราคาไม่รวม VAT'
@@ -87,6 +89,7 @@ export default function ExpenseDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { profile } = useAuth()
+  const company = useCompanyProfile()
   const isPurchasing = profile?.role === 'purchasing'
   const backTo = isPurchasing ? '/purchasing' : LIST // purchasing has no access to the accounting list
   const [data, setData] = useState(null) // { expense, items, payments, view, party, project }
@@ -153,6 +156,7 @@ export default function ExpenseDetailPage() {
   const whtPaidSoFar = payments.reduce((s, p) => s + num(p.wht_amount), 0)
   const remaining = num(view?.remaining_amount)
   const payStatus = view?.pay_status || (cancelled ? 'ยกเลิก' : 'รอชำระเงิน')
+  const status = deriveExpenseRow(e, { payStatus }).status // same word as the list pages
   const hasPayments = payments.length > 0
   const attachments = keysOf(e.attachment_keys)
   const evidence = keysOf(e.evidence_keys)
@@ -171,8 +175,8 @@ export default function ExpenseDetailPage() {
               </span>
               <span className="text-slate-300 dark:text-slate-700">•</span>
               <h1 className="font-mono text-xl font-black text-slate-900 dark:text-white leading-tight">{e.expense_no}</h1>
-              <StatusBadge group={PAY_GROUP[payStatus] || 'draft'} label={payStatus} />
-              {e.is_legacy && <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
+              <StatusBadge status={EXPENSE_STATUS_TONE[status] || 'warning'} label={status} />
+              {e.is_legacy && <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
             </div>
             {cancelled && e.cancel_reason && <p className="mt-0.5 text-xs text-rose-600">เหตุผลที่ยกเลิก: {e.cancel_reason}</p>}
             {!e.is_legacy && !cancelled && readOnly && (
@@ -180,20 +184,22 @@ export default function ExpenseDetailPage() {
             )}
           </div>
         </div>
-        {!readOnly && (
-          <div className="flex flex-wrap gap-1.5">
-            {!hasPayments && !isPurchasing && (
+        <div className="flex flex-wrap gap-1.5">
+            <Button variant="secondary" size="sm" icon={<Printer className="h-3.5 w-3.5" />}
+              onClick={() => printExpenseVoucher({ company, expense: { ...e, projects: project }, payStatus, payee: e.advance_payer_name || party?.name })}>
+              พิมพ์
+            </Button>
+            {!readOnly && !hasPayments && !isPurchasing && (
               <Button variant="secondary" size="sm" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => navigate(`${LIST}/${e.id}?edit=1`)}>
                 แก้ไข
               </Button>
             )}
-            {!(isPurchasing && !e.po_id) && (
+            {!readOnly && !(isPurchasing && !e.po_id) && (
               <Button variant="danger" size="sm" icon={<Ban className="h-3.5 w-3.5" />} onClick={() => requireWrite(profile?.role, 'expenses') && setCancelDocOpen(true)}>
                 ยกเลิกเอกสาร
               </Button>
             )}
-          </div>
-        )}
+        </div>
       </div>
 
       {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}

@@ -831,15 +831,15 @@ export default function AdjustStock() {
                       สรุปยอดคงคลังสโตร์หลักหลังรับคืน
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-sm sm:text-sm font-mono font-bold flex-wrap">
-                      <span className="text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">
+                      <span className="text-slate-600 dark:text-slate-300">
                         เดิมมี: {formatIntQty(currentStoreQty)} {item.unit}
                       </span>
                       <span className="text-emerald-700 dark:text-emerald-400 font-bold">+</span>
-                      <span className="text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 rounded font-black">
+                      <span className="text-emerald-800 dark:text-emerald-300 font-black">
                         คืนมา: {returnedQty ? formatIntQty(toIntQty(returnedQty)) : 0} {item.unit}
                       </span>
                       <span className="text-slate-600 dark:text-slate-400 font-bold">=</span>
-                      <span className="text-emerald-900 dark:text-emerald-200 bg-emerald-200 dark:bg-emerald-900 px-2.5 py-0.5 rounded-md font-black">
+                      <span className="text-emerald-900 dark:text-emerald-200 font-black">
                         รวมเป็น {formatIntQty(calculatedTotal)} {item.unit} ในสโตร์
                       </span>
                     </div>
@@ -878,15 +878,15 @@ export default function AdjustStock() {
                         คงเหลือในสโตร์หลังตัดลด
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-sm sm:text-sm font-mono font-bold flex-wrap">
-                        <span className="text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">
+                        <span className="text-slate-600 dark:text-slate-300">
                           เดิมมี: {formatIntQty(currentStoreQty)} {item.unit}
                         </span>
                         <span className="text-rose-700 dark:text-rose-400 font-bold">-</span>
-                        <span className="text-rose-800 dark:text-rose-300 bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 rounded font-black">
+                        <span className="text-rose-800 dark:text-rose-300 font-black">
                           ตัดออก: {reducedQty ? formatIntQty(toIntQty(reducedQty)) : 0} {item.unit}
                         </span>
                         <span className="text-slate-600 dark:text-slate-400 font-bold">=</span>
-                        <span className="text-rose-900 dark:text-rose-200 bg-rose-200 dark:bg-rose-900 px-2.5 py-0.5 rounded-md font-black">
+                        <span className="text-rose-900 dark:text-rose-200 font-black">
                           คงเหลือ {formatIntQty(calculatedTotal)} {item.unit}
                         </span>
                       </div>
@@ -1021,7 +1021,7 @@ export default function AdjustStock() {
                   value={selectedProjectId}
                   onChange={(val) => setSelectedProjectId(val)}
                   options={[
-                    { value: 'all', label: 'ทุกโครงการ (หรือของกลาง)' },
+                    { value: 'all', label: 'ทุกโครงการ (หรือส่วนกลาง)' },
                     ...projects.map((p) => ({
                       value: p.id,
                       label: p.project_name,
@@ -1170,10 +1170,10 @@ export default function AdjustStock() {
                       const parsed = parseAdjustReason(h.reason)
                       const badgeColor =
                         parsed.badge && parsed.badge.includes('คืนของ')
-                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                          ? 'text-emerald-800 dark:text-emerald-300'
                           : parsed.badge && (parsed.badge.includes('ตัดชำรุด') || parsed.badge.includes('ลดยอด') || parsed.badge.includes('สูญหาย'))
-                            ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-                            : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                            ? 'text-rose-800 dark:text-rose-300'
+                            : 'text-amber-800 dark:text-amber-300'
 
                       const proj = projectMap.get(h.source_project_id) || h.projects
 
@@ -1205,7 +1205,7 @@ export default function AdjustStock() {
                               {h.inventory_items?.item_name || '-'}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
-                              <span className="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.2 border border-slate-200 dark:border-slate-700">
+                              <span>
                                 {h.inventory_items?.item_code || ''}
                               </span>
                             </div>
@@ -1220,9 +1220,9 @@ export default function AdjustStock() {
                           {isHistColVisible('qty_change') && (
                           <td className="py-1.5 px-2 text-right tabular-nums font-mono font-bold whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-sm font-black ${isIncrease
-                                  ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                                  : 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
+                              className={`inline-flex items-center gap-0.5 text-sm font-black ${isIncrease
+                                  ? 'text-emerald-700 dark:text-emerald-300'
+                                  : 'text-rose-700 dark:text-rose-300'
                                 }`}
                             >
                               {isIncrease ? `+${formatIntQty(diffQty)}` : `-${formatIntQty(diffQty)}`} {unit}
@@ -1266,21 +1266,21 @@ export default function AdjustStock() {
                           <td className="py-1.5 px-2 whitespace-nowrap">
                             {proj ? (
                               <span
-                                className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-900 text-sm max-w-[200px] truncate"
+                                className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 text-sm max-w-[200px] truncate"
                                 title={`${proj.project_code} - ${proj.project_name}`}
                               >
                                 <span className="font-mono">{proj.project_code}</span> <span className="truncate">{proj.project_name}</span>
                               </span>
                             ) : (h.reason && h.reason.includes('ออฟฟิศ')) ? (
-                              <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-900 text-sm">
+                              <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold text-sm">
                                 ออฟฟิศส่วนกลาง
                               </span>
                             ) : (h.reason && h.reason.includes('หน้างาน')) ? (
-                              <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold bg-cyan-50 dark:bg-cyan-950/50 px-2 py-0.5 rounded-md border border-cyan-200 dark:border-cyan-900 text-sm">
+                              <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold text-sm">
                                 ไซต์หน้างาน
                               </span>
                             ) : (
-                              <span className="text-slate-400 text-sm dark:text-slate-500">ของกลาง / สโตร์</span>
+                              <span className="text-slate-400 text-sm dark:text-slate-500">ส่วนกลาง / สโตร์</span>
                             )}
                           </td>
                           )}
@@ -1288,7 +1288,7 @@ export default function AdjustStock() {
                           <td className="py-1.5 px-2 min-w-[140px]">
                             {parsed.badge && (
                               <div className="mb-1">
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${badgeColor}`}>
+                                <span className={`inline-flex items-center text-xs font-bold ${badgeColor}`}>
                                   {parsed.badge}
                                 </span>
                               </div>
@@ -1334,9 +1334,9 @@ export default function AdjustStock() {
                     <div className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${isIncrease
-                              ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                              : 'bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                          className={`inline-flex items-center gap-1 text-xs font-bold ${isIncrease
+                              ? 'text-emerald-800 dark:text-emerald-300'
+                              : 'text-rose-800 dark:text-rose-300'
                             }`}
                         >
                           {isIncrease ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
@@ -1412,13 +1412,13 @@ export default function AdjustStock() {
                         ) : (h.reason && h.reason.includes('หน้างาน')) ? (
                           <span className="font-semibold text-cyan-700 dark:text-cyan-400">ไซต์หน้างาน</span>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">ของกลาง/สโตร์</span>
+                          <span className="text-slate-400 dark:text-slate-500">ส่วนกลาง/สโตร์</span>
                         )}
                       </div>
 
                       {parsed.badge && (
                         <div className="pt-0.5">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          <span className="inline-flex items-center text-xs font-bold text-slate-700 dark:text-slate-300">
                             {parsed.badge}
                           </span>
                         </div>

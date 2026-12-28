@@ -6,6 +6,7 @@ import { formatThaiDate } from '../../lib/accounting'
 import { baht } from '../../lib/projects'
 import { payrollTaxRows, returnTotals, filedTotalsChanged } from '../../lib/rdFile'
 import { buildPndSheetHtml } from '../../lib/pndSheet'
+import { printWhenReady } from '../../lib/printFont'
 import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useAuth } from '../../context/AuthContext'
@@ -62,8 +63,7 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
     if (!win) { toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์'); return }
     win.document.write(html)
     win.document.close()
-    win.focus()
-    win.print()
+    printWhenReady(win)
   }
 
   const markFiled = async (question) => {

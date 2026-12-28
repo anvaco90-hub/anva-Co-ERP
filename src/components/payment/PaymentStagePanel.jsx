@@ -31,7 +31,7 @@ export default function PaymentStagePanel({
           รูปแบบการจ่ายเงิน (Payment Stage) *
         </label>
         {remainingAfter > 0.05 && numericPay > 0 && (
-          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950">
+          <span className="text-xs font-bold text-amber-950">
             แบ่งจ่าย · จะเหลือค้าง {baht(remainingAfter)} บ.
           </span>
         )}
@@ -208,7 +208,7 @@ export default function PaymentStagePanel({
               <DollarSign className="h-4 w-4 text-sky-700" />
               <span>สรุปยอดชำระ & วงเงินทางบัญชี</span>
             </div>
-            <span className="text-xs px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold border border-sky-300">
+            <span className="text-xs text-sky-800 font-bold">
               {remainingAfter <= 0.05 ? 'จ่ายเต็มจำนวน / ปิดยอด' : 'แบ่งจ่ายตามงวด'}
             </span>
           </div>

@@ -280,7 +280,7 @@ export default function Layout() {
               <div className="min-w-0">
                 <div className="text-base font-black tracking-tight text-[var(--sb-strong)] flex items-center gap-1.5">
                   <span>anva-Co</span>
-                  <span className="text-[11px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
+                  <span className="text-[11px] font-black text-emerald-300">
                     PRO
                   </span>
                 </div>
@@ -584,13 +584,13 @@ export default function Layout() {
                     <ChevronRight className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true" />
                     <span
                       aria-current="page"
-                      className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-1 font-bold text-slate-900 dark:text-slate-100 truncate"
+                      className="inline-flex items-center font-bold text-slate-900 dark:text-slate-100 truncate"
                     >
                       {locInfo.feature}
                     </span>
                   </nav>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-sm font-bold text-sky-600">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600">
                     <LayoutDashboard className="h-3.5 w-3.5" />
                     <span>หน้าหลักแดชบอร์ด</span>
                   </span>

@@ -347,9 +347,9 @@ export default function Vendors() {
 
                             {/* รายการสินค้าที่ซื้อใน PO นั้น */}
                             {p.purchase_order_items && p.purchase_order_items.length > 0 && (
-                              <div className="mt-2 flex flex-wrap gap-1.5">
+                              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                                 {p.purchase_order_items.map((it, idx) => (
-                                  <span key={idx} className="rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200">
+                                  <span key={idx} className="text-xs text-slate-700 dark:text-slate-200">
                                     {it.item_name} × {it.quantity} {it.unit} @ <b>{baht(it.unit_price)} บ.</b>
                                   </span>
                                 ))}

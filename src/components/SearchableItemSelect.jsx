@@ -195,9 +195,9 @@ export default function SearchableItemSelect({
                       >
                         <div className="min-w-0 pr-2">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className={`font-mono text-sm font-bold px-1.5 py-0.5 rounded transition ${
+                            <span className={`font-mono text-sm font-bold transition ${
                               isDisabled
-                                ? 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
+                                ? 'text-slate-500 dark:text-slate-400'
                                 : 'text-sky-800 dark:text-sky-300'
                             }`}>
                               {it.item_code}

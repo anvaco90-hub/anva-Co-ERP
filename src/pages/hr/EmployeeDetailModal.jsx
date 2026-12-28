@@ -655,12 +655,12 @@ export default function EmployeeDetailModal({
                             <div key={l.id} className="py-2.5 flex items-start justify-between gap-3">
                               <div className="space-y-0.5 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
+                                  <span className={`inline-flex items-center gap-1 text-xs font-bold ${
                                     l.leave_type === 'sick'
-                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      ? 'text-rose-700'
                                       : l.leave_type === 'annual'
-                                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                        ? 'text-sky-700'
+                                        : 'text-amber-700'
                                   }`}>
                                     {l.leave_type === 'sick' ? (
                                       <HeartPulse className="h-3 w-3" />
@@ -719,12 +719,12 @@ export default function EmployeeDetailModal({
                             </span>
                           )}
                           {(h.old_position !== h.new_position || h.old_department !== h.new_department) && (
-                            <span className="rounded bg-sky-50 border border-sky-200 px-2 py-0.5 font-semibold text-sky-800">
+                            <span className="font-semibold text-sky-800">
                               {[h.old_department, h.old_position].filter(Boolean).join(' · ') || '-'} → {[h.new_department, h.new_position].filter(Boolean).join(' · ')}
                             </span>
                           )}
                           {h.old_status !== h.new_status && (
-                            <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 font-semibold text-amber-800">
+                            <span className="font-semibold text-amber-800">
                               สถานะ: {h.old_status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'} → {h.new_status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'}
                             </span>
                           )}

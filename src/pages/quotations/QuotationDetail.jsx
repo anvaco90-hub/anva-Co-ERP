@@ -625,7 +625,7 @@ export default function QuotationDetail() {
               key={iss.id}
               to={`/store/issues${fromQtQuery}`}
               state={fromQtState}
-              className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-xs font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline whitespace-nowrap"
+              className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 hover:underline whitespace-nowrap"
               title={iss.notes ? `ใบเบิก · ${iss.notes}` : 'ใบเบิกสต็อก'}
             >
               <span>{iss.issue_no}{issQty > 0 ? ` (${formatIntQty(issQty)})` : ''}</span>
@@ -634,7 +634,7 @@ export default function QuotationDetail() {
         })}
         {flow.activeIssues.length > 2 && (
           <span
-            className="rounded bg-teal-50 dark:bg-teal-950/40 px-1.5 py-0.5 text-xs font-semibold text-teal-800 dark:text-teal-300"
+            className="text-xs font-semibold text-teal-800 dark:text-teal-300"
             title={flow.activeIssues.slice(2).map((iss) => iss.issue_no).join(', ')}
           >
             +{flow.activeIssues.length - 2}
@@ -704,7 +704,7 @@ export default function QuotationDetail() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
               {quotation.quotation_no}
             </h1>
-            <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
+            <span className={`inline-flex items-center text-xs font-semibold whitespace-nowrap ${typeMeta.badgeCls}`}>
               {typeMeta.label}
             </span>
             <StatusBadge status={quotation.status} label={QUOTATION_STATUS_LABELS[quotation.status]} />

@@ -1,7 +1,9 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { baht } from '../../lib/projects'
-import { thaiBahtText, formatThaiDate } from '../../lib/accounting'
-import { escHtml } from '../../lib/printElement'
+import { thaiBahtText } from '../../lib/accounting'
+import { localToday } from '../../lib/dates'
+import { payslipHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
 import { Printer, X } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 
@@ -24,67 +26,7 @@ export default function PayslipModal({ entry, employee, onClose }) {
   const netPay = Number(entry.net_pay || grossPay - ssfEmp - whtAmt - deptReport)
   const totalDeduct = ssfEmp + whtAmt + deptReport
 
-  const handlePrintPdf = () => {
-    const win = window.open('', '_blank', 'width=820,height=700')
-    if (!win) return
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>สลิปเงินเดือน ${escHtml(entry.emp_name)}</title>
-<style>
-  body { font-family: 'Sarabun', sans-serif; color: #0f172a; padding: 28px; font-size: 13px; }
-  .head { display: flex; justify-content: space-between; border-bottom: 2px solid #1e88e5; padding-bottom: 12px; margin-bottom: 16px; }
-  h1 { margin: 0; font-size: 18px; color: #1e88e5; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; }
-  th { background: #f8fafc; text-align: left; }
-  .num { text-align: right; font-family: monospace; }
-  .net { margin-top: 16px; background: #ecfdf5; border: 1px solid #10b981; padding: 12px; border-radius: 8px; display: flex; justify-content: space-between; font-weight: bold; font-size: 15px; }
-</style></head><body>
-  <div class="head">
-    <div>
-      <h1>${escHtml(company.name)} — ใบแจ้งเงินเดือน (PAYSLIP) · ${escHtml(typeLabel)}</h1>
-      <div>งวดจ่าย: ${escHtml(entry.pay_period_start)} ถึง ${escHtml(entry.pay_period_end)}</div>
-    </div>
-    <div style="text-align:right">
-      <div><strong>รหัสรอบ:</strong> ${escHtml(entry.run_code)}</div>
-      <div><strong>วันที่จ่าย:</strong> ${escHtml(formatThaiDate(entry.pay_date))}</div>
-    </div>
-  </div>
-  <div style="margin-bottom:14px">
-    <strong>พนักงาน:</strong> ${escHtml(entry.emp_name)} (${escHtml(employee?.emp_code || '-')}) &nbsp;|&nbsp;
-    <strong>แผนก:</strong> ${escHtml(entry.department || employee?.department || '-')} &nbsp;|&nbsp;
-    <strong>บัญชีรับเงิน:</strong> ${escHtml(employee?.bank_name || '-')} ${escHtml(employee?.bank_account_no || '')}
-  </div>
-  <div class="grid">
-    <table>
-      <thead><tr><th>รายการได้ (Earnings)</th><th class="num">จำนวนเงิน (บาท)</th></tr></thead>
-      <tbody>
-        <tr><td>เงินเดือนประจำ</td><td class="num">${baht(baseSalary)}</td></tr>
-        <tr><td>ค่าล่วงเวลา (OT ${Number(entry.ot_hours || 0)} ชม.)</td><td class="num">${baht(otAmount)}</td></tr>
-        <tr><td>เบี้ยขยัน</td><td class="num">${baht(diligenceBonus)}</td></tr>
-        <tr><td>ค่าคอมมิชชั่น</td><td class="num">${baht(commission)}</td></tr>
-        ${bonus ? `<tr><td>โบนัส</td><td class="num">${baht(bonus)}</td></tr>` : ''}
-        <tr style="background:#f8fafc;font-weight:bold"><td>รวมรายได้ทั้งหมด</td><td class="num">${baht(grossPay)}</td></tr>
-      </tbody>
-    </table>
-    <table>
-      <thead><tr><th>รายการหัก (Deductions)</th><th class="num">จำนวนเงิน (บาท)</th></tr></thead>
-      <tbody>
-        <tr><td>หักประกันสังคม (5%)</td><td class="num">${baht(ssfEmp)}</td></tr>
-        <tr><td>ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)</td><td class="num">${baht(whtAmt)}</td></tr>
-        ${deptReport ? `<tr><td>หักกรมรายงาน</td><td class="num">${baht(deptReport)}</td></tr>` : ''}
-        <tr style="background:#f8fafc;font-weight:bold"><td>รวมรายการหัก</td><td class="num">${baht(totalDeduct)}</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <div class="net">
-    <span>ยอดเงินโอนสุทธิ (${escHtml(thaiBahtText(netPay))})</span>
-    <span>${baht(netPay)} บาท</span>
-  </div>
-</body></html>`)
-    win.document.close()
-    win.focus()
-    setTimeout(() => win.print(), 250)
-  }
+  const handlePrintPdf = () => printDoc(payslipHtml({ company, entry, employee, today: localToday() }))
 
   return (
     <Modal onClose={onClose} size="md" className="overflow-hidden text-sm">

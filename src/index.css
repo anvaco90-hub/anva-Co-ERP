@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -586,6 +587,63 @@ html.dark #printable-envelope * {
   border-color: #CBD5E1 !important;
 }
 
+/* ตัวอย่างเอกสารบนจอใช้ฟอนต์สารบรรณเหมือนใบที่พิมพ์ (src/lib/printFont.js) */
+.paper-sheet, .paper-sheet *,
+#printable-report, #printable-report *,
+#printable-receipts-report, #printable-receipts-report *,
+#printable-envelope, #printable-envelope *,
+#printable-dn, #printable-dn *,
+#delivery-notice, #delivery-notice * {
+  font-family: 'Sarabun', 'TH Sarabun New', 'TH SarabunPSK', sans-serif !important;
+}
+
+/* Type scale of the component papers, on paper and in the preview: the points of PRINT_SIZE in src/lib/printFont.js. */
+/* print-size: note */
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn):is([class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"]),
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn) :is([class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"]) {
+  font-size: 9pt !important;
+  line-height: 1.4 !important;
+}
+/* print-size: table */
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn):is([class~="text-xs"]),
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn) :is([class~="text-xs"]) {
+  font-size: 10pt !important;
+  line-height: 1.4 !important;
+}
+/* print-size: body */
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn):is([class~="text-sm"]),
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn) :is([class~="text-sm"]) {
+  font-size: 11pt !important;
+  line-height: 1.4 !important;
+}
+/* print-size: heading */
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn):is([class~="text-base"]),
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn) :is([class~="text-base"]) {
+  font-size: 12pt !important;
+  line-height: 1.4 !important;
+}
+/* print-size: title */
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn):is([class~="text-lg"], [class~="text-xl"], [class~="text-2xl"]),
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn) :is([class~="text-lg"], [class~="text-xl"], [class~="text-2xl"]) {
+  font-size: 16pt !important;
+  line-height: 1.4 !important;
+}
+#print-root { font-size: 11pt; }
+
+/* Papers are plain text and table lines: no box around titles, details, totals or labels (tests/plainLabels.test.js). */
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn) [class*="rounded"] {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+/* the document name lines up with the number under it */
+:is(#print-root, #printable-report, #printable-receipts-report, #printable-envelope, #printable-dn) [class*="rounded"][class~="inline-block"] {
+  text-align: inherit !important;
+}
+
 /* สีส้มหัวข้อบนใบเสนอราคาแบบส่งลูกค้า ต้องชนะกฎตัวอักษรดำด้านบน */
 #printable-report .qt-accent,
 html.dark #printable-report .qt-accent {
@@ -593,6 +651,9 @@ html.dark #printable-report .qt-accent {
 }
 
 @media print {
+  body, body * {
+    font-family: 'Sarabun', 'TH Sarabun New', 'TH SarabunPSK', sans-serif !important;
+  }
   *, *::before, *::after {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

@@ -18,7 +18,7 @@ export default function PrintModalHeader({ icon: Icon = FileText, title, docNo, 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-extrabold text-slate-900 sm:text-base">{title}</span>
-            {docNo && <span className="rounded-md bg-sky-100 px-2.5 py-0.5 font-mono text-xs font-bold text-sky-800">{docNo}</span>}
+            {docNo && <span className="font-mono text-xs font-bold text-sky-800">{docNo}</span>}
             {tag}
           </div>
           {subtitle && <p className="mt-0.5 truncate text-xs text-slate-500">{subtitle}</p>}

@@ -6,9 +6,10 @@ import { customerHeadingLabel, customerHeadingTail } from '../../lib/boqPresets'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { supabase } from '../../lib/supabase'
 import R2Image from '../R2Image'
+import { PRINT_FONT_FAMILY, PRINT_SIZE } from '../../lib/printFont'
 
 // เลขหน้า "หน้าที่ 1/2" แบบตัวอย่าง: margin box ของ @page (Chrome/Edge 131 ขึ้นไป) ติดไปกับเอกสารตอน printElement clone
-const PAGE_NUMBER_CSS = `@page { @bottom-left { content: "หน้าที่ " counter(page) "/" counter(pages); font: 9pt 'IBM Plex Sans Thai', sans-serif; } }`
+const PAGE_NUMBER_CSS = `@page { @bottom-left { content: "หน้าที่ " counter(page) "/" counter(pages); font: ${PRINT_SIZE.note}pt ${PRINT_FONT_FAMILY}; } }`
 
 function Meta({ label, children }) {
   return (
@@ -64,7 +65,7 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
     <>
     <style>{PAGE_NUMBER_CSS}</style>
     {/* หัวเอกสารอยู่ใน thead เพื่อให้ซ้ำทุกหน้าตอนพิมพ์ */}
-    <table className="w-full border-collapse text-[11px] leading-normal">
+    <table className="w-full border-collapse text-xs leading-normal">
       <thead className="break-inside-avoid">
         <tr>
           <td className="p-0 pb-4 text-left font-normal">

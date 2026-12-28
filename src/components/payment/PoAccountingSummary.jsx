@@ -10,10 +10,10 @@ export default function PoAccountingSummary({ accountingPlan, codes, whtFormOver
           การลงบัญชีอัตโนมัติ:
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+          className={`text-xs font-bold ${
             accountingPlan.isPreReceiptDeposit
-              ? 'bg-amber-100 text-amber-900 border border-amber-300'
-              : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+              ? 'text-amber-900'
+              : 'text-emerald-900'
           }`}
         >
           {accountingPlan.isPreReceiptDeposit

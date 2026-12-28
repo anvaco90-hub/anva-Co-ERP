@@ -510,7 +510,7 @@ export default function QuotationList() {
                           {q.quotation_no}
                         </Link>
                         <div className="mt-0.5 flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          <span className={`inline-flex items-center px-1.5 rounded text-xs font-bold border ${typeMeta.badgeCls}`}>
+                          <span className={`inline-flex items-center text-xs font-bold ${typeMeta.badgeCls}`}>
                             {typeMeta.shortLabel}
                           </span>
                           <span>{formatThaiDate(q.quotation_date || q.issue_date)}</span>

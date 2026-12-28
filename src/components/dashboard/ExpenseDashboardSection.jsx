@@ -413,7 +413,7 @@ export default function ExpenseDashboardSection({
               ))}
             </div>
 
-            <div className="flex-1 flex flex-col">
+            <div className="min-w-0 flex-1 flex flex-col">
               <div className="relative flex-1 flex items-end gap-1.5 sm:gap-2 border-b border-slate-200 dark:border-slate-700 pb-0.5">
                 <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
                   <div className="border-t border-slate-200/60 dark:border-slate-700/60" />
@@ -426,7 +426,7 @@ export default function ExpenseDashboardSection({
                   const unpaidPct = Math.round((m.unpaid / data.maxTrendValue) * 100)
                   return (
                     <div key={m.monthIndex} className="group relative flex-1 flex flex-col items-center h-full justify-end z-10">
-                      <div className="pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity z-20 shadow-lg">
+                      <div className="pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs text-white z-20 shadow-lg">
                         <div className="font-semibold">{m.label}: {baht(m.total)} บาท</div>
                         <div className="text-[#8FD4B1]">ชำระแล้ว: {baht(m.paid)}</div>
                         <div className="text-amber-300">รอชำระ: {baht(m.unpaid)}</div>

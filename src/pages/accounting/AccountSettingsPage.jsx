@@ -103,11 +103,11 @@ const ROLE_HINTS = {
 }
 
 const CATEGORY_BADGE = {
-  Asset: 'bg-sky-50 text-sky-700 border-sky-200',
-  Liability: 'bg-amber-50 text-amber-800 border-amber-200',
-  Equity: 'bg-purple-50 text-purple-800 border-purple-200',
-  Revenue: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Expense: 'bg-rose-50 text-rose-700 border-rose-200',
+  Asset: 'text-sky-700',
+  Liability: 'text-amber-800',
+  Equity: 'text-purple-800',
+  Revenue: 'text-emerald-700',
+  Expense: 'text-rose-700',
 }
 
 const CATEGORY_TH = { Asset: 'สินทรัพย์', Liability: 'หนี้สิน', Revenue: 'รายได้', Expense: 'ค่าใช้จ่าย' }
@@ -336,7 +336,7 @@ export default function AccountSettingsPage() {
                     {group.items.map((def) => {
                       const isConfigured = Boolean(roles[def.key])
                       const isDirty = Boolean(draft[def.key]) && draft[def.key] !== roles[def.key]
-                      const catCls = CATEGORY_BADGE[def.category] || 'bg-slate-100 text-slate-700 border-slate-200'
+                      const catCls = CATEGORY_BADGE[def.category] || 'text-slate-700'
 
                       return (
                         <div
@@ -346,7 +346,7 @@ export default function AccountSettingsPage() {
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{def.label}</span>
-                              <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${catCls}`}>
+                              <span className={`inline-flex items-center text-xs font-medium ${catCls}`}>
                                 {CATEGORY_TH[def.category] || def.category}
                               </span>
                               <span className="inline-flex items-center text-xs font-mono font-semibold text-slate-600">

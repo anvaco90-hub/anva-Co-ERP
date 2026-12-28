@@ -9,14 +9,15 @@ import { rowClick } from '../../lib/rowClick'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
-import { uploadFile } from '../../lib/files'
+import { getFileUrl, uploadFile } from '../../lib/files'
 import { can, requireWrite, errorMessage } from '../../lib/permissions'
 import { toast } from '../../lib/toast'
 import { promptDialog } from '../../lib/confirmDialog'
 import { callAdminUsers } from '../../lib/userAccounts'
 import UserAccounts from './UserAccounts'
 import R2Image, { FileLink } from '../../components/R2Image'
-import { escHtml } from '../../lib/printElement'
+import { staffRosterHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
 import {
   computePayrollTotals,
   savePayrollRun,
@@ -405,47 +406,8 @@ export default function HRDashboard() {
   }
 
   const handlePrintEmployeeReport = () => {
-    const win = window.open('', '_blank', 'width=960,height=720')
-    if (!win) return
-    const rowsHtml = filteredEmployees
-      .map(
-        (emp) => `
-      <tr>
-        <td style="text-align:center">
-          ${
-            /^(https?:|data:)/.test(emp.avatar_url || '')
-              ? `<img src="${escHtml(emp.avatar_url)}" style="width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid #cbd5e1;" />`
-              : `<div style="width:40px;height:40px;border-radius:8px;background:#f1f5f9;display:inline-flex;align-items:center;justify-content:center;color:#94a3b8;font-size:11px;">ไม่มีรูป</div>`
-          }
-        </td>
-        <td style="font-family:monospace;font-weight:bold;color:#1e88e5">${escHtml(emp.emp_code)}</td>
-        <td><strong>${escHtml(emp.full_name)}</strong></td>
-        <td>${escHtml(emp.department)}</td>
-        <td>${escHtml(emp.position)}</td>
-        <td style="font-family:monospace">${escHtml(emp.start_date || '-')}</td>
-        <td>${escHtml(emp.phone || '-')}</td>
-        <td style="text-align:right;font-family:monospace">${canEdit ? baht(emp.salary) : '***'}</td>
-      </tr>`
-      )
-      .join('')
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>รายงานทะเบียนพนักงาน</title>
-<style>
-  body { font-family: 'Sarabun', sans-serif; color: #0f172a; padding: 24px; font-size: 12px; }
-  h1 { margin: 0 0 4px; font-size: 18px; color: #1e88e5; }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: middle; }
-  th { background: #f8fafc; text-align: left; }
-</style></head><body>
-  <h1>รายงานทะเบียนพนักงาน (${escHtml(company.name)})</h1>
-  <div>จำนวนทั้งหมด ${filteredEmployees.length} คน · พิมพ์เมื่อ ${new Date().toLocaleString('th-TH')}</div>
-  <table>
-    <thead><tr><th style="width:52px;text-align:center">รูป</th><th>รหัส</th><th>ชื่อ - นามสกุล</th><th>แผนก</th><th>ตำแหน่ง</th><th>วันเริ่มงาน</th><th>เบอร์โทร</th><th style="text-align:right">เงินเดือน</th></tr></thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-</body></html>`)
-    win.document.close()
-    win.focus()
-    setTimeout(() => win.print(), 250)
+    const withPhotos = Promise.all(filteredEmployees.map(async (e) => ({ ...e, photo: await getFileUrl(e.avatar_url).catch(() => null) })))
+    printDoc(withPhotos.then((employees) => staffRosterHtml({ company, employees, showSalary: canEdit, today: localToday() })))
   }
 
   const addDaysIso = (iso, deltaDays) => {
@@ -1156,7 +1118,7 @@ export default function HRDashboard() {
                       <div className="inline-flex flex-col items-center gap-1">
                         <StatusBadge group={emp.status === 'inactive' ? 'danger' : 'success'} label={emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'} />
                         {emp.status === 'inactive' && inactiveHeldAssetMap.get(emp.id) > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 border border-amber-300 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
                             ค้างคืนทรัพย์สิน {inactiveHeldAssetMap.get(emp.id)} ชิ้น
                           </span>
                         )}
@@ -1387,12 +1349,12 @@ export default function HRDashboard() {
                     >
                       <td className="px-3 py-1.5 font-semibold text-slate-900">{l.emp_name}</td>
                       <td className="px-3 py-1.5 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
+                        <span className={`inline-flex items-center gap-1 font-semibold ${
                           l.leave_type === 'sick'
-                            ? 'bg-rose-100 text-rose-800'
+                            ? 'text-rose-800'
                             : l.leave_type === 'annual'
-                              ? 'bg-sky-100 text-sky-800'
-                              : 'bg-amber-100 text-amber-800'
+                              ? 'text-sky-800'
+                              : 'text-amber-800'
                         }`}>
                           {l.leave_type === 'sick' ? <HeartPulse className="h-3 w-3" /> : <Calendar className="h-3 w-3" />}
                           <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
@@ -1719,7 +1681,7 @@ export default function HRDashboard() {
                       >
                         <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
                           {p.run_code}
-                          <span className="ml-1.5 rounded-md bg-slate-100 px-2 py-0.5 font-sans text-xs font-medium text-slate-600">{PAY_TYPE_LABEL[p.pay_type] || PAY_TYPE_LABEL.salary}</span>
+                          <span className="ml-1.5 font-sans text-xs font-medium text-slate-600">{PAY_TYPE_LABEL[p.pay_type] || PAY_TYPE_LABEL.salary}</span>
                           <div className="font-sans text-xs font-normal text-slate-500">งวด {payPeriodLabel(p.pay_period_start, p.pay_period_end)}</div>
                         </td>
                         <td className="px-3 py-1.5 font-mono whitespace-nowrap">{p.pay_date}</td>

@@ -180,22 +180,22 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                   </span>
                 )}
                 {it.costSource === 'boq' && (
-                  <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                     ต้นทุนวัสดุจาก BOQ
                   </span>
                 )}
                 {it.costSource === 'stock' && (
-                  <span className="rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300">
+                  <span className="text-xs font-bold text-sky-700 dark:text-sky-300">
                     ต้นทุนเฉลี่ยในสโตร์
                   </span>
                 )}
                 {it.costSource === 'manual' && !it.price && (
-                  <span className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                  <span className="text-xs font-bold text-amber-800 dark:text-amber-300">
                     ระบุราคาซื้อจริงจากร้านค้า (ไม่ใช้ราคาขายลูกค้า)
                   </span>
                 )}
                 {Number(it.sellingPriceRef || 0) > 0 && Number(it.price || 0) >= Number(it.sellingPriceRef || 0) && (
-                  <span className="rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-2 py-0.5 text-xs font-bold text-rose-700 dark:text-rose-300">
+                  <span className="text-xs font-bold text-rose-700 dark:text-rose-300">
                     ระวัง: ราคาซื้อ &ge; ราคาขาย QT!
                   </span>
                 )}

@@ -829,7 +829,7 @@ export default function ExpenseFormModal({
                   </label>
 
                   {whtFormLabel && (
-                    <span className="rounded-md bg-purple-100 text-purple-800 px-2.5 py-0.5 text-xs font-semibold">
+                    <span className="text-purple-800 text-xs font-semibold">
                       {whtFormLabel}
                     </span>
                   )}

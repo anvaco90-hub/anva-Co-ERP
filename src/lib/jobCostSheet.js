@@ -30,6 +30,20 @@ export const COST_BUCKETS = [
   ['other', 'ค่าใช้จ่ายอื่นๆ'],
 ]
 
+/** Label per source of a cost line. */
+export const COST_SOURCES = {
+  po: 'สั่งซื้อ (PO)',
+  stockIn: 'รับเข้าสโตร์ตรง (ไม่ผ่าน PO)',
+  expense: 'ค่าใช้จ่ายทั่วไป',
+  stock: 'เบิกจากสต็อก (หักของคืนแล้ว)',
+  fleet: 'ค่าน้ำมัน (ฟีดการ์ด)',
+  labor: 'ค่าแรงรายวัน',
+  retention: 'ค่าประกันงาน',
+  payroll: 'เงินเดือน (รอบจ่ายที่ระบุโครงการ)',
+}
+
+export const monthLabel = (m) => (m ? new Date(`${m}-01`).toLocaleDateString('th-TH', { year: '2-digit', month: 'short' }) : 'ไม่ระบุวันที่')
+
 /** Expense category -> bucket. */
 export function expenseBucket(e) {
   const c = `${e?.expense_category || ''} ${e?.description || ''}`

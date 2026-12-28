@@ -208,13 +208,13 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
             <div id="printable-dn" className="mx-auto max-w-[210mm] bg-white p-10 text-sm leading-relaxed text-black shadow-md">
               <div className="flex items-start justify-between border-b-2 border-black pb-4">
                 <div>
-                  <h1 className="text-lg font-bold">{company.name}</h1>
+                  <h1 className="text-base font-bold">{company.name}</h1>
                   <p className="text-[11px] text-neutral-600">{companyAddressLine(company)}</p>
                   <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
                 </div>
                 <div className="text-right">
                   <div className="inline-block rounded border-2 border-black bg-neutral-100 px-4 py-2" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
-                    <h2 className="text-base font-extrabold">ใบส่งสินค้า</h2>
+                    <h2 className="text-lg font-extrabold">ใบส่งสินค้า</h2>
                   </div>
                   <div className="mt-2 space-y-0.5">
                     <div>เลขที่: <b className="font-mono text-sm">{printing.dn_no}</b></div>

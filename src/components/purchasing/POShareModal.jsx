@@ -12,7 +12,7 @@ export default function POShareModal({ po, onClose }) {
 
   const poUrl = `${window.location.origin}/purchasing/po/${po.id}`
   const vendorName = po.vendors?.vendor_name || 'ผู้ขาย'
-  const projectInfo = po.projects ? `${po.projects.project_code} ${po.projects.project_name}` : 'ของกลางบริษัท'
+  const projectInfo = po.projects ? `${po.projects.project_code} ${po.projects.project_name}` : 'ส่วนกลางบริษัท'
   const dueDateStr = po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date) : 'ตามตกลง'
 
   const summaryMessage = `*ใบสั่งซื้อ (Purchase Order) - ANVA & Co.*
@@ -83,7 +83,7 @@ export default function POShareModal({ po, onClose }) {
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 dark:bg-slate-800/60 dark:border-slate-700">
             <div className="flex items-center justify-between">
               <span className="font-mono text-sm font-black text-slate-900 dark:text-slate-100">{po.po_no}</span>
-              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+              <span className="text-xs font-bold text-emerald-800">
                 {baht(po.total_amount)} บาท
               </span>
             </div>

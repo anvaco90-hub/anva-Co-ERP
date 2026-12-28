@@ -1,4 +1,6 @@
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { tabScrollLeft } from '../../lib/tabScroll'
 import NotificationCountBadge from './NotificationCountBadge'
 
 // สีประจำโมดูล ใช้เฉพาะแท็บที่เลือก (เส้นใต้ + ตัวอักษร + ไอคอน + ตัวนับ) ตาม Design System
@@ -29,6 +31,7 @@ const IDLE =
 /**
  * ModuleTabsBar - แถบแท็บแบบเส้นใต้ (Underline Tabs) พื้นทึบ ติดใต้แถบนำทางเมื่อเลื่อน
  * attached: วางเป็นลูกตัวแรกของหน้า (ต่อจากแถบนำทาง) จะขยายเต็มความกว้างและต่อเป็นชิ้นเดียวกับ header
+ * bare: แท็บย่อยภายในการ์ดหรือหน้าต่าง เหลือแค่เส้นล่าง ไม่มีกรอบ ไม่ติดบนจอ
  * รองรับทั้งโหมด Router (to) และโหมด State (activeKey + onSelect)
  */
 export default function ModuleTabsBar({
@@ -38,8 +41,25 @@ export default function ModuleTabsBar({
   accent = 'sky',
   sticky = true,
   attached = false,
+  bare = false,
 }) {
   const palette = ACCENT_STYLES[accent] || ACCENT_STYLES.sky
+  const navRef = useRef(null)
+  const { pathname, search } = useLocation()
+
+  // จอแคบ: เลื่อนเฉพาะแถบแท็บไปหาแท็บที่เปิดอยู่ (scrollIntoView จะเลื่อนทั้งหน้าไปด้วย)
+  useEffect(() => {
+    const nav = navRef.current
+    const tab = nav?.querySelector('[aria-current="page"]')
+    if (!tab) return
+    nav.scrollLeft = tabScrollLeft({
+      scrollLeft: nav.scrollLeft,
+      viewWidth: nav.clientWidth,
+      contentWidth: nav.scrollWidth,
+      tabLeft: tab.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft,
+      tabWidth: tab.offsetWidth,
+    })
+  }, [pathname, search, activeKey])
 
   const itemCls = (isAct) =>
     `group relative my-1.5 flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-sm ring-1 ring-inset transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
@@ -58,15 +78,15 @@ export default function ModuleTabsBar({
 
   // -mt-4 หักล้าง space-y-4 ของ main เพื่อให้ติดกับแถบนำทางพอดี; -mx/px ให้พื้นทึบเต็มขอบ main
   const frame = attached
-    ? '-mx-4 md:-mx-6 lg:-mx-8 -mt-4 px-4 md:px-6 lg:px-8 border-b'
-    : 'rounded-xl border px-2'
+    ? '-mx-4 md:-mx-6 lg:-mx-8 -mt-4 px-4 md:px-6 lg:px-8 border-b shadow-[0_1px_3px_rgba(15,23,42,0.05)]'
+    : bare ? 'border-b' : 'rounded-xl border px-2 shadow-[0_1px_3px_rgba(15,23,42,0.05)]'
 
   return (
     <div
-      style={sticky ? { top: 'var(--erp-nav-h, 0px)' } : undefined}
-      className={`${sticky ? 'sticky z-30 ' : ''}${frame} border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:border-slate-800 dark:bg-slate-900`}
+      style={sticky && !bare ? { top: 'var(--erp-nav-h, 0px)' } : undefined}
+      className={`${sticky && !bare ? 'sticky z-30 ' : ''}${frame} border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900`}
     >
-      <nav aria-label="เมนูย่อยของโมดูล" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+      <nav ref={navRef} aria-label="เมนูย่อยของโมดูล" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {items.map((item) => {
           const Icon = item.icon
           const key = item.key || item.to || item.label

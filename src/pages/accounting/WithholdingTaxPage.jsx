@@ -20,6 +20,7 @@ import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 import { RD_FORMS, PAYROLL_FORMS, pndLines, pndSeqOf, returnRows } from '../../lib/rdFile'
 import { buildPndSheetHtml } from '../../lib/pndSheet'
+import { printWhenReady } from '../../lib/printFont'
 import RdExportModal from './RdExportModal'
 import PayrollTaxPanel from './PayrollTaxPanel'
 import Pagination from '../../components/Pagination'
@@ -255,8 +256,7 @@ export default function WithholdingTaxPage() {
     if (!win) { toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์'); return }
     win.document.write(html)
     win.document.close()
-    win.focus()
-    win.print()
+    printWhenReady(win)
   }
 
   // the certificate's line on the attachment sheet of its own form and period
@@ -293,10 +293,9 @@ export default function WithholdingTaxPage() {
         : []
       win.document.write(wrap50Tawi(certificates.map((c) => c.payee.documentNo).join(', '), pages({ signatureUrl, stampUrl })))
       win.document.close()
-      win.focus()
       // signature and stamp images must be decoded before printing
       await Promise.all([...win.document.images].map((img) => img.decode()))
-      win.print()
+      await printWhenReady(win)
     } catch (err) {
       console.error('50 tawi print failed:', err)
       imageFailed()
@@ -520,7 +519,7 @@ export default function WithholdingTaxPage() {
                       {row.edit_note && (
                         <div
                           title={row.edit_note}
-                          className={`mt-1 ml-1 inline-block rounded-md px-2 py-0.5 text-xs font-medium ${row.edit_note.includes(BOOKS_NOTE) ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-sky-200 bg-sky-50 text-[#0077A8]'}`}
+                          className={`mt-1 ml-1 inline-block text-xs font-medium ${row.edit_note.includes(BOOKS_NOTE) ? 'text-rose-700' : 'text-[#0077A8]'}`}
                         >
                           {row.edit_note.includes(BOOKS_NOTE) ? `แก้ไขแล้ว · ${BOOKS_NOTE}` : 'แก้ไขแล้ว'}
                         </div>

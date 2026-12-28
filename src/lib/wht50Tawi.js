@@ -4,6 +4,7 @@ import { thaiBahtText, formatThaiDate, formatBaht } from './accounting.js'
 import { fromRow, normalizeTaxId } from './companyProfile.js'
 import { escHtml } from './printElement.js'
 import { whtDocKey, whtRowsForOutput } from './whtPayee.js'
+import { PRINT_FONT_HEAD } from './printFont.js'
 
 // box numbers as printed on the form; the monthly ภ.ง.ด.1 has no box, salary is certified under 1ก
 const FORM_BOXES = ['ภ.ง.ด.1ก', 'ภ.ง.ด.1ก พิเศษ', 'ภ.ง.ด.2', 'ภ.ง.ด.3', 'ภ.ง.ด.2ก', 'ภ.ง.ด.3ก', 'ภ.ง.ด.53']
@@ -182,7 +183,7 @@ export const wrap50Tawi = (title, pages) => `<!DOCTYPE html>
 <style>
   @page { size: A4; margin: 7mm; }
   * { box-sizing: border-box; }
-  body { font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', Tahoma, sans-serif; margin: 0 auto; width: 196mm; color: #111; font-size: 8.8pt; line-height: 1.2; }
+  body { margin: 0 auto; width: 196mm; color: #111; font-size: 8.8pt; line-height: 1.2; }
   .page { break-inside: avoid; }
   .page + .page { break-before: page; }
   .copies { font-size: 8pt; margin-bottom: 1mm; }
@@ -237,5 +238,5 @@ export const wrap50Tawi = (title, pages) => `<!DOCTYPE html>
   .seal { flex: none; width: 21mm; height: 21mm; border: 1px solid #111; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 7pt; overflow: hidden; }
   .seal img { max-width: 100%; max-height: 100%; }
   .foot { display: flex; gap: 2mm; font-size: 8pt; margin-top: 1mm; }
-</style></head>
+</style>${PRINT_FONT_HEAD}</head>
 <body>${pages.join('\n')}</body></html>`

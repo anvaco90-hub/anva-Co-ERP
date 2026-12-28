@@ -113,12 +113,12 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
       </div>
 
       <div className="flex-1 overflow-auto bg-slate-100 p-4">
-        <div id="printable-report" className="paper-sheet mx-auto w-full min-w-[900px] max-w-6xl bg-white p-6 text-[11px] leading-snug text-black shadow">
+        <div id="printable-report" className="paper-sheet mx-auto w-full min-w-[900px] max-w-6xl bg-white p-6 text-xs leading-snug text-black shadow">
           <div className="text-center">
             <h1 className="text-base font-bold">{company.name}</h1>
             <p>{companyAddressLine(company)}</p>
             <p>{companyTaxLine(company)}</p>
-            <h2 className="mt-2 text-sm font-bold">รายงานการจ่ายเงินเดือนพนักงาน{perEntry ? '' : ' (สรุปรายคน)'}</h2>
+            <h2 className="mt-2 text-lg font-bold">รายงานการจ่ายเงินเดือนพนักงาน{perEntry ? '' : ' (สรุปรายคน)'}</h2>
             <p>วันที่จ่าย {badRange ? '-' : periodText}{activeDept ? ` · แผนก${activeDept}` : ''}</p>
           </div>
           <div className="mb-1 mt-2 flex justify-between">

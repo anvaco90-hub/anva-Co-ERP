@@ -75,7 +75,7 @@ ${approval.isApproved && approval.shortLabel ? `• ${approval.shortLabel}\n` : 
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <span>แชร์{boq ? ' BOQ' : docName}</span>
-                <span className="rounded bg-hivis px-2 py-0.5 text-xs font-black text-slate-900 font-mono dark:text-slate-100">
+                <span className="text-xs font-black text-slate-900 font-mono dark:text-slate-100">
                   {docNo}
                 </span>
               </h3>

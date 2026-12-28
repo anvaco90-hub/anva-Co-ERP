@@ -167,24 +167,24 @@ export default function IssueDetailModal({
                   สมการเปลี่ยนแปลงจำนวนสต็อกคงเหลือ:
                 </span>
                 <div className="flex items-center gap-2 font-mono text-sm">
-                  <span className="rounded bg-white dark:bg-slate-700 px-2.5 py-1 border border-slate-200 dark:border-slate-600 font-semibold">
+                  <span className="font-semibold">
                     ยอดก่อนทำรายการ: <b>{formatIntQty(record.qtyBefore)}</b> {record.items[0]?.unit}
                   </span>
                   <span className="font-bold text-slate-400 dark:text-slate-500">
                     {isReturn ? '+' : '-'}
                   </span>
                   <span
-                    className={`rounded px-2.5 py-1 font-bold ${
+                    className={`font-bold ${
                       isReturn
-                        ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-                        : 'bg-rose-100 text-rose-900 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-700'
+                        ? 'text-emerald-900 dark:text-emerald-300'
+                        : 'text-rose-900 dark:text-rose-300'
                     }`}
                   >
                     {isReturn ? `รับคืน: +${formatIntQty(record.diffQty)}` : `ปรับลด: -${formatIntQty(record.diffQty)}`}{' '}
                     {record.items[0]?.unit}
                   </span>
                   <span className="font-bold text-slate-400 dark:text-slate-500">=</span>
-                  <span className="rounded bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-2.5 py-1 font-black">
+                  <span className="text-slate-900 dark:text-white font-black">
                     ยอดสต็อกคงเหลือสุทธิ: {formatIntQty(record.qtyAfter)} {record.items[0]?.unit}
                   </span>
                 </div>
@@ -263,7 +263,7 @@ export default function IssueDetailModal({
             </div>
             <div className="text-right">
               <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
-                <h2 className="text-sm font-black uppercase tracking-wider">
+                <h2 className="text-lg font-black uppercase tracking-wider">
                   {isIssue ? 'ใบเบิกพัสดุ' : isReturn ? 'ใบรับคืนพัสดุเข้าสโตร์' : 'ใบปรับยอดสต็อก'}
                 </h2>
                 <p className="text-xs font-bold">
@@ -356,7 +356,7 @@ export default function IssueDetailModal({
           {/* ช่องลงนาม 4 ฝ่าย มาตรฐานเอกสารองค์กร */}
           <div className="grid grid-cols-4 gap-3 mt-12 pt-4 border-t border-neutral-300 text-center text-xs">
             <div className="space-y-10">
-              <div>ลงชื่อ.......................................................</div>
+              <div>ลงชื่อ.............................................</div>
               <div>
                 <div>( {record.userName || '...................................................'} )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">{isIssue ? 'ผู้ขอเบิกพัสดุ' : 'ผู้ส่งคืนพัสดุ'}</div>
@@ -365,7 +365,7 @@ export default function IssueDetailModal({
             </div>
 
             <div className="space-y-10">
-              <div>ลงชื่อ.......................................................</div>
+              <div>ลงชื่อ.............................................</div>
               <div>
                 <div>( ................................................... )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">ผู้จ่ายพัสดุ / เจ้าหน้าที่สโตร์</div>
@@ -374,7 +374,7 @@ export default function IssueDetailModal({
             </div>
 
             <div className="space-y-10">
-              <div>ลงชื่อ.......................................................</div>
+              <div>ลงชื่อ.............................................</div>
               <div>
                 <div>( ................................................... )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">ผู้รับพัสดุ / ผู้ตรวจรับ</div>
@@ -383,7 +383,7 @@ export default function IssueDetailModal({
             </div>
 
             <div className="space-y-10">
-              <div>ลงชื่อ.......................................................</div>
+              <div>ลงชื่อ.............................................</div>
               <div>
                 <div>( ................................................... )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">ผู้จัดการโครงการ / ผู้อนุมัติ</div>

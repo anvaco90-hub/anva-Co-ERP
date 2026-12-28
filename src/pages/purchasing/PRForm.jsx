@@ -390,7 +390,7 @@ export default function PRForm() {
 
   // ตัวเลือกสำหรับ SearchableSelect
   const projectOptions = [
-    { value: '', label: 'ของกลางบริษัท / สต็อกส่วนกลาง (ไม่ระบุโครงการ)', badge: 'ของกลาง', keywords: 'ของกลาง สต็อก ส่วนกลาง' },
+    { value: '', label: 'ส่วนกลางบริษัท (ไม่ระบุโครงการ)', badge: 'ส่วนกลาง', keywords: 'ส่วนกลาง ของกลาง สต็อก' },
     ...projects.map((p) => ({
       value: p.id,
       badge: p.project_code,
@@ -634,7 +634,7 @@ export default function PRForm() {
                 <FileText className="h-4 w-4 text-sky-700 dark:text-sky-400" />
                 <span>จากใบเสนอราคา <b className="font-mono text-sky-800 dark:text-sky-300">{quotationSync.quotation_no}</b></span>
                 {quotationSync.shortfallOnly && (
-                  <span className="rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-black text-amber-900 dark:text-amber-300">
+                  <span className="text-xs font-black text-amber-900 dark:text-amber-300">
                     เฉพาะส่วนที่ขาด ({quotationSync.shortfallCount} รายการ)
                   </span>
                 )}

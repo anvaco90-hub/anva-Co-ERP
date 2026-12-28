@@ -707,7 +707,7 @@ export default function POForm() {
       return {
         value: p.id,
         badge: p.pr_no,
-        label: `${p.pr_no} [${statusText}] · ${p.projects ? `${p.projects.project_code} ${p.projects.project_name}` : 'ของกลางบริษัท'}`,
+        label: `${p.pr_no} [${statusText}] · ${p.projects ? `${p.projects.project_code} ${p.projects.project_name}` : 'ส่วนกลางบริษัท'}`,
         subLabel: `วันที่ขอ: ${p.request_date} ${p.projects ? `(โครงการ: ${p.projects.project_name})` : ''}`,
         keywords: `${p.pr_no} ${p.pr_no.replace(/[^0-9]/g, '')} ${p.projects?.project_code || ''} ${p.projects?.project_name || ''} ${p.request_date}`,
       }
@@ -715,7 +715,7 @@ export default function POForm() {
   ]
 
   const projectOptions = [
-    { value: '', label: 'ของกลางบริษัท / สต็อกส่วนกลาง (ไม่ระบุโครงการ)', badge: 'ของกลาง', keywords: 'ของกลาง สต็อก ส่วนกลาง' },
+    { value: '', label: 'ส่วนกลางบริษัท (ไม่ระบุโครงการ)', badge: 'ส่วนกลาง', keywords: 'ส่วนกลาง ของกลาง สต็อก' },
     ...projects.map((pj) => ({
       value: pj.id,
       badge: pj.project_code,
@@ -817,7 +817,7 @@ export default function POForm() {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-base font-black tracking-tight text-slate-900 dark:text-white">{company.name}</span>
-              <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-xs font-bold">
+              <span className="text-sky-700 dark:text-sky-300 text-xs font-bold">
                 สำนักงานใหญ่
               </span>
             </div>
@@ -1606,7 +1606,7 @@ export default function POForm() {
                   คำนวณภาษี &amp; ยอดสุทธิใบสั่งซื้อ
                 </h4>
                 {whtParsed.rate > 0 && (
-                  <span className="text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800">
+                  <span className="text-xs font-bold text-purple-700 dark:text-purple-300">
                     {whtFormType}
                   </span>
                 )}

@@ -596,18 +596,18 @@ export default function IssueForm() {
                                 <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
                                   <div className="flex flex-wrap items-center justify-between text-sm text-slate-600 dark:text-slate-300 gap-2">
                                     <div className="flex items-center gap-1.5 font-mono text-sm flex-wrap">
-                                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-700 dark:text-slate-200 font-semibold">
+                                      <span className="text-slate-700 dark:text-slate-200 font-semibold">
                                         ในคลังมี: <b className="text-slate-900 dark:text-white">{formatIntQty(currentStock)}</b> {it.unit}
                                       </span>
                                       <span className="text-slate-400 dark:text-slate-500 font-bold">-</span>
-                                      <span className="rounded-md bg-amber-100 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-amber-900 dark:text-amber-300 font-bold">
+                                      <span className="text-amber-900 dark:text-amber-300 font-bold">
                                         เบิก: <b>{formatIntQty(reqQty)}</b> {it.unit}
                                       </span>
                                       <span className="text-slate-400 dark:text-slate-500 font-bold">=</span>
                                       <span
-                                        className={`rounded-md px-2.5 py-0.5 font-bold ${over
-                                            ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
-                                            : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                                        className={`font-bold ${over
+                                            ? 'text-rose-800 dark:text-rose-300'
+                                            : 'text-emerald-900 dark:text-emerald-300'
                                           }`}
                                       >
                                         {over

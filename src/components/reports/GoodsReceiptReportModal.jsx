@@ -384,7 +384,7 @@ export default function GoodsReceiptReportModal({
               <div className="flex justify-between items-start gap-4">
                 <div className="text-left">
                   <div className="flex items-center gap-2">
-                    <h1 className="text-lg font-black text-black">
+                    <h1 className="text-base font-black text-black">
                       {company.name}
                     </h1>
                   </div>
@@ -407,7 +407,7 @@ export default function GoodsReceiptReportModal({
               </div>
 
               <div className="mt-2 text-center border-t border-b border-black py-1.5">
-                <h2 className="text-base font-black text-black tracking-wide">
+                <h2 className="text-lg font-black text-black tracking-wide">
                   รายงานประวัติการนำเข้าและตรวจรับพัสดุ (Goods Receipts & Inbound History Report)
                 </h2>
                 <div className="text-xs text-neutral-800 mt-0.5 flex items-center justify-center gap-4 flex-wrap">
@@ -491,7 +491,7 @@ export default function GoodsReceiptReportModal({
                       const grossUnitPrice = row.qtyReceived > 0 ? Math.round((grossItemTotal / row.qtyReceived) * 100) / 100 : Math.round(netUnitPrice * 1.07 * 100) / 100
 
                       return (
-                        <tr key={row.id || idx} className="text-[11px] bg-white hover:bg-slate-50">
+                        <tr key={row.id || idx} className="text-xs bg-white hover:bg-slate-50">
                           {/* ลำดับ */}
                           <td className="py-1.5 px-1 text-center align-middle font-mono text-neutral-600 border border-black">
                             {idx + 1}
@@ -505,7 +505,7 @@ export default function GoodsReceiptReportModal({
                               </div>
                             ) : (
                               <div>
-                                <div className="inline-block border border-neutral-300 bg-neutral-100 rounded px-2 py-0.5 text-center leading-tight">
+                                <div className="inline-block text-center leading-tight">
                                   <div className="font-bold text-black text-[10px]">
                                     รับ {row.receiptHistory.length} รอบ
                                   </div>

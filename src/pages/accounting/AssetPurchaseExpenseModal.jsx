@@ -1,4 +1,6 @@
-import { printElement } from '../../lib/printElement'
+import { assetPurchaseHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -63,6 +65,7 @@ export default function AssetPurchaseExpenseModal({
   projects = [],
   categories = DEFAULT_ASSET_CATEGORIES,
 }) {
+  const company = useCompanyProfile()
   const today = localToday()
   const defaultCat = categories[0]?.name || DEFAULT_ASSET_CATEGORIES[0].name
 
@@ -231,6 +234,17 @@ export default function AssetPurchaseExpenseModal({
     } finally {
       setUploading(false)
     }
+  }
+
+  const printDraft = () => {
+    const proj = projects.find((p) => p.id === projectId)
+    printDoc(assetPurchaseHtml({
+      company, expenseDate, dueDate, creditDays, refDocNo, notes, priceType, totals, today,
+      description: headerDesc,
+      vendor: { name: vendorName, address: vendorAddress, postalCode: vendorPostalCode, taxId: vendorTaxId, branchNo: vendorBranchNo },
+      project: proj && `${proj.project_code} - ${proj.project_name}`,
+      items: items.map((r) => ({ ...r, category_name: r.category_name || defaultCat })),
+    }))
   }
 
   const showToast = (msg) => {
@@ -487,7 +501,7 @@ export default function AssetPurchaseExpenseModal({
                 </button>
                 <button
                   type="button"
-                  onClick={(e) => printElement(e.currentTarget.closest('[role="dialog"]'), 'ใบซื้อสินทรัพย์')}
+                  onClick={printDraft}
                   className="flex flex-col items-center gap-0.5 hover:text-[#00AEEF] cursor-pointer"
                 >
                   <Printer className="h-4 w-4" />
@@ -495,7 +509,7 @@ export default function AssetPurchaseExpenseModal({
                 </button>
                 <button
                   type="button"
-                  onClick={(e) => printElement(e.currentTarget.closest('[role="dialog"]'), 'ใบซื้อสินทรัพย์')}
+                  onClick={printDraft}
                   className="flex flex-col items-center gap-0.5 hover:text-[#00AEEF] cursor-pointer"
                 >
                   <Download className="h-4 w-4" />

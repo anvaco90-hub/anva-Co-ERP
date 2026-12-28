@@ -1,4 +1,6 @@
-import { escHtml } from '../../lib/printElement'
+import { paymentVoucherHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { rowClick } from '../../lib/rowClick'
 import { toast } from '../../lib/toast'
 import { useState, useEffect, useCallback, useMemo } from 'react'
@@ -7,7 +9,7 @@ import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
-import { exportToCSV, formatThaiDate, thaiBahtText } from '../../lib/accounting'
+import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import PaymentPreparationFormModal from './PaymentPreparationFormModal'
@@ -58,6 +60,7 @@ export default function PaymentPreparationPage() {
   const [search, setSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
+  const company = useCompanyProfile()
   const [showAllTotals, setShowAllTotals] = useState(false)
   const [selectedPayIds, setSelectedPayIds] = useState([])
 
@@ -149,73 +152,7 @@ export default function PaymentPreparationPage() {
     exportToCSV(`${doc.pay_no}_BankTransfer`, rows)
   }
 
-  const handlePrintPayVoucher = (doc) => {
-    const win = window.open('', '_blank', 'width=900,height=1000')
-    if (!win) return
-    const items = doc.payment_preparation_items || []
-    win.document.write(`<!DOCTYPE html>
-<html lang="th"><head><meta charset="utf-8"/>
-<title>ใบเตรียมจ่าย / ใบสำคัญจ่าย ${escHtml(doc.pay_no)}</title>
-<style>
-  body { font-family: 'Sarabun', sans-serif; margin: 24px; color: #111827; font-size: 13px; }
-  h1 { font-size: 19px; margin: 0; }
-  .head { display:flex; justify-content:space-between; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px; }
-  table { width:100%; border-collapse:collapse; margin-top:12px; }
-  th, td { border:1px solid #cbd5e1; padding:7px 8px; font-size:12px; }
-  th { background:#f1f5f9; }
-  .num { text-align:right; font-variant-numeric:tabular-nums; }
-  .sigs { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:32px; text-align:center; }
-  .sig { border-top:1px solid #475569; padding-top:6px; margin-top:36px; font-size:12px; }
-</style></head>
-<body>
-  <div class="head">
-    <div>
-      <h1>ใบเตรียมจ่าย / ใบสำคัญจ่าย (Payment Preparation)</h1>
-      <div>โหมด: ${doc.mode === 'direct_payment' ? 'จ่ายตรงไม่มี VAT (ชำระหนี้/เงินทุน)' : doc.batch_scope === 'multi_vendor' ? 'รวมจ่ายหลายผู้จำหน่าย' : 'รวมบิลผู้จำหน่ายรายเดียว'}</div>
-    </div>
-    <div style="text-align:right;">
-      <div>เลขที่: <strong>${escHtml(doc.pay_no)}</strong></div>
-      <div>วันที่: ${escHtml(formatThaiDate(doc.pay_date))}</div>
-    </div>
-  </div>
-  <div><strong>ผู้รับเงิน:</strong> ${escHtml(doc.recipient_name || '-')} | <strong>ธนาคาร:</strong> ${escHtml(doc.bank_name || '-')} ${escHtml(doc.bank_account_no || '')}</div>
-  <div style="margin-top:4px;"><strong>สาเหตุที่ขออนุมัติ:</strong> ${escHtml(doc.request_reason || '-')}</div>
-
-  <table>
-    <thead>
-      <tr><th>#</th><th>รายการ</th><th>รหัสบัญชี</th><th>ผู้รับเงิน</th><th class="num">ยอดตั้งเบิก</th><th class="num">หัก ณ ที่จ่าย</th><th class="num">ยอดโอนสุทธิ</th></tr>
-    </thead>
-    <tbody>
-      ${items.map((it, i) => `
-        <tr>
-          <td style="text-align:center;">${i + 1}</td>
-          <td>${escHtml(it.description)}</td>
-          <td style="text-align:center;">${escHtml(it.account_code || '-')}</td>
-          <td>${escHtml(it.vendor_name || '-')}</td>
-          <td class="num">${baht(it.gross_amount)}</td>
-          <td class="num">${baht(it.wht_amount)}</td>
-          <td class="num"><strong>${baht(it.net_amount)}</strong></td>
-        </tr>
-      `).join('')}
-      <tr style="background:#f8fafc; font-weight:bold;">
-        <td colspan="4" style="text-align:right;">รวมทั้งสิ้น (${escHtml(thaiBahtText(doc.net_amount))})</td>
-        <td class="num">${baht(doc.total_gross)}</td>
-        <td class="num">${baht(doc.total_wht)}</td>
-        <td class="num">${baht(doc.net_amount)}</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div class="sigs">
-    <div><div class="sig">ผู้จัดเตรียม: ${escHtml(doc.prepared_by || '-')}</div></div>
-    <div><div class="sig">ผู้ขออนุมัติ: ${escHtml(doc.requested_by || '-')}</div></div>
-    <div><div class="sig">ผู้อนุมัติ: ${escHtml((doc.approved_by_list && doc.approved_by_list.length ? doc.approved_by_list : doc.approvers || []).join(', ') || '-')}</div></div>
-  </div>
-</body></html>`)
-    win.document.close()
-    win.focus()
-    setTimeout(() => win.print(), 250)
-  }
+  const handlePrintPayVoucher = (doc) => printDoc(paymentVoucherHtml({ company, doc }))
 
   return (
     <div className="space-y-3">
@@ -334,7 +271,7 @@ export default function PaymentPreparationPage() {
                   <td className="py-1.5 px-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-slate-800 dark:text-slate-100">{doc.recipient_name}</span>
-                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-xs font-semibold">
+                      <span className="text-slate-600 dark:text-slate-300 text-xs font-semibold">
                         {doc.mode === 'direct_payment'
                           ? 'จ่ายตรงไม่มี VAT'
                           : doc.batch_scope === 'multi_vendor'
