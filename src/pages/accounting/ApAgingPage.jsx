@@ -18,6 +18,7 @@ import { isApAwaitingReceipt } from '../../lib/apLedger'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { apAwaitingSummary } from '../../lib/apReport'
 import Modal from '../../components/common/Modal'
+import SlipLinks from '../../components/payment/SlipLinks'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -639,8 +640,8 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
   )
 }
 
-// Payments of an opening payable have no other page: a PO payable is handled on its PO.
-function ApOpeningActions({ row, canWrite, onChanged }) {
+// Payments of a payable and their slips. Only an opening payable is cancelled here: a PO payable is handled on its PO.
+function ApPayments({ row, canWrite, onChanged }) {
   const [payments, setPayments] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -648,15 +649,15 @@ function ApOpeningActions({ row, canWrite, onChanged }) {
   useEffect(() => {
     supabase
       .from('payment_transactions')
-      .select('id, transaction_no, payment_date, amount_paid, status')
-      .eq('document_type', 'AP')
-      .eq('document_id', row.id)
+      .select('id, transaction_no, payment_date, amount_paid, status, slip_keys')
+      .in('document_type', ['AP', 'PO'])
+      .in('document_id', [row.id, row.po_id].filter(Boolean)) // a PO is paid against the PO or against its payable
       .order('payment_date')
       .then(({ data, error: err }) => {
         if (err) setError(rpcErrorText(err))
         else setPayments((data || []).filter((p) => p.status !== 'cancelled'))
       })
-  }, [row.id])
+  }, [row.id, row.po_id])
 
   const run = async (message, title, action, done) => {
     if (!canWrite()) return
@@ -682,20 +683,25 @@ function ApOpeningActions({ row, canWrite, onChanged }) {
     run(`ยกเลิกยอดยกมา ${row.doc_no} ${formatBaht(row.total_debt)} และกลับรายการบัญชี`, 'ยกเลิกยอดยกมาเจ้าหนี้',
       (reason) => cancelApOpening(row.id, reason), 'ยกเลิกยอดยกมาแล้ว')
 
+  if (!row.is_opening && !error && !payments?.length) return null
+
   return (
     <div className="space-y-2">
-      <h4 className="text-sm font-bold text-slate-900 dark:text-white">ยอดยกมา: การจ่ายเงินและการยกเลิก</h4>
+      <h4 className="text-sm font-bold text-slate-900 dark:text-white">{row.is_opening ? 'ยอดยกมา: การจ่ายเงินและการยกเลิก' : 'รายการจ่ายเงิน'}</h4>
       {error && <p className="text-sm text-rose-600">{error}</p>}
       {payments?.map((p) => (
         <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700">
           <span>{p.transaction_no} · {formatThaiDate(p.payment_date)} · {formatBaht(p.amount_paid)}</span>
-          <Button variant="danger" size="sm" disabled={busy} onClick={() => cancelPayment(p)}>ยกเลิกการจ่าย</Button>
+          <div className="flex items-center gap-3">
+            <SlipLinks keys={p.slip_keys} />
+            {row.is_opening && <Button variant="danger" size="sm" disabled={busy} onClick={() => cancelPayment(p)}>ยกเลิกการจ่าย</Button>}
+          </div>
         </div>
       ))}
-      {payments?.length === 0 && (
+      {row.is_opening && payments?.length === 0 && (
         <Button variant="danger" size="sm" loading={busy} onClick={cancelOpening}>ยกเลิกยอดยกมานี้</Button>
       )}
-      {payments?.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">ต้องยกเลิกการจ่ายทุกรายการก่อน จึงจะยกเลิกยอดยกมาได้</p>}
+      {row.is_opening && payments?.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">ต้องยกเลิกการจ่ายทุกรายการก่อน จึงจะยกเลิกยอดยกมาได้</p>}
     </div>
   )
 }
@@ -770,7 +776,7 @@ function ApDetailModal({ row, canWrite, onClose, onChanged }) {
             </div>
           </div>
 
-          {row.is_opening && <ApOpeningActions row={row} canWrite={canWrite} onChanged={onChanged} />}
+          <ApPayments row={row} canWrite={canWrite} onChanged={onChanged} />
 
           {/* Source PO Items Breakdown */}
           {row.po_id && (

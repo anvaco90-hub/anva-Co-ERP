@@ -1,17 +1,12 @@
 import { toast } from '../../lib/toast'
-import { usePaymentAccounts } from '../../components/usePaymentAccounts'
-import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { useState, useEffect, useMemo } from 'react'
 import {
   Receipt,
-  Building2,
-  UserCheck,
   Calendar,
   Paperclip,
   Upload,
   X,
   CheckCircle2,
-  Clock,
   AlertTriangle,
   FileText,
   CreditCard,
@@ -25,10 +20,8 @@ import { ensureLegacyVendorId, ensureVendorByName } from '../../lib/contactsSync
 import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
-import { createExpense, payExpense, fetchChartAccounts, savePaymentSchedule } from '../../lib/expensesApi'
-import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
+import { createExpense, fetchChartAccounts, savePaymentSchedule } from '../../lib/expensesApi'
 import { REMINDER_CHANNELS, validatePaymentSchedule } from '../../lib/paymentReminders'
-import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { whtFormOf, whtFormWarning } from '../../lib/contactsUtils'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -48,6 +41,7 @@ import {
 import InlineNote from '../../components/common/InlineNote'
 import Select from '../../components/common/Select'
 import WarningLine from '../../components/common/WarningLine'
+import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 
 const createEmptyItem = (defaultAccount = '5110-01') => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -114,27 +108,16 @@ export default function ExpenseFormModal({
 
   // Payment & Tax Invoice states
   const [activeBottomTab, setActiveBottomTab] = useState('payment') // 'payment' | 'tax_invoice'
-  const [paymentMethod, setPaymentMethod] = useState('โอนเงิน')
-  const [paymentSource, setPaymentSource] = useState('company_bank') // 'company_bank' | 'credit_ap' | 'advance_payment'
-  const [companyBankAccount, setCompanyBankAccount] = useState('')
-  const payAccounts = usePaymentAccounts()
-  useEffect(() => {
-    if (!payAccounts.loading) setCompanyBankAccount((v) => v || (payAccounts.banks[0] || payAccounts.cash[0])?.code || '')
-  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash])
-  const [companyBankSlipRef, setCompanyBankSlipRef] = useState('')
-  const [advancePayerType, setAdvancePayerType] = useState('manager')
-  const [advancePayerName, setAdvancePayerName] = useState('')
-  // credit (pay later): reminder channel + optional planned installments
+  // reminder channel + optional planned installments
   const [payReminder, setPayReminder] = useState('transfer')
   const [contractorTrade, setContractorTrade] = useState('')
   const [payee, setPayee] = useState({ payee_bank_name: '', payee_bank_account_no: '', billing_date: '' })
   const [schedRows, setSchedRows] = useState([])
   const patchSched = (i, patch) => setSchedRows((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
 
-  // 2-Box Attachments (max 10 files each)
+  // Attachments (max 10 files); slips are attached in the payment window
   const [docAttachments, setDocAttachments] = useState([])
-  const [paymentAttachments, setPaymentAttachments] = useState([])
-  const [uploadingBox, setUploadingBox] = useState('') // '' | 'doc' | 'payment'
+  const [uploading, setUploading] = useState(false)
 
   // Tax & Asset states
   const [vatEnabled, setVatEnabled] = useState(!initialInternalMode)
@@ -149,6 +132,7 @@ export default function ExpenseFormModal({
   const [internalNotes, setInternalNotes] = useState('')
 
   const [saving, setSaving] = useState(false)
+  const [paying, setPaying] = useState(null) // saved EXP whose payment window is open; the form is gone by then
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
 
@@ -184,15 +168,14 @@ export default function ExpenseFormModal({
     setItems((prev) => prev.filter((_, i) => i !== idx))
   }
 
-  const handleMultiFileUpload = async (filesList, boxType) => {
+  const handleMultiFileUpload = async (filesList) => {
     const incoming = Array.from(filesList || [])
     if (incoming.length === 0) return
-    const current = boxType === 'doc' ? docAttachments : paymentAttachments
-    const availableSlots = Math.max(0, 10 - current.length)
+    const availableSlots = Math.max(0, 10 - docAttachments.length)
     const slice = incoming.slice(0, availableSlots)
     if (slice.length === 0) return
 
-    setUploadingBox(boxType)
+    setUploading(true)
     try {
       const uploaded = []
       for (const file of slice) {
@@ -209,20 +192,17 @@ export default function ExpenseFormModal({
           toast(`${file.name}: ${err.message}`, 'error')
         }
       }
-      if (boxType === 'doc') setDocAttachments((prev) => [...prev, ...uploaded].slice(0, 10))
-      else setPaymentAttachments((prev) => [...prev, ...uploaded].slice(0, 10))
+      setDocAttachments((prev) => [...prev, ...uploaded].slice(0, 10))
     } finally {
-      setUploadingBox('')
+      setUploading(false)
     }
   }
 
-  const removeAttachment = (boxType, idx) => {
-    if (boxType === 'doc') setDocAttachments((prev) => prev.filter((_, i) => i !== idx))
-    else setPaymentAttachments((prev) => prev.filter((_, i) => i !== idx))
-  }
+  const removeAttachment = (idx) => setDocAttachments((prev) => prev.filter((_, i) => i !== idx))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const payNow = e.nativeEvent.submitter?.value === 'pay'
     setError('')
     const newErrors = {}
 
@@ -241,44 +221,24 @@ export default function ExpenseFormModal({
     if (vatEnabled && priceType !== 'no_vat' && !vendorTaxInvoiceNo.trim()) {
       newErrors.vendorTaxInvoiceNo = 'กรุณาระบุเลขที่ใบกำกับภาษีของผู้ขายสำหรับ VAT 7%'
     }
-    if (paymentSource === 'advance_payment' && advancePayerType === 'other' && !advancePayerName.trim()) {
-      newErrors.advancePayerName = 'กรุณาระบุชื่อผู้สำรองจ่าย'
-    }
-    if (paymentSource === 'credit_ap' && payReminder === 'contractor' && !contractorTrade) newErrors.schedule = 'กรุณาเลือกประเภทผู้รับเหมา (โยธา / โซล่าเซลล์)'
-    if (paymentSource === 'credit_ap' && schedRows.length) {
+    if (payReminder === 'contractor' && !contractorTrade) newErrors.schedule = 'กรุณาเลือกประเภทผู้รับเหมา (โยธา / โซล่าเซลล์)'
+    if (schedRows.length) {
       const sc = validatePaymentSchedule(schedRows, totals.totalAmount)
       if (!sc.ok) newErrors.schedule = sc.errors.join(', ')
-    }
-
-    if (paymentSource !== 'advance_payment' && paymentSource !== 'credit_ap' && !companyBankAccount) {
-      newErrors.companyBankAccount = payAccounts.all.length ? 'กรุณาเลือกบัญชีที่ตัดจ่าย' : NO_PAYMENT_ACCOUNTS_MSG
     }
 
     if (whtEnabled && !whtParsed.ok) newErrors.whtRate = whtParsed.error
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
-      setError(newErrors.vatOverride || newErrors.schedule || newErrors.companyBankAccount || 'ไม่สามารถบันทึกได้: กรุณาตรวจสอบช่องที่มีข้อความเตือนสีแดง')
+      setError(newErrors.vatOverride || newErrors.schedule || 'ไม่สามารถบันทึกได้: กรุณาตรวจสอบช่องที่มีข้อความเตือนสีแดง')
       if (newErrors.vendorTaxInvoiceNo) setActiveBottomTab('tax_invoice')
+      else if (newErrors.schedule) setActiveBottomTab('payment')
       return
     }
 
     setSaving(true)
     try {
-      const isAdvance = paymentSource === 'advance_payment'
-      const isCreditAp = paymentSource === 'credit_ap'
-      const payerName = isAdvance
-        ? advancePayerType === 'manager'
-          ? 'หัวหน้างานโครงการ (Project Manager)'
-          : advancePayerName.trim()
-        : null
-
-      // paid on save: ask before anything is written
-      if (!isCreditAp && !(await confirmWhtPayment({
-        whtAmount: totals.whtAmount, payDate: expenseDate, docNos: [referenceNo], contactId: selectedVendor?.contactId || null,
-        name: selectedVendor?.vendor_name || vendorNameCustom.trim(), taxId: selectedVendor?.tax_id,
-      }))) return
-
       const typedVendor = !vendorId && vendorNameCustom.trim() ? await ensureVendorByName(vendorNameCustom) : null
       const resolvedVendorId = selectedVendor
         ? await ensureLegacyVendorId(selectedVendor)
@@ -295,13 +255,7 @@ export default function ExpenseFormModal({
         ? '1520-01'
         : validItems[0]?.account_code || defaultAcc
 
-      // create_expense posts the AP journal atomically (account roles), pay_expense books each payment.
-      let payAccount = null
-      if (!isAdvance && !isCreditAp) {
-        const accounts = await fetchPaymentAccounts()
-        payAccount = accounts.find((a) => a.account_code === companyBankAccount)
-        if (!payAccount) throw new Error(`บัญชีจ่ายเงิน ${companyBankAccount} ยังไม่ได้ตั้งค่าในหน้า "ตั้งค่าบัญชี"`)
-      }
+      // create_expense posts the AP journal atomically (account roles); payments go through the payment window
       const hasVat = vatEnabled && priceType !== 'no_vat'
       const saved = await createExpense(
         {
@@ -325,7 +279,6 @@ export default function ExpenseFormModal({
           description: primaryDescription,
           internal_note: [notes.trim(), internalNotes.trim()].filter(Boolean).join(' | ') || null,
           attachment_keys: docAttachments.map((a) => a.url),
-          evidence_keys: paymentAttachments.map((a) => a.url),
           expense_kind: initialInternalMode ? 'internal' : 'general',
         },
         validItems.map((it) => ({
@@ -341,37 +294,35 @@ export default function ExpenseFormModal({
         const { error: flagErr } = await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
         if (flagErr) toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่ติดป้ายสินทรัพย์ไม่สำเร็จ: ${flagErr.message}`, 'error')
       }
-      if (isCreditAp) {
-        try {
-          await savePaymentSchedule(saved.id, { channel: payReminder, rows: schedRows, contractorTrade: contractorTrade || null, payee })
-        } catch (schedErr) {
-          toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกงวดจ่าย/การแจ้งเตือนไม่สำเร็จ: ${schedErr.message}`)
-        }
-      }
-      if (!isCreditAp) {
-        try {
-          await payExpense({
-            expenseId: saved.id,
-            amount: saved.total_amount,
-            payDate: expenseDate,
-            method: isAdvance ? 'employee_advance' : payAccount.kind === 'cash' ? 'cash' : 'transfer',
-            paymentAccountId: isAdvance ? null : payAccount.id,
-            reference: companyBankSlipRef || null,
-            advancePayer: isAdvance ? payerName : null,
-          })
-        } catch (payErr) {
-          // doc exists already: close so a second save cannot create a duplicate
-          toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการ)`)
-        }
+      try {
+        await savePaymentSchedule(saved.id, { channel: payReminder, rows: schedRows, contractorTrade: contractorTrade || null, payee })
+      } catch (schedErr) {
+        toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกงวดจ่าย/การแจ้งเตือนไม่สำเร็จ: ${schedErr.message}`)
       }
       if (onSuccess) onSuccess(saved)
-      onClose()
+      if (payNow) {
+        toast(`บันทึก ${saved.expense_no} แล้ว`, 'success')
+        setPaying(saved)
+      } else onClose()
     } catch (err) {
       console.error('Error saving expense:', err)
       setError(err.message || 'บันทึกค่าใช้จ่ายไม่สำเร็จ')
     } finally {
       setSaving(false)
     }
+  }
+
+  // closing without paying leaves the EXP as รอชำระเงิน
+  if (paying) {
+    return (
+      <PayExpenseModal
+        expense={paying}
+        party={effectiveVendorName}
+        initialPayDate={paying.expense_date}
+        onClose={onClose}
+        onPaid={() => { toast(`บันทึกการจ่าย ${paying.expense_no} แล้ว`, 'success'); onClose() }}
+      />
+    )
   }
 
   return (
@@ -390,7 +341,7 @@ export default function ExpenseFormModal({
                     : 'สร้างเอกสารค่าใช้จ่ายใหม่'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                รองรับรายการหลายบรรทัด คำนวณเครดิต/วันครบกำหนด ภาษีซื้อ 7% หัก ณ ที่จ่าย และไฟล์แนบแยก 2 กล่อง
+                รองรับรายการหลายบรรทัด คำนวณเครดิต/วันครบกำหนด ภาษีซื้อ 7% หัก ณ ที่จ่าย และไฟล์แนบ
               </p>
             </div>
           </div>
@@ -905,7 +856,7 @@ export default function ExpenseFormModal({
             </div>
           </div>
 
-          {/* Section 4: Payment & Tax Invoice Tabs + 2-Box Attachments */}
+          {/* Section 4: Payment Schedule & Tax Invoice Tabs + Attachments */}
           <div className="rounded-xl border border-slate-200/90 bg-white overflow-hidden">
             <div className="flex border-b border-slate-200 bg-slate-50/70 px-4 pt-2 gap-2">
               <button
@@ -917,7 +868,7 @@ export default function ExpenseFormModal({
                     : 'border-transparent text-slate-500 hover:text-slate-700'
                 }`}
               >
-                การชำระเงิน / แหล่งเงิน
+                กำหนดการจ่าย
               </button>
               <button
                 type="button"
@@ -935,212 +886,107 @@ export default function ExpenseFormModal({
             <div className="p-4 space-y-4">
               {activeBottomTab === 'payment' ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {[
-                      { id: 'company_bank', label: 'โอนจ่ายทันที (บัญชีบริษัท)', desc: 'ตัดเงินและบันทึกจ่ายแล้วทันที', icon: Building2 },
-                      { id: 'credit_ap', label: 'รอชำระเงิน (เครดิต)', desc: 'ตั้งค้างชำระตามวันครบกำหนด', icon: Clock },
-                      { id: 'advance_payment', label: 'สำรองจ่าย (รอคืนเงิน)', desc: 'ผู้บริหาร/พนักงานจ่ายก่อน', icon: UserCheck },
-                    ].map((opt) => {
-                      const Icon = opt.icon
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setPaymentSource(opt.id)}
-                          className={`rounded-xl border p-3 text-left transition cursor-pointer flex items-start gap-2.5 ${
-                            paymentSource === opt.id
-                              ? 'border-[#1E88E5] bg-[#E3F2FD]/50'
-                              : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <Icon className="h-4 w-4 text-[#1E88E5] mt-0.5 shrink-0" />
-                          <div>
-                            <div className="text-sm font-bold text-slate-800">{opt.label}</div>
-                            <div className="text-xs text-slate-500">{opt.desc}</div>
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  {paymentSource === 'company_bank' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">วิธีการชำระ</label>
-                        <Select
-                          value={paymentMethod}
-                          onChange={(e) => setPaymentMethod(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                        >
-                          <option value="โอนเงิน">โอนเงินธนาคาร</option>
-                          <option value="เงินสด">เงินสดย่อย</option>
-                          <option value="เช็ค">เช็คสั่งจ่าย</option>
-                          <option value="บัตรเครดิต">บัตรเครดิตบริษัท</option>
-                        </Select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">ตัดบัญชีบริษัท</label>
-                        {!payAccounts.loading && !payAccounts.all.length ? (
-                          <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
-                        ) : (
-                          <Select
-                            value={companyBankAccount}
-                            onChange={(e) => setCompanyBankAccount(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                          >
-                            {payAccounts.all.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
-                          </Select>
-                        )}
-                      </div>
-                      <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">เลขที่อ้างอิงสลิป</label>
-                        <input
-                          type="text"
-                          placeholder="Ref / เลขสลิป"
-                          value={companyBankSlipRef}
-                          onChange={(e) => setCompanyBankSlipRef(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {paymentSource === 'credit_ap' && (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-sm font-semibold text-slate-700 mb-1">ประเภทการจ่าย (กำหนดการแจ้งเตือน)</label>
-                          <Select
-                            value={payReminder}
-                            onChange={(e) => setPayReminder(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                          >
-                            {Object.entries(REMINDER_CHANNELS).map(([k, c]) => (
-                              <option key={k} value={k}>
-                                {c.label} — เตือนก่อน {c.offsets.map((o) => (o === 0 ? 'วันครบกำหนด' : `${o} วัน`)).join(' และ ')}
-                              </option>
-                            ))}
-                          </Select>
-                        </div>
-                        {payReminder === 'contractor' && (
-                          <div>
-                            <label className="block text-sm font-semibold text-slate-700 mb-1">ประเภทผู้รับเหมา *</label>
-                            <Select
-                              value={contractorTrade}
-                              onChange={(e) => setContractorTrade(e.target.value)}
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                            >
-                              <option value="">-- เลือก --</option>
-                              <option value="โยธา">ผู้รับเหมาโยธา</option>
-                              <option value="โซล่าเซลล์">ผู้รับเหมาโซล่าเซลล์</option>
-                            </Select>
-                          </div>
-                        )}
-                        <div>
-                          <label className="block text-sm font-semibold text-slate-700 mb-1">วันที่ใบวางบิล / ใบแจ้งหนี้</label>
-                          <input
-                            type="date"
-                            value={payee.billing_date}
-                            onChange={(e) => setPayee((p) => ({ ...p, billing_date: e.target.value }))}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-semibold text-slate-700 mb-1">ธนาคารของผู้รับเงิน</label>
-                          <input
-                            value={payee.payee_bank_name}
-                            placeholder="เช่น กสิกรไทย"
-                            onChange={(e) => setPayee((p) => ({ ...p, payee_bank_name: e.target.value }))}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-semibold text-slate-700 mb-1">เลขบัญชีของผู้รับเงิน (ร้าน / ช่าง)</label>
-                          <input
-                            value={payee.payee_bank_account_no}
-                            placeholder="xxx-x-xxxxx-x"
-                            onChange={(e) => setPayee((p) => ({ ...p, payee_bank_account_no: e.target.value }))}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-                      <div className="rounded-lg border border-slate-200 p-3 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold text-slate-700">
-                            งวดจ่าย <span className="font-normal text-slate-400">(ไม่ใส่ = จ่ายครั้งเดียวตามวันครบกำหนด)</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSchedRows((rows) => [...rows, { due_date: rows.at(-1)?.due_date || dueDate, amount: '', note: '' }])}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            <Plus className="h-4 w-4" /> เพิ่มงวด
-                          </button>
-                        </div>
-                        {schedRows.map((r, i) => (
-                          <div key={i} className="grid grid-cols-[2rem_9rem_8rem_1fr_2rem] items-center gap-2">
-                            <span className="text-center text-sm font-mono text-slate-500">{i + 1}</span>
-                            <input
-                              type="date"
-                              value={r.due_date}
-                              onChange={(e) => patchSched(i, { due_date: e.target.value })}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
-                            />
-                            <CurrencyInput className="!py-2 !text-sm" value={r.amount} showScaleHelper={false} onChange={(v) => patchSched(i, { amount: v })} />
-                            <InlineNote ariaLabel={`หมายเหตุงวดที่ ${i + 1}`} placeholder="หมายเหตุ เช่น มัดจำ / เลขเช็ค" value={r.note} onChange={(v) => patchSched(i, { note: v })} />
-                            <button
-                              type="button"
-                              onClick={() => setSchedRows((rows) => rows.filter((_, j) => j !== i))}
-                              className="text-rose-600"
-                              title="ลบงวด"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1">ประเภทการจ่าย (กำหนดการแจ้งเตือน)</label>
+                      <Select
+                        value={payReminder}
+                        onChange={(e) => setPayReminder(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        {Object.entries(REMINDER_CHANNELS).map(([k, c]) => (
+                          <option key={k} value={k}>
+                            {c.label} — เตือนก่อน {c.offsets.map((o) => (o === 0 ? 'วันครบกำหนด' : `${o} วัน`)).join(' และ ')}
+                          </option>
                         ))}
-                        {schedRows.length > 0 && (
-                          <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold text-slate-700">
-                            <span>รวมทุกงวด / ยอดเอกสาร</span>
-                            <span className="tabular-nums">
-                              {baht(schedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0))} / {baht(totals.totalAmount)}
-                            </span>
-                          </div>
-                        )}
-                        <FieldError error={errors.schedule} />
-                      </div>
+                      </Select>
                     </div>
-                  )}
-
-                  {paymentSource === 'advance_payment' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {payReminder === 'contractor' && (
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">ผู้สำรองจ่าย</label>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">ประเภทผู้รับเหมา *</label>
                         <Select
-                          value={advancePayerType}
-                          onChange={(e) => setAdvancePayerType(e.target.value)}
+                          value={contractorTrade}
+                          onChange={(e) => setContractorTrade(e.target.value)}
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                         >
-                          <option value="manager">หัวหน้างานโครงการ (Project Manager)</option>
-                          <option value="other">ระบุชื่อผู้สำรองจ่ายเอง</option>
+                          <option value="">-- เลือก --</option>
+                          <option value="โยธา">ผู้รับเหมาโยธา</option>
+                          <option value="โซล่าเซลล์">ผู้รับเหมาโซล่าเซลล์</option>
                         </Select>
                       </div>
-                      {advancePayerType === 'other' && (
-                        <div>
-                          <label className="block text-sm font-semibold text-slate-700 mb-1">ชื่อ-สกุล ผู้สำรองจ่าย</label>
-                          <input
-                            type="text"
-                            value={advancePayerName}
-                            onChange={(e) => {
-                              setAdvancePayerName(e.target.value)
-                              if (errors.advancePayerName) setErrors((p) => ({ ...p, advancePayerName: '' }))
-                            }}
-                            className={`w-full rounded-lg border px-3 py-2 text-sm ${fieldErrorClass(errors.advancePayerName)}`}
-                          />
-                          <FieldError error={errors.advancePayerName} />
-                        </div>
-                      )}
+                    )}
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1">วันที่ใบวางบิล / ใบแจ้งหนี้</label>
+                      <input
+                        type="date"
+                        value={payee.billing_date}
+                        onChange={(e) => setPayee((p) => ({ ...p, billing_date: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      />
                     </div>
-                  )}
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1">ธนาคารของผู้รับเงิน</label>
+                      <input
+                        value={payee.payee_bank_name}
+                        placeholder="เช่น กสิกรไทย"
+                        onChange={(e) => setPayee((p) => ({ ...p, payee_bank_name: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1">เลขบัญชีของผู้รับเงิน (ร้าน / ช่าง)</label>
+                      <input
+                        value={payee.payee_bank_account_no}
+                        placeholder="xxx-x-xxxxx-x"
+                        onChange={(e) => setPayee((p) => ({ ...p, payee_bank_account_no: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-slate-700">
+                        งวดจ่าย <span className="font-normal text-slate-400">(ไม่ใส่ = จ่ายครั้งเดียวตามวันครบกำหนด)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSchedRows((rows) => [...rows, { due_date: rows.at(-1)?.due_date || dueDate, amount: '', note: '' }])}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Plus className="h-4 w-4" /> เพิ่มงวด
+                      </button>
+                    </div>
+                    {schedRows.map((r, i) => (
+                      <div key={i} className="grid grid-cols-[2rem_9rem_8rem_1fr_2rem] items-center gap-2">
+                        <span className="text-center text-sm font-mono text-slate-500">{i + 1}</span>
+                        <input
+                          type="date"
+                          value={r.due_date}
+                          onChange={(e) => patchSched(i, { due_date: e.target.value })}
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
+                        />
+                        <CurrencyInput className="!py-2 !text-sm" value={r.amount} showScaleHelper={false} onChange={(v) => patchSched(i, { amount: v })} />
+                        <InlineNote ariaLabel={`หมายเหตุงวดที่ ${i + 1}`} placeholder="หมายเหตุ เช่น มัดจำ / เลขเช็ค" value={r.note} onChange={(v) => patchSched(i, { note: v })} />
+                        <button
+                          type="button"
+                          onClick={() => setSchedRows((rows) => rows.filter((_, j) => j !== i))}
+                          className="text-rose-600"
+                          title="ลบงวด"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                    {schedRows.length > 0 && (
+                      <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold text-slate-700">
+                        <span>รวมทุกงวด / ยอดเอกสาร</span>
+                        <span className="tabular-nums">
+                          {baht(schedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0))} / {baht(totals.totalAmount)}
+                        </span>
+                      </div>
+                    )}
+                    <FieldError error={errors.schedule} />
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1170,9 +1016,6 @@ export default function ExpenseFormModal({
                 </div>
               )}
 
-              {/* 2-Box Attachments (max 10 files each) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                {/* Box 1: General Docs */}
                 <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-bold text-slate-700 flex items-center gap-1.5">
@@ -1183,12 +1026,12 @@ export default function ExpenseFormModal({
                   </div>
                   <label className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
                     <Upload className="h-4 w-4 text-[#1E88E5]" />
-                    <span>{uploadingBox === 'doc' ? 'กำลังอัปโหลด...' : 'เลือกไฟล์เอกสาร'}</span>
+                    <span>{uploading ? 'กำลังอัปโหลด...' : 'เลือกไฟล์เอกสาร'}</span>
                     <input
                       type="file"
                       multiple
-                      disabled={docAttachments.length >= 10 || uploadingBox !== ''}
-                      onChange={(e) => handleMultiFileUpload(e.target.files, 'doc')}
+                      disabled={docAttachments.length >= 10 || uploading}
+                      onChange={(e) => handleMultiFileUpload(e.target.files)}
                       className="hidden"
                     />
                   </label>
@@ -1197,7 +1040,7 @@ export default function ExpenseFormModal({
                       {docAttachments.map((f, idx) => (
                         <div key={`${f.name}-${idx}`} className="flex items-center justify-between text-xs bg-white rounded-lg px-2.5 py-1 border border-slate-200">
                           <span className="truncate pr-2">{f.name}</span>
-                          <button type="button" onClick={() => removeAttachment('doc', idx)} className="text-rose-500 hover:text-rose-700 cursor-pointer">
+                          <button type="button" onClick={() => removeAttachment(idx)} className="text-rose-500 hover:text-rose-700 cursor-pointer">
                             <X className="h-3 w-3" />
                           </button>
                         </div>
@@ -1205,42 +1048,6 @@ export default function ExpenseFormModal({
                     </div>
                   )}
                 </div>
-
-                {/* Box 2: Financial Proof */}
-                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-bold text-slate-700 flex items-center gap-1.5">
-                      <CreditCard className="h-4 w-4 text-[#68B92E]" />
-                      ไฟล์หลักฐานการเงิน (สลิปโอนเงิน)
-                    </span>
-                    <span className="text-xs text-slate-400">{paymentAttachments.length}/10 ไฟล์</span>
-                  </div>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
-                    <Upload className="h-4 w-4 text-[#68B92E]" />
-                    <span>{uploadingBox === 'payment' ? 'กำลังอัปโหลด...' : 'เลือกไฟล์สลิป'}</span>
-                    <input
-                      type="file"
-                      multiple
-                      accept="image/*,.pdf"
-                      disabled={paymentAttachments.length >= 10 || uploadingBox !== ''}
-                      onChange={(e) => handleMultiFileUpload(e.target.files, 'payment')}
-                      className="hidden"
-                    />
-                  </label>
-                  {paymentAttachments.length > 0 && (
-                    <div className="space-y-1 max-h-24 overflow-y-auto">
-                      {paymentAttachments.map((f, idx) => (
-                        <div key={`${f.name}-${idx}`} className="flex items-center justify-between text-xs bg-white rounded-lg px-2.5 py-1 border border-slate-200">
-                          <span className="truncate pr-2">{f.name}</span>
-                          <button type="button" onClick={() => removeAttachment('payment', idx)} className="text-rose-500 hover:text-rose-700 cursor-pointer">
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
             </div>
           </div>
 
@@ -1255,11 +1062,20 @@ export default function ExpenseFormModal({
             </button>
             <button
               type="submit"
-              disabled={saving || uploadingBox !== ''}
+              disabled={saving || uploading}
               className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>{saving ? 'กำลังบันทึก...' : 'บันทึกเอกสารค่าใช้จ่าย'}</span>
+              <span>{saving ? 'กำลังบันทึก...' : 'บันทึก (รอชำระเงิน)'}</span>
+            </button>
+            <button
+              type="submit"
+              value="pay"
+              disabled={saving || uploading}
+              className="rounded-lg border border-[var(--primary)] px-5 py-2 text-sm font-semibold text-[var(--primary)] hover:bg-sky-50 dark:hover:bg-slate-800 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <CreditCard className="h-4 w-4" />
+              <span>บันทึกและชำระเงิน</span>
             </button>
           </div>
         </form>

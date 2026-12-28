@@ -1,6 +1,4 @@
-import CollapsibleDetailField from './common/CollapsibleDetailField'
 import { useState, useEffect } from 'react'
-import { AlertTriangle } from 'lucide-react'
 import { localToday } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
@@ -25,7 +23,9 @@ import OrderedItemsPanel from './payment/OrderedItemsPanel'
 import PaymentStagePanel from './payment/PaymentStagePanel'
 import VendorBankCard from './payment/VendorBankCard'
 import PoAccountingSummary from './payment/PoAccountingSummary'
-import { PaymentChannelPicker, PaymentChannelFields } from './payment/PaymentChannelFields'
+import { PaymentChannelFields } from './payment/PaymentChannelFields'
+import { PayFooter, PayHeader, PaySummary, PayTotals } from './payment/PaymentWindow'
+import InlineNote from './common/InlineNote'
 
 export default function PaymentActionModal({
   isOpen,
@@ -379,65 +379,12 @@ export default function PaymentActionModal({
   }
 
   return (
-    <Modal size="md" className="flex max-h-[92vh] flex-col overflow-hidden p-6 zoom-in">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold text-xl">
-              
-            </span>
-            <div>
-              <h3 className="font-bold text-slate-900 text-base dark:text-slate-100">
-                จ่ายชำระเงิน (Disbursement Execution - PAY)
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                เอกสาร: <span className="font-mono font-bold text-sky-800">{docNo}</span> · {contactName}
-                {docType === 'PO' && (
-                  <span className="ml-1.5 font-bold text-emerald-700 dark:text-emerald-400">
-                    · ราคาที่สั่งซื้อ: {baht(totalAmount)} บ.
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-base dark:text-slate-500"></button>
-        </div>
+    <Modal size="md" labelledBy="pay-po-title" onClose={saving ? undefined : onClose} className="flex max-h-[92vh] flex-col overflow-hidden p-5">
+        <PayHeader id="pay-po-title" docNo={docNo} party={contactName} onClose={onClose} disabled={saving} />
 
-        {isAlreadyFullyPaid && (
-          <div className="mt-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-sm text-emerald-950 flex items-center gap-2.5 font-medium shadow-xs">
-            <span className="text-xl"></span>
-            <div>
-              <div className="font-bold text-emerald-950">เอกสารนี้ได้รับการชำระเงินครบถ้วนแล้ว (Fully Paid)</div>
-              <div className="text-xs text-emerald-800">ไม่มียอดหนี้คงค้าง ระบบป้องกันการชำระเงินซ้ำซ้อนเรียบร้อยแล้ว</div>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 font-medium">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-4 flex min-h-0 flex-1 flex-col text-sm">
-         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-          {/* กล่องสรุปยอดหนี้ */}
-          <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-center dark:bg-slate-800/60 dark:border-slate-700">
-            <div>
-              <span className="text-slate-500 text-xs block font-medium dark:text-slate-400">
-                {docType === 'PO' ? 'ราคาที่สั่งซื้อ (PO Total)' : 'มูลค่ารวมสุทธิ'}
-              </span>
-              <span className="font-bold text-slate-900 font-mono text-sm dark:text-slate-100">{baht(totalAmount)} บ.</span>
-            </div>
-            <div>
-              <span className="text-slate-500 text-xs block font-medium dark:text-slate-400">ชำระแล้ว</span>
-              <span className="font-bold text-emerald-700 font-mono text-sm">{baht(alreadyPaid)} บ.</span>
-            </div>
-            <div>
-              <span className="text-slate-500 text-xs block font-medium dark:text-slate-400">ยอดค้างจ่ายสุทธิ</span>
-              <span className="font-bold text-rose-700 font-mono text-sm">{baht(outstanding)} บ.</span>
-            </div>
-          </div>
+        <form onSubmit={handleSubmit} className="mt-3 flex min-h-0 flex-1 flex-col gap-3 text-sm">
+         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+          <PayTotals total={totalAmount} paid={alreadyPaid} remaining={outstanding} />
 
           <OrderedItemsPanel items={items} docType={docType} docId={docId} />
 
@@ -467,17 +414,12 @@ export default function PaymentActionModal({
             />
           )}
 
-          {/* 2. การ์ดแสดงข้อมูลบัญชีธนาคารคู่ค้า (Auto-fetched & Editable Bank Details) */}
-          <VendorBankCard vendorBank={vendorBank} setVendorBank={setVendorBank} fetchingBank={fetchingBank} contactName={contactName} />
-
-          {/* 3. แท็บเลือกช่องทางการชำระเงิน (3 Channels) */}
-          <PaymentChannelPicker paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} />
-
-          {/* 4. ฟอร์มตามแต่ละช่องทาง (Dynamic Channel Fields) */}
           <PaymentChannelFields
             paymentMethod={paymentMethod}
+            setPaymentMethod={setPaymentMethod}
+            notesField={<InlineNote className="self-end min-h-9" value={notes} onChange={setNotes} />}
             f={{
-              payAmount, setPayAmount, numericPay, outstanding, isOverpaid, overpaidAmount,
+              payAmount, setPayAmount,
               payDate, setPayDate, attachedFile, setAttachedFile,
               companyBank, setCompanyBank, slipRef, setSlipRef, bankFee, setBankFee,
               chequePayeeName, setChequePayeeName, chequeNo, setChequeNo, chequeBank, setChequeBank,
@@ -486,90 +428,34 @@ export default function PaymentActionModal({
             }}
           />
 
+          {/* การ์ดแสดงข้อมูลบัญชีธนาคารคู่ค้า (Auto-fetched & Editable Bank Details) */}
+          <VendorBankCard vendorBank={vendorBank} setVendorBank={setVendorBank} fetchingBank={fetchingBank} contactName={contactName} />
+
           {/* กล่องสรุปสิทธิ์ทางบัญชี & หัก ณ ที่จ่าย (สำหรับ PO) */}
           {docType === 'PO' && !isAlreadyFullyPaid && (
             <PoAccountingSummary accountingPlan={accountingPlan} codes={codes} whtFormOverride={whtFormOverride} setWhtFormOverride={setWhtFormOverride} vendorTaxId={poPayCtx.vendorTaxId || vendorTaxId} />
           )}
 
-          {/* หมายเหตุบันทึกช่วยจำ */}
-          <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ / บันทึกช่วยจำ" editLabel="หมายเหตุ / บันทึกช่วยจำ" placeholder="ระบุข้อความประกอบการลงบัญชี..." />
-
-          {/* สรุปยอดคงเหลือหลังทำจ่าย */}
-          <div className={`p-2.5 rounded-lg flex items-center justify-between text-sm ${
-            isOverpaid ? 'bg-rose-50 border border-rose-300' : 'bg-slate-100 dark:bg-slate-800'
-          }`}>
-            <span className={isOverpaid ? 'text-rose-700 font-bold' : 'text-slate-600'}>
-              {isOverpaid ? 'ยอดที่กรอกเกินยอดค้างชำระ:' : 'ยอดคงเหลือหลังการจ่ายครั้งนี้:'}
-            </span>
-            <span className={`font-mono font-bold ${
-              isOverpaid
-                ? 'text-rose-700 text-sm'
-                : remainingAfter <= 0.05
-                ? 'text-emerald-700'
-                : 'text-amber-700'
-            }`}>
-              {isOverpaid
-                ? `+${baht(overpaidAmount)} บาท (ไม่อนุญาต)`
-                : remainingAfter <= 0.05
-                ? '0.00 บาท (ชำระครบถ้วน)'
-                : `${baht(remainingAfter)} บาท (แบ่งจ่าย)`}
-            </span>
-          </div>
-
-          {/* แจ้งเตือนเมื่อกรอกราคาเกิน */}
-          {isOverpaid && (
-            <div className="p-3 rounded-xl bg-rose-100/90 border border-rose-300 text-rose-950 text-sm flex items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0" />
-                <div>
-                  <div className="font-bold">ไม่สามารถชำระเงินได้เนื่องจากกรอกยอดเกิน</div>
-                  <div className="text-xs text-rose-800">
-                    ยอดชำระ ({baht(numericPay)} บ.) เกินยอดค้างชำระ ({baht(outstanding)} บ.) อยู่ <b className="font-mono">{baht(overpaidAmount)}</b> บาท
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPayAmount(String(outstanding))}
-                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-xs transition cursor-pointer"
-              >
-                ปรับยอดพอดี
-              </button>
-            </div>
-          )}
-
+          <PaySummary rows={[
+            { k: 'ยอดตัดหนี้', v: numericPay + accountingPlan.whtForThisPayment },
+            { k: 'หัก ณ ที่จ่าย', v: -accountingPlan.whtForThisPayment },
+            ...(numericFee > 0 ? [{ k: 'ค่าธรรมเนียมการโอน', v: numericFee }] : []),
+            { k: numericFee > 0 ? 'ยอดจ่ายสุทธิรวมค่าธรรมเนียม' : 'ยอดจ่ายสุทธิ', v: numericPay + numericFee, bold: true },
+            { k: 'คงเหลือหลังจ่าย', v: remainingAfter },
+          ]} />
          </div>
-          {/* Actions (ตรึงไว้ล่าง popup เสมอ) */}
-          <div className="mt-3 flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50 font-medium dark:text-slate-400 dark:border-slate-700"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              disabled={saving || isAlreadyFullyPaid || isOverpaid || numericPay <= 0}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 font-semibold text-white shadow transition ${
-                isAlreadyFullyPaid || isOverpaid || numericPay <= 0
-                  ? 'bg-slate-400 cursor-not-allowed opacity-60'
-                  : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)]'
-              }`}
-            >
-              <span></span>
-              <span>
-                {saving
-                  ? 'กำลังบันทึกและลงบัญชี...'
-                  : isAlreadyFullyPaid
-                  ? 'ชำระเงินครบแล้ว (ไม่สามารถชำระซ้ำ)'
-                  : isOverpaid
-                  ? `ยอดเงินเกิน (+${baht(overpaidAmount)} บ.)`
-                  : `ยืนยันการจ่ายเงิน (${baht(numericPay)} บ.)`}
-              </span>
-            </button>
-          </div>
+          {/* ตรึงไว้ล่าง popup เสมอ */}
+          <PayFooter
+            type="submit"
+            busy={saving}
+            onClose={onClose}
+            error={error || (isAlreadyFullyPaid
+              ? 'เอกสารนี้ชำระเงินครบแล้ว'
+              : isOverpaid
+                ? `ยอดชำระเกินยอดคงเหลือ (${baht(outstanding)})`
+                : numericPay <= 0 ? 'ยอดชำระต้องมากกว่า 0' : '')}
+            disabled={saving || isAlreadyFullyPaid || isOverpaid || numericPay <= 0}
+          />
         </form>
     </Modal>
   )

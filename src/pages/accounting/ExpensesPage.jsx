@@ -1,5 +1,3 @@
-import { usePaymentAccounts } from '../../components/usePaymentAccounts'
-import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { expenseListHtml } from '../../lib/documentPrints'
@@ -17,7 +15,7 @@ import { localToday } from '../../lib/dates'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
-import { openFile, uploadFile } from '../../lib/files'
+import { openFile } from '../../lib/files'
 import {
   createDefaultAccountingDateFilter,
   matchesAccountingDateFilter,
@@ -25,8 +23,9 @@ import {
 } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
+import ReimburseExpenseModal from '../../components/expenses/ReimburseExpenseModal'
 import { ReasonDialog } from '../expenses/ExpenseDetailPage'
-import { cancelExpense, createExpense, reimburseExpenseAdvance, setExpenseStatus, withPayState } from '../../lib/expensesApi'
+import { cancelExpense, createExpense, setExpenseStatus, withPayState } from '../../lib/expensesApi'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -47,7 +46,6 @@ import {
   User,
   CreditCard,
   Paperclip,
-  Upload,
   Download,
   Pencil,
   Trash2,
@@ -76,7 +74,6 @@ import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import TableState from '../../components/common/TableState'
 import RowActionMenu from '../../components/common/RowActionMenu'
-import Select from '../../components/common/Select'
 
 // ไอคอนเฉพาะหน้านี้ ส่วนสีใช้ชุดกลางของ StatusBadge
 const statusMetaOf = (status, Icon) => {
@@ -122,9 +119,10 @@ export default function ExpensesPage() {
   // มุมมองและการกรอง
   const [docViewMode, setDocViewMode] = useState('business') // 'business' | 'accounting'
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState(
-    ['all', 'pending_reimburse', 'waiting_payment', 'paid', 'pending'].includes(initialStatus) ? initialStatus : 'all'
-  ) // 'all' | 'pending_reimburse' | 'waiting_payment' | 'paid' | 'pending'
+  const [statusFilter, setStatusFilter] = useState(() => {
+    if (initialStatus === 'pending') return 'waiting_payment' // old links and bookmarks
+    return ['pending_reimburse', 'waiting_payment', 'paid'].includes(initialStatus) ? initialStatus : 'all'
+  }) // 'all' | 'pending_reimburse' | 'waiting_payment' | 'paid'
   const [expenseScopeFilter, setExpenseScopeFilter] = useState('all') // 'all' | 'internal' | 'project'
   const [internalSubFilter, setInternalSubFilter] = useState('all') // 'all' | 'water' | 'electric' | 'repair' | 'internet' | 'other'
   const [selectedProject, setSelectedProject] = useState(initialProject || 'all')
@@ -151,17 +149,6 @@ export default function ExpensesPage() {
   const [importErrors, setImportErrors] = useState([])
   const [importing, setImporting] = useState(false)
   const [reimburseTarget, setReimburseTarget] = useState(null)
-  const [reimburseBank, setReimburseBank] = useState('')
-  const payAccounts = usePaymentAccounts()
-  useEffect(() => {
-    if (!payAccounts.loading) setReimburseBank((v) => v || payAccounts.banks[0]?.code || '')
-  }, [payAccounts.loading, payAccounts.banks])
-  const [reimburseDate, setReimburseDate] = useState(localToday())
-  const [reimburseSlip, setReimburseSlip] = useState('')
-  const [reimburseFile, setReimburseFile] = useState(null)
-  const [reimbursing, setReimbursing] = useState(false)
-  const [reimburseError, setReimburseError] = useState('') // stays in the dialog: it may say "do not retry"
-  useEffect(() => { setReimburseError('') }, [reimburseTarget])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -216,53 +203,11 @@ export default function ExpensesPage() {
     (e) => e.status === 'รอคืนเงินสำรองจ่าย' || e.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
   )
   const pendingReimburseTotal = pendingReimburseItems.reduce((s, e) => s + Number(e.total_amount || 0), 0)
-  // new EXP keep status 'รอดำเนินการ'; their paid state is the view's pay_status
+  // new EXP store 'รอดำเนินการ' for good; their paid state is the view's pay_status
   const isPaid = (e) =>
     e.status === 'จ่ายเงินแล้ว' || payStatusById[e.id] === 'ชำระเงินแล้ว'
   const paidItems = liveExpenses.filter(isPaid)
   const paidTotal = paidItems.reduce((s, e) => s + Number(e.total_amount || 0), 0)
-
-  // จัดการยืนยันการคืนเงินสำรองจ่าย (Reimbursement Execution)
-  const handleConfirmReimburse = async (e) => {
-    e.preventDefault()
-    if (!reimburseTarget) return
-    if (!reimburseBank) return toast(payAccounts.banks.length ? 'กรุณาเลือกบัญชีธนาคารที่ใช้โอนคืน' : NO_PAYMENT_ACCOUNTS_MSG)
-
-    setReimburseError('')
-    setReimbursing(true)
-    try {
-      const exp = reimburseTarget
-      const bank = payAccounts.banks.find((b) => b.code === reimburseBank)
-      if (!bank) throw new Error('ไม่พบบัญชีธนาคารที่เลือก')
-
-      // 0. อัปโหลดไฟล์สลิปหลักฐานการโอนคืน (ถ้ามี)
-      let uploadedSlipUrl = null
-      if (reimburseFile) {
-        uploadedSlipUrl = (await uploadFile(reimburseFile, 'delivery-notes')).r2Key
-      }
-
-      // 1-3. JV (Dr employee_advance_payable / Cr bank), PV-REIMB payment and EXP status in one RPC (168):
-      // the EXP row is locked and a second reimbursement is refused, so a double click or a second tab cannot post twice
-      await reimburseExpenseAdvance({
-        expenseId: exp.id,
-        paymentAccountId: bank.id,
-        payDate: reimburseDate || localToday(),
-        slipReference: reimburseSlip || null,
-        slipKey: uploadedSlipUrl,
-        slipName: reimburseFile?.name || null,
-      })
-
-      toast(`คืนเงินสำรองจ่าย ${reimburseTarget.expense_no} แล้ว`, 'success')
-      setReimburseTarget(null)
-      setReimburseFile(null)
-      loadData()
-    } catch (err) {
-      console.error('Error reimbursing expense:', err)
-      setReimburseError(err.message || 'บันทึกการคืนเงินไม่สำเร็จ')
-    } finally {
-      setReimbursing(false)
-    }
-  }
 
   const matchesInternalSubFilter = (exp, subKey) => {
     if (subKey === 'all') return true
@@ -302,8 +247,6 @@ export default function ExpensesPage() {
       if (e.status !== 'รอชำระเงิน' && e.status !== 'ชำระบางส่วน') return false // partly paid still owes money
     } else if (statusFilter === 'paid') {
       if (!isPaid(e)) return false
-    } else if (statusFilter === 'pending') {
-      if (e.status !== 'รอดำเนินการ') return false
     }
 
     if (!search.trim()) return true
@@ -716,7 +659,7 @@ export default function ExpensesPage() {
                 <span className="font-mono font-semibold text-emerald-700 tabular-nums">{baht(accountingSummary.paidTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">ค้างจ่าย / รอดำเนินการ ({accountingSummary.pendingApCount})</span>
+                <span className="text-slate-600 dark:text-slate-400">ค้างจ่าย / รอชำระเงิน ({accountingSummary.pendingApCount})</span>
                 <span className="font-mono font-semibold text-orange-700 tabular-nums">{baht(accountingSummary.pendingApTotal)} บ.</span>
               </div>
               <div className="flex justify-between">
@@ -811,7 +754,6 @@ export default function ExpensesPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'all', label: 'ทั้งหมด', Icon: Filter, activeCls: 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold ring-2 ring-sky-500/20', inactiveCls: 'border-slate-300 bg-white text-slate-700 hover:border-sky-400 hover:text-sky-800' },
-              { id: 'pending', label: 'รอดำเนินการ', Icon: Clock, activeCls: 'bg-slate-700 text-white border-slate-800 shadow-sm font-bold ring-2 ring-slate-500/20', inactiveCls: 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100' },
               { id: 'waiting_payment', label: 'รอชำระเงิน', Icon: CreditCard, activeCls: 'bg-orange-500 text-white border-orange-600 shadow-sm font-bold ring-2 ring-orange-500/20', inactiveCls: 'border-orange-300/80 bg-orange-50/70 text-orange-800 hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-900/50' },
               { id: 'pending_reimburse', label: `รอคืนเงินสำรองจ่าย (${pendingReimburseItems.length})`, Icon: ArrowRightLeft, activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
               { id: 'paid', label: 'จ่ายเงินแล้ว', Icon: CheckCircle2, activeCls: 'bg-emerald-600 text-white border-emerald-700 shadow-sm font-bold ring-2 ring-emerald-500/20', inactiveCls: 'border-emerald-300/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100' },
@@ -991,7 +933,8 @@ export default function ExpensesPage() {
                   (Array.isArray(row.doc_attachments) ? row.doc_attachments.length : 0) +
                   (Array.isArray(row.payment_attachments) ? row.payment_attachments.length : 0) +
                   (Array.isArray(row.attachment_keys) ? row.attachment_keys.length : 0) +
-                  (Array.isArray(row.evidence_keys) ? row.evidence_keys.length : 0)
+                  (Array.isArray(row.evidence_keys) ? row.evidence_keys.length : 0) +
+                  (row.paySlipKeys?.length || 0)
                 const currentStatus = row.status || 'รอดำเนินการ'
                 const statusMeta = EXPENSE_BUSINESS_STATUS_META[currentStatus] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
                 const statusOptions = expenseStatusOptionsFor(row, payStatusById[row.id])
@@ -1268,6 +1211,7 @@ export default function ExpensesPage() {
       {payTarget && (
         <PayExpenseModal
           expense={payTarget.row}
+          party={payTarget.row.vendors?.vendor_name}
           paidSoFar={paidById[payTarget.row.id] || 0}
           whtPaidSoFar={payTarget.whtPaid}
           initialMethod={payTarget.method}
@@ -1317,160 +1261,12 @@ export default function ExpensesPage() {
         </Modal>
       )}
 
-      {/* Modal โอนเงินคืนสำรองจ่าย (Reimbursement Modal) */}
       {reimburseTarget && (
-        <Modal size="sm" label="โอนเงินคืนสำรองจ่าย" className="p-5 zoom-in text-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold">
-                  <ArrowRightLeft className="h-5 w-5" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                    โอนเงินคืนสำรองจ่าย (Reimburse Staff)
-                  </h3>
-                  <p className="text-slate-500 dark:text-slate-400 text-xs">
-                    เอกสาร {reimburseTarget.expense_no} · {reimburseTarget.advance_payer_name || 'ผู้สำรองจ่าย'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="ปิด"
-                disabled={reimbursing}
-                onClick={() => {
-                  setReimburseTarget(null)
-                  setReimburseFile(null)
-                }}
-                className="text-slate-400 hover:text-slate-600 dark:text-slate-300 rounded-lg p-1 transition cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmReimburse} className="mt-3.5 space-y-3">
-              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex justify-between items-center">
-                <span className="text-amber-900 font-medium text-sm">ยอดเงินที่ต้องโอนคืนพนักงาน:</span>
-                <span className="text-base font-black text-amber-950 font-mono">
-                  ตามยอดพนักงานสำรองจ่ายที่บันทึกไว้
-                </span>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
-                  เลือกบัญชีธนาคารบริษัทที่ใช้โอนคืน *
-                </label>
-                {!payAccounts.loading && !payAccounts.banks.length ? (
-                  <div className="p-2 rounded-lg border border-rose-300 bg-rose-50 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
-                ) : (
-                  <Select
-                    value={reimburseBank}
-                    onChange={(e) => setReimburseBank(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-lg bg-white font-medium text-sm dark:bg-slate-900 dark:border-slate-700"
-                  >
-                    {payAccounts.banks.map((b) => (
-                      <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>
-                    ))}
-                  </Select>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 text-sm">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">วันที่โอนคืน *</label>
-                  <input
-                    type="date"
-                    required
-                    value={reimburseDate}
-                    onChange={(e) => setReimburseDate(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900 dark:border-slate-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1 dark:text-slate-300">เลขอ้างอิงสลิปโอนเงิน</label>
-                  <input
-                    type="text"
-                    placeholder="เช่น #KBANK-991204"
-                    value={reimburseSlip}
-                    onChange={(e) => setReimburseSlip(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-lg bg-white font-mono text-sm dark:bg-slate-900 dark:border-slate-700"
-                  />
-                </div>
-              </div>
-
-              {/* แนบสลิปการโอนเงินคืน */}
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700 block text-sm flex items-center justify-between dark:text-slate-300">
-                  <span className="flex items-center gap-1.5">
-                    <Paperclip className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                    <span>แนบสลิปการโอนเงินคืนพนักงาน</span>
-                  </span>
-                  <span className="text-xs text-slate-400 font-normal dark:text-slate-500">JPG, PNG, PDF</span>
-                </label>
-
-                {reimburseFile ? (
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-amber-50 border border-amber-300 shadow-2xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Paperclip className="h-4 w-4 text-amber-700 shrink-0" />
-                      <span className="font-bold text-sm text-amber-950 truncate">{reimburseFile.name}</span>
-                      <span className="text-xs text-amber-700">({(reimburseFile.size / 1024).toFixed(0)} KB)</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setReimburseFile(null)}
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer dark:text-slate-500"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <label className="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-dashed border-slate-300 hover:border-amber-400 hover:bg-amber-50/30 bg-white transition cursor-pointer dark:bg-slate-900 dark:border-slate-700">
-                    <Upload className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-                    <span className="text-sm text-slate-600 dark:text-slate-300 font-semibold">คลิกเพื่อเลือกไฟล์สลิปโอนคืน</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,application/pdf"
-                      className="hidden"
-                      onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setReimburseFile(e.target.files[0])
-                        }
-                      }}
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="p-2.5 bg-slate-100 rounded-lg text-slate-600 dark:text-slate-300 text-xs leading-relaxed dark:bg-slate-800">
-                ระบบจะลงสมุดรายวันตัดเงินทันที: <b>Dr. เงินสำรองจ่ายค้างคืนพนักงาน (ตามการตั้งค่าบัญชี)</b> / <b>Cr. บัญชีธนาคารบริษัท ({reimburseBank})</b>
-              </div>
-
-              {reimburseError && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-2.5 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">{reimburseError}</p>}
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReimburseTarget(null)
-                    setReimburseFile(null)
-                  }}
-                  disabled={reimbursing}
-                  className="px-3.5 py-1.5 border border-slate-300 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 font-medium text-sm transition cursor-pointer dark:border-slate-700"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={reimbursing}
-                  className="px-4 py-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold rounded-lg shadow transition disabled:opacity-50 text-sm flex items-center gap-1.5 cursor-pointer"
-                >
-                  <ArrowRightLeft className="h-3.5 w-3.5" />
-                  <span>{reimbursing ? 'กำลังบันทึกการโอนคืน...' : 'ยืนยันโอนเงินคืนสำรองจ่าย'}</span>
-                </button>
-              </div>
-            </form>
-        </Modal>
+        <ReimburseExpenseModal
+          expense={reimburseTarget}
+          onClose={() => setReimburseTarget(null)}
+          onPaid={() => { toast(`คืนเงินสำรองจ่าย ${reimburseTarget.expense_no} แล้ว`, 'success'); setReimburseTarget(null); loadData() }}
+        />
       )}
       {/* Modal แสดงรายละเอียดค่าใช้จ่าย (Expense Detail Modal) */}
       {selectedExpenseDetail && (() => {
@@ -1561,6 +1357,18 @@ export default function ExpensesPage() {
                     </button>
                   ))}
 
+                  {(row.paySlipKeys || []).map((key, i) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => openFile(key).catch((e) => toast(e.message))}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-sm font-bold text-sky-800 dark:text-sky-300 hover:bg-sky-100 transition shadow-2xs cursor-pointer"
+                    >
+                      <Paperclip className="h-4 w-4 text-sky-600" />
+                      <span>สลิปการจ่าย {i + 1}</span>
+                    </button>
+                  ))}
+
                   {row.reimbursement_slip_url ? (
                     <button
                       type="button"
@@ -1573,7 +1381,7 @@ export default function ExpensesPage() {
                     </button>
                   ) : null}
 
-                  {!row.attachment_url && !row.receipt_url && !row.reimbursement_slip_url && !row.attachment_keys?.length && !row.evidence_keys?.length && (
+                  {!row.attachment_url && !row.receipt_url && !row.reimbursement_slip_url && !row.attachment_keys?.length && !row.evidence_keys?.length && !row.paySlipKeys?.length && (
                     <span className="text-sm text-slate-500 italic dark:text-slate-400">
                       {row.vendor_tax_invoice_no
                         ? `อ้างอิงตามเลขที่ใบกำกับภาษี: ${row.vendor_tax_invoice_no} (ไม่มีไฟล์แนบในระบบ)`

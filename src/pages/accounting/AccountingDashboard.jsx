@@ -13,6 +13,7 @@ import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { whtFormOf } from '../../lib/contactsUtils'
 import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
+import { EXPENSE_STATUS_TONE } from '../../lib/expenseFormUtils'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import GeneralLedgerView from './GeneralLedgerView'
 import { useAuth } from '../../context/AuthContext'
@@ -158,7 +159,7 @@ export default function AccountingDashboard() {
       case 'อนุมัติแล้ว': return <StatusBadge status="approved" />
       case 'จ่ายเงินแล้ว': return <StatusBadge status="paid" label="จ่ายเงินแล้ว" />
       case 'ยกเลิก': return <StatusBadge status="cancelled" />
-      default: return <StatusBadge status="draft" label={status || 'ฉบับร่าง'} />
+      default: return <StatusBadge status={EXPENSE_STATUS_TONE[status] || 'draft'} label={status || 'ฉบับร่าง'} />
     }
   }
 

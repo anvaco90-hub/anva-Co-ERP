@@ -1,18 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
-import { whtFormWarning, vendorFormFields, buildEntityLookupMap } from '../../lib/contactsUtils'
+import { vendorFormFields, buildEntityLookupMap } from '../../lib/contactsUtils'
 import { localToday } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
-import { fetchPaymentAccounts } from '../../lib/accountRoles'
-import { payPaymentPreparation, fetchChartAccounts } from '../../lib/expensesApi'
-import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
+import { fetchChartAccounts } from '../../lib/expensesApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import WarningLine from '../../components/common/WarningLine'
 import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate } from '../../lib/whtRate'
-import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import {
   generatePayDocNo,
@@ -48,6 +44,7 @@ import {
   Receipt,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import PayPreparationModal from './PayPreparationModal'
 import Select from '../../components/common/Select'
 
 // offered only when the chart has the code
@@ -133,20 +130,7 @@ export default function PaymentPreparationFormModal({
   const [attachments, setAttachments] = useState([])
   const [uploading, setUploading] = useState(false)
 
-  // Immediate Payment Section
-  const [recordPaymentNow, setRecordPaymentNow] = useState(false)
-  const [paymentKind, setPaymentKind] = useState('bank') // company_payment_accounts.kind
-  const [payAccounts, setPayAccounts] = useState([])
-  const [payAccountId, setPayAccountId] = useState('')
-  const [whtFormPick, setWhtFormPick] = useState('') // chosen by the user; empty = follow the payee
-  const whtForm = whtFormPick || detectWhtFormType({ vendorName, taxId: vendorTaxId, entityType: vendors.find((v) => v.id === vendorId)?.entity_type }).taxType
-  const [paymentDate, setPaymentDate] = useState(today)
-  const payOptions = payAccounts.filter((a) => a.kind === paymentKind)
-  // the picked account must match the chosen kind; fall back to the first one
-  const payAccount = payOptions.some((a) => a.id === payAccountId) ? payAccountId : payOptions[0]?.id || ''
-  useEffect(() => {
-    if (isOpen && recordPaymentNow && payAccounts.length === 0) fetchPaymentAccounts().then(setPayAccounts).catch(() => setPayAccounts([]))
-  }, [isOpen, recordPaymentNow, payAccounts.length])
+  const [paying, setPaying] = useState(null) // saved PAY whose payment window is open
 
   // UI Controls
   const [saving, setSaving] = useState(false)
@@ -182,10 +166,6 @@ export default function PaymentPreparationFormModal({
     setEnableWht(false)
     setWhtRate('3')
     setAttachments([])
-    setRecordPaymentNow(false)
-    setPaymentKind('bank')
-    setWhtFormPick('')
-    setPaymentDate(nextDate)
     setFormError('')
     setShowSaveMenu(false)
     setShowMoreMenu(false)
@@ -234,7 +214,6 @@ export default function PaymentPreparationFormModal({
 
   const handleSelectVendor = (selectedVal) => {
     setVendorId(selectedVal)
-    setWhtFormPick('')
     const v = vendors.find((x) => x.id === selectedVal)
     applyVendorBank(v)
     if (v) {
@@ -393,19 +372,9 @@ export default function PaymentPreparationFormModal({
       setFormError('กรุณาเลือกผังบัญชีให้ครบทุกรายการ')
       return
     }
-    if (recordPaymentNow && !payAccount) {
-      setFormError('กรุณาเลือกบัญชีจ่ายเงินก่อนบันทึกจ่ายทันที')
-      return
-    }
-    const directWhtAmount = linePayloads.filter((it) => !it.expense_id).reduce((s, it) => s + Number(it.wht_amount || 0), 0)
-
     setSaving(true)
     setShowSaveMenu(false)
     try {
-      if (recordPaymentNow && !(await confirmWhtPayment({
-        whtAmount: totals.totalWht, payDate: paymentDate || payDate, docNos: items.map((r) => r.expense?.expense_no),
-        vendorId, name: vendorName.trim(), taxId: vendorTaxId.trim(),
-      }))) return
       const finalPayNo = payNo.trim() || generatePayDocNo(payDate)
       const approvers = approversText
         .split(',')
@@ -451,17 +420,6 @@ export default function PaymentPreparationFormModal({
             .from('payment_preparation_items')
             .insert(linePayloads.map((it) => ({ payment_preparation_id: docRow.id, ...it })))
           if (linesErr) throw linesErr
-
-          if (recordPaymentNow) {
-            // one atomic RPC: PV + JV + WHT record + status. Pay now = the creator approves and pays in the same call
-            await payPaymentPreparation({
-              id: docRow.id,
-              payDate: paymentDate || payDate,
-              paymentAccountId: payAccount,
-              whtForm: directWhtAmount > 0 ? whtForm : null,
-              approver: (preparedBy || '').trim() || 'ฝ่ายบัญชี / การเงิน',
-            })
-          }
         } catch (innerErr) {
           if (await discardUnpaidPreparation(supabase, docRow.id)) throw innerErr
           // close the form: saving again could pay the same bills twice
@@ -477,6 +435,9 @@ export default function PaymentPreparationFormModal({
       if (mode === 'new') {
         resetForm(payDate)
         showToast(`บันทึก ${finalPayNo} เรียบร้อยแล้ว พร้อมสร้างเอกสารใหม่`)
+      } else if (mode === 'pay') {
+        toast(`บันทึก ${finalPayNo} แล้ว`, 'success')
+        setPaying({ ...docRow, payment_preparation_items: linePayloads })
       } else if (mode === 'print') {
         if (onPrint) onPrint(buildPrintPreview(finalPayNo, linePayloads))
         onClose()
@@ -507,6 +468,23 @@ export default function PaymentPreparationFormModal({
   }
 
   if (!isOpen) return null
+
+  // the form is gone once the PAY is saved; closing without paying leaves it as รอดำเนินการ
+  if (paying) {
+    const close = () => { setPaying(null); onClose() }
+    return (
+      <PayPreparationModal
+        doc={paying}
+        initialPayDate={paying.pay_date}
+        onClose={close}
+        onPaid={async () => {
+          toast(`บันทึกการจ่าย ${paying.pay_no} แล้ว`, 'success')
+          close()
+          if (onSuccess) await onSuccess()
+        }}
+      />
+    )
+  }
 
   return (
     <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-sm">
@@ -566,7 +544,7 @@ export default function PaymentPreparationFormModal({
                   <div className="absolute left-0 top-9 z-30 w-72 rounded-lg border border-slate-200 bg-white shadow-lg p-3 text-xs text-slate-600">
                     <div className="font-bold text-slate-800 mb-1">ประวัติเอกสาร (Audit Log)</div>
                     <div>• รูปแบบเลขที่อัตโนมัติ: PAYYYYYMMXXXX</div>
-                    <div>• สถานะปัจจุบัน: {recordPaymentNow ? 'โอนจ่ายแล้ว' : 'รอดำเนินการ'}</div>
+                    <div>• สถานะปัจจุบัน: รอดำเนินการ</div>
                     <div>• วันที่เอกสาร: {payDate}</div>
                   </div>
                 )}
@@ -582,6 +560,15 @@ export default function PaymentPreparationFormModal({
                   className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 font-semibold text-slate-700 cursor-pointer"
                 >
                   ปิดหน้าต่าง
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSave('pay')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] px-4 py-2 font-semibold text-[var(--primary)] hover:bg-sky-50 cursor-pointer disabled:opacity-50"
+                >
+                  <CreditCard className="h-4 w-4" /> บันทึกและชำระเงิน
                 </button>
 
                 <div className="inline-flex rounded-md shadow-sm relative">
@@ -1168,69 +1155,6 @@ export default function PaymentPreparationFormModal({
                     </button>
                   </span>
                 ))}
-              </div>
-            )}
-          </div>
-
-          {/* ส่วนที่ 6: บันทึกการชำระเงิน */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-bold text-[#68B92E]">บันทึกการชำระเงิน</span>
-              <button
-                type="button"
-                onClick={() => setRecordPaymentNow((v) => !v)}
-                className={`rounded-md px-3 py-2 text-sm font-semibold border cursor-pointer transition-colors ${
-                  recordPaymentNow
-                    ? 'bg-[var(--primary)] text-white border-[#68B92E]'
-                    : 'bg-slate-200/70 hover:bg-slate-200 text-slate-700 border-slate-300'
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4" />
-                  <span>{recordPaymentNow ? 'บันทึกจ่ายเงินทันที (โอนจ่ายแล้ว)' : 'เพิ่มการชำระเงิน'}</span>
-                </span>
-              </button>
-            </div>
-
-            {recordPaymentNow && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={paymentKind}
-                  onChange={(e) => setPaymentKind(e.target.value)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                >
-                  <option value="bank">โอนเงินผ่านธนาคาร</option>
-                  <option value="cash">เงินสด</option>
-                </Select>
-                <Select
-                  value={payAccount}
-                  onChange={(e) => setPayAccountId(e.target.value)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                >
-                  {payOptions.length === 0 && <option value="">— ไม่มีบัญชี{paymentKind === 'cash' ? 'เงินสด' : 'ธนาคาร'} —</option>}
-                  {payOptions.map((a) => (
-                    <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
-                  ))}
-                </Select>
-                {buildActiveItemPayloads().some((it) => !it.expense_id && it.wht_amount > 0) && (
-                  <>
-                    <Select
-                      value={whtForm}
-                      onChange={(e) => setWhtFormPick(e.target.value)}
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                    >
-                      <option value="WHT_3">ภ.ง.ด.3</option>
-                      <option value="WHT_53">ภ.ง.ด.53</option>
-                    </Select>
-                    <WarningLine className="order-last w-full" text={whtFormWarning(whtForm, vendorTaxId)} />
-                  </>
-                )}
-                <input
-                  type="date"
-                  value={paymentDate}
-                  onChange={(e) => setPaymentDate(e.target.value)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                />
               </div>
             )}
           </div>

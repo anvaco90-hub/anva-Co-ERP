@@ -80,7 +80,7 @@ test('a blocked pop-up is reported', async () => {
 for (const [name, raw, payStatus, want] of [
   ['paid', { status: 'รอดำเนินการ' }, 'ชำระเงินแล้ว', 'จ่ายเงินแล้ว'],
   ['partly paid', { status: 'รอดำเนินการ' }, 'ชำระบางส่วน', 'ชำระบางส่วน'],
-  ['unpaid', { status: 'รอดำเนินการ' }, 'รอชำระเงิน', 'รอดำเนินการ'],
+  ['unpaid', { status: 'รอดำเนินการ' }, 'รอชำระเงิน', 'รอชำระเงิน'],
   ['waiting for reimbursement', { status: 'รอดำเนินการ', reimbursement_status: 'รอคืนเงินสำรองจ่าย' }, 'ชำระเงินแล้ว', 'รอคืนเงินสำรองจ่าย'],
   ['cancelled', { status: 'ยกเลิก' }, 'ยกเลิก', 'ยกเลิก'],
 ]) {

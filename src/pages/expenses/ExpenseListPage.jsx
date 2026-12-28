@@ -18,6 +18,8 @@ import FilterSelect from '../../components/common/FilterSelect'
 
 const LIST = '/accounting/expenses'
 const PAY_STATUSES = ['รอชำระเงิน', 'ชำระบางส่วน', 'ชำระเงินแล้ว', 'ยกเลิก']
+// the view's word for fully paid; every other page says จ่ายเงินแล้ว
+const payLabel = (s) => (s === 'ชำระเงินแล้ว' ? 'จ่ายเงินแล้ว' : s)
 const PAY_GROUP = { รอชำระเงิน: 'warning', ชำระบางส่วน: 'partial', ชำระเงินแล้ว: 'success', ยกเลิก: 'danger' }
 
 const keysOf = (v) => (Array.isArray(v) ? v.filter(Boolean) : [])
@@ -129,7 +131,7 @@ export default function ExpenseListPage() {
           value={payStatus}
           ariaLabel="สถานะการจ่าย"
           onChange={setPayStatus}
-          options={[{ value: '', label: 'ทุกสถานะ' }, ...PAY_STATUSES.map((s) => ({ value: s, label: s }))]}
+          options={[{ value: '', label: 'ทุกสถานะ' }, ...PAY_STATUSES.map((s) => ({ value: s, label: payLabel(s) }))]}
           className="w-44"
           buttonClassName="erp-field !h-9 !py-1"
         />
@@ -222,7 +224,7 @@ export default function ExpenseListPage() {
                       <td className="py-1.5 px-3 align-middle text-slate-600 dark:text-slate-300">{row.expense_category || '-'}</td>
                       <td className="py-1.5 px-3 align-middle text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(row.total_amount)}</td>
                       <td className="py-1.5 px-3 align-middle text-center">
-                        <StatusBadge group={PAY_GROUP[st] || 'draft'} label={st} />
+                        <StatusBadge group={PAY_GROUP[st] || 'draft'} label={payLabel(st)} />
                       </td>
                     </tr>
                   )

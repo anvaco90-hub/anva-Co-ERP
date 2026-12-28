@@ -246,7 +246,7 @@ export function computeExpenseDashboardData({
               : `ครบกำหนดใน ${rem.days} วัน (${next.dueDate})`),
         dueDate: next.dueDate,
         amount: next.amount,
-        to: '/accounting/expenses?status=pending',
+        to: '/accounting/expenses?status=waiting_payment',
       })
     } else if (e?.reimbursement_status === 'รอคืนเงินสำรองจ่าย' || e?.status === 'รอคืนเงินสำรองจ่าย') {
       todos.push({
@@ -270,7 +270,7 @@ export function computeExpenseDashboardData({
         subLabel: `วันที่ ${toIsoDate(e.expense_date) || '-'}`,
         dueDate: dueIso || toIsoDate(e.expense_date),
         amount: Number(e.total_amount || 0),
-        to: '/accounting/expenses?status=pending',
+        to: `/accounting/expenses/${e.id}`,
       })
     } else if (Number(e?.vat_amount || 0) > 0 && !String(e?.vendor_tax_invoice_no || '').trim()) {
       todos.push({

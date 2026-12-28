@@ -72,7 +72,7 @@ export function buildProjectDocs({
       detail: pr.notes, amount: null,
     })),
     ...expenses.map((e) => row('accounting', 'EXP', e, {
-      // new expenses keep status 'รอดำเนินการ' for good; the paid state is pay_status
+      // new expenses store 'รอดำเนินการ' for good; the paid state is pay_status
       no: e.expense_no, date: dayOf(e.expense_date, e.created_at), rawStatus: e.pay_status || (e.is_legacy === false && e.status === 'รอดำเนินการ' ? 'บันทึกแล้ว' : e.status), to: `/accounting/expenses/${e.id}`,
       detail: e.description || e.expense_category, amount: Number(e.total_amount || 0),
     })),

@@ -1,7 +1,6 @@
 import { round2 } from './tax.js'
 import { whtFormOf } from './contactsUtils.js'
 export const EXPENSE_STATUS_OPTIONS = [
-  { value: 'รอดำเนินการ', label: 'รอดำเนินการ' },
   { value: 'รอชำระเงิน', label: 'รอชำระเงิน' },
   { value: 'รอคืนเงินสำรองจ่าย', label: 'รอคืนเงินสำรองจ่าย' },
   { value: 'จ่ายเงินแล้ว', label: 'จ่ายเงินแล้ว' },
@@ -299,9 +298,13 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
     if (row.reimbursement_status === 'รอคืนเงินสำรองจ่าย') out.status = 'รอคืนเงินสำรองจ่าย'
     else if (payStatus === 'ชำระเงินแล้ว') out.status = 'จ่ายเงินแล้ว'
     else if (payStatus === 'ชำระบางส่วน') out.status = 'ชำระบางส่วน' // view label, display only: set_expense_status rejects it
+    // create_expense stores 'รอดำเนินการ'; the payable is already booked, so it is waiting for payment.
+    // An unknown payStatus (failed read) keeps the stored word: it may be paid.
+    else if (payStatus === 'รอชำระเงิน') out.status = 'รอชำระเงิน'
   }
 
   const paid = live.filter((p) => ['EXP', 'PO'].includes(p.document_type) && p.payment_stage !== 'advance_reimburse')
+  out.paySlipKeys = paid.flatMap((p) => p.slip_keys || [])
   out.cashPaid = 0
   out.bankPaid = {}
   for (const p of paid) {
@@ -332,7 +335,7 @@ export const EXPENSE_STATUS_TONE = {
   'ยกเลิก': 'danger',
 }
 
-// all five statuses; `hint` set = greyed out, with the reason
+// the statuses a user can pick; `hint` set = greyed out, with the reason
 export function expenseStatusOptionsFor(row, payStatus) {
   if (!isRpcDoc(row) || row.status === 'ยกเลิก') return [] // old-style docs are view-only
   const paid = payStatus === 'ชำระเงินแล้ว' || payStatus === 'ชำระบางส่วน'
@@ -340,7 +343,6 @@ export function expenseStatusOptionsFor(row, payStatus) {
   const owed = row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
   const repaid = row.reimbursement_status === 'คืนเงินแล้ว'
   const hintFor = {
-    'รอดำเนินการ': row.po_id && paid && 'ย้อนการจ่ายผ่าน PO',
     'รอชำระเงิน': row.po_id && paid && 'ย้อนการจ่ายผ่าน PO',
     'รอคืนเงินสำรองจ่าย': row.po_id ? 'จ่ายเงินผ่าน PO' : full && !owed && !repaid && 'ย้อนการจ่ายก่อน',
     'จ่ายเงินแล้ว': row.po_id && 'จ่ายเงินผ่าน PO',

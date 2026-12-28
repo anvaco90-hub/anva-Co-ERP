@@ -73,6 +73,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import { uploadQuotationFile, openFile } from '../../lib/files'
+import SlipLinks from '../../components/payment/SlipLinks'
 import R2Image from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
@@ -263,7 +264,7 @@ export default function PODetail() {
       const apIds = (apRows || []).map((r) => r.id)
       const { data: payRows, error: payErr } = await supabase
         .from('payment_transactions')
-        .select('id, transaction_no, payment_date, amount_paid, amount, status, document_type, document_id')
+        .select('id, transaction_no, payment_date, amount_paid, amount, status, document_type, document_id, slip_keys')
         .or(`and(document_type.eq.PO,document_id.eq.${id})${apIds.length ? `,and(document_type.eq.AP,document_id.in.(${apIds.join(',')}))` : ''}`)
         .order('payment_date', { ascending: false })
       setPayments(payRows || [])
@@ -1381,6 +1382,7 @@ export default function PODetail() {
                               <span className="font-mono font-bold text-sm text-slate-800">{pay.transaction_no || '-'}</span>
                               <span className="text-slate-600">{pay.payment_date}</span>
                               <b>฿{baht(Number(pay.amount_paid) || Number(pay.amount) || 0)}</b>
+                              <SlipLinks keys={pay.slip_keys} />
                             </div>
                             {isCancelledPay ? (
                               <StatusBadge group="danger" label="ยกเลิกแล้ว" />

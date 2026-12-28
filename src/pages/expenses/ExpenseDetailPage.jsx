@@ -6,7 +6,7 @@ import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
-import { cancelExpense, cancelExpensePayment, fetchExpense } from '../../lib/expensesApi'
+import { cancelExpense, cancelExpensePayment, fetchExpense, setExpenseStatus } from '../../lib/expensesApi'
 import { deriveExpenseRow, EXPENSE_STATUS_TONE } from '../../lib/expenseFormUtils'
 import { printExpenseVoucher } from '../../lib/expensePrint'
 import { openFile } from '../../lib/files'
@@ -158,6 +158,8 @@ export default function ExpenseDetailPage() {
   const payStatus = view?.pay_status || (cancelled ? 'ยกเลิก' : 'รอชำระเงิน')
   const status = deriveExpenseRow(e, { payStatus }).status // same word as the list pages
   const hasPayments = payments.length > 0
+  // set_expense_status reverses the payments and the document in one transaction; a PO's payments stay with the PO
+  const cancelWithPayments = hasPayments && !e.po_id
   const attachments = keysOf(e.attachment_keys)
   const evidence = keysOf(e.evidence_keys)
 
@@ -390,6 +392,7 @@ export default function ExpenseDetailPage() {
       {payOpen && (
         <PayExpenseModal
           expense={e}
+          party={party?.name}
           paidSoFar={paidSoFar}
           whtPaidSoFar={whtPaidSoFar}
           onClose={() => setPayOpen(false)}
@@ -405,9 +408,15 @@ export default function ExpenseDetailPage() {
       )}
       {cancelDocOpen && (
         <ReasonDialog
-          title={`ยกเลิกเอกสาร ${e.expense_no}`}
+          title={cancelWithPayments
+            ? `ยกเลิกเอกสาร ${e.expense_no} พร้อมยกเลิกการชำระเงิน ${payments.length} รายการ (ชำระแล้ว ${baht(paidSoFar)} บาท) และกลับรายการบัญชีทั้งหมด`
+            : `ยกเลิกเอกสาร ${e.expense_no}`}
           onClose={() => setCancelDocOpen(false)}
-          onConfirm={async (reason) => { await cancelExpense(e.id, reason); setCancelDocOpen(false); load() }}
+          onConfirm={async (reason) => { 
+            await (cancelWithPayments ? setExpenseStatus(e.id, 'ยกเลิก', reason) : cancelExpense(e.id, reason))
+            setCancelDocOpen(false)
+            load()
+          }}
         />
       )}
       {cancelPayment && (

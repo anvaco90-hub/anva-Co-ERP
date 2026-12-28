@@ -18,9 +18,7 @@ import {
   calcExpenseLineTotal,
   computeExpenseTotals,
 } from '../../lib/expenseFormUtils'
-import { createExpense, payExpense, cancelExpense } from '../../lib/expensesApi'
-import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
-import { fetchPaymentAccounts } from '../../lib/accountRoles'
+import { createExpense, cancelExpense } from '../../lib/expensesApi'
 import { toast } from '../../lib/toast'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -41,10 +39,10 @@ import {
   AlertCircle,
   Image as ImageIcon,
   CreditCard,
-  Receipt,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import Select from '../../components/common/Select'
+import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 
 const CREDIT_OPTIONS = [0, 7, 15, 30, 45, 60, 90]
 
@@ -102,17 +100,10 @@ export default function AssetPurchaseExpenseModal({
 
   // Attachments
   const [generalAttachments, setGeneralAttachments] = useState([])
-  const [financeAttachments, setFinanceAttachments] = useState([])
   const [uploading, setUploading] = useState(false)
 
-  // Bottom Tabs: Payment & Tax Invoice
-  const [bottomTab, setBottomTab] = useState('payment') // 'payment' | 'tax_invoice'
-  const [recordPaymentNow, setRecordPaymentNow] = useState(false)
-  const [paymentKind, setPaymentKind] = useState('bank') // company_payment_accounts.kind
-  const [payAccounts, setPayAccounts] = useState([])
-  const [payAccountId, setPayAccountId] = useState('')
+  const [paying, setPaying] = useState(null) // saved EXP whose payment window is open
   const [whtFormPick, setWhtFormPick] = useState('')
-  const [paymentDate, setPaymentDate] = useState(today)
   const [taxInvoiceNo, setTaxInvoiceNo] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(today)
 
@@ -144,12 +135,7 @@ export default function AssetPurchaseExpenseModal({
     setWhtEnabled(false)
     setWhtRate('3')
     setGeneralAttachments([])
-    setFinanceAttachments([])
-    setBottomTab('payment')
-    setRecordPaymentNow(false)
-    setPaymentKind('bank')
     setWhtFormPick('')
-    setPaymentDate(nextDate)
     setTaxInvoiceNo('')
     setTaxInvoiceDate(nextDate)
     setFormError('')
@@ -165,13 +151,7 @@ export default function AssetPurchaseExpenseModal({
     setDueDate(calcDueDateFromCredit(expenseDate, creditDays))
   }, [expenseDate, creditDays])
 
-  const payOptions = payAccounts.filter((a) => a.kind === paymentKind)
-  const payAccount = payOptions.find((a) => a.id === payAccountId) || payOptions[0]
   const whtForm = whtFormPick || whtFormOf({ name: vendorName, taxId: vendorTaxId, entityType: vendors.find((v) => v.id === vendorId)?.entity_type })
-  useEffect(() => {
-    if (isOpen && recordPaymentNow && payAccounts.length === 0) fetchPaymentAccounts().then(setPayAccounts).catch(() => setPayAccounts([]))
-  }, [isOpen, recordPaymentNow, payAccounts.length])
-
   const whtParsed = parseWhtRate(whtRate)
   const totals = useMemo(
     () =>
@@ -212,9 +192,8 @@ export default function AssetPurchaseExpenseModal({
     setItems((prev) => prev.map((r) => (r.id === rowId ? { ...r, [field]: value } : r)))
   }
 
-  const handleUpload = async (files, target) => {
-    const current = target === 'general' ? generalAttachments : financeAttachments
-    const remaining = Math.max(0, 10 - current.length)
+  const handleUpload = async (files) => {
+    const remaining = Math.max(0, 10 - generalAttachments.length)
     const arr = Array.from(files || []).slice(0, remaining)
     if (arr.length === 0) return
     setUploading(true)
@@ -228,11 +207,7 @@ export default function AssetPurchaseExpenseModal({
           toast(`${f.name}: ${err.message}`, 'error')
         }
       }
-      if (target === 'general') {
-        setGeneralAttachments((prev) => [...prev, ...list].slice(0, 10))
-      } else {
-        setFinanceAttachments((prev) => [...prev, ...list].slice(0, 10))
-      }
+      setGeneralAttachments((prev) => [...prev, ...list].slice(0, 10))
     } finally {
       setUploading(false)
     }
@@ -267,15 +242,6 @@ export default function AssetPurchaseExpenseModal({
       setFormError('กรุณากรอกรายละเอียดสินทรัพย์และราคาต่อหน่วยอย่างน้อย 1 รายการ')
       return
     }
-    if (recordPaymentNow && !payAccount) {
-      setFormError('กรุณาเลือกบัญชีจ่ายเงินก่อนบันทึกจ่ายทันที')
-      return
-    }
-    if (recordPaymentNow && paymentDate < expenseDate) {
-      setFormError('วันที่จ่ายเงินต้องไม่ก่อนวันที่เอกสาร')
-      return
-    }
-
     setSaving(true)
     setShowSaveMenu(false)
     try {
@@ -285,11 +251,6 @@ export default function AssetPurchaseExpenseModal({
         DEFAULT_ASSET_CATEGORIES[0]
 
       const resolvedVendorObj = vendors.find((v) => v.id === vendorId)
-      // paid on save: ask before anything is written
-      if (recordPaymentNow && !(await confirmWhtPayment({
-        whtAmount: totals.whtAmount, payDate: paymentDate || expenseDate, docNos: [refDocNo], contactId: resolvedVendorObj?.contactId || null,
-        name: resolvedVendorObj?.vendor_name || vendorName.trim(), taxId: resolvedVendorObj?.tax_id,
-      }))) return
       const legacyVendorId = resolvedVendorObj
         ? await ensureLegacyVendorId(resolvedVendorObj)
         : null
@@ -303,7 +264,7 @@ export default function AssetPurchaseExpenseModal({
       const catOf = (row) =>
         categories.find((c) => c.name === row.category_name) || categories[0] || DEFAULT_ASSET_CATEGORIES[0]
 
-      // create_expense posts the AP journal atomically, pay_expense books the payment
+      // create_expense posts the AP journal atomically; payments go through the payment window
       const saved = await createExpense(
         {
           expense_date: expenseDate,
@@ -322,7 +283,6 @@ export default function AssetPurchaseExpenseModal({
           description: expDesc,
           internal_note: [notes.trim(), internalNotes.trim()].filter(Boolean).join(' | ') || null,
           attachment_keys: generalAttachments.map((a) => a.url),
-          evidence_keys: financeAttachments.map((a) => a.url),
         },
         activeRows.map((row) => ({
           item_name: String(row.description || '').trim() || expDesc,
@@ -390,26 +350,14 @@ export default function AssetPurchaseExpenseModal({
       const { error: flagErr } = await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
       if (flagErr) toast(`สร้างเอกสาร ${finalExpNo} แล้ว แต่ติดป้ายสินทรัพย์ไม่สำเร็จ: ${flagErr.message}`, 'error')
 
-      if (recordPaymentNow) {
-        try {
-          await payExpense({
-            expenseId: saved.id,
-            amount: saved.total_amount,
-            payDate: paymentDate || expenseDate,
-            method: payAccount.kind === 'cash' ? 'cash' : 'transfer',
-            paymentAccountId: payAccount.id,
-          })
-        } catch (payErr) {
-          // doc exists already: do not undo, a second save would create a duplicate
-          toast(`สร้างเอกสาร ${finalExpNo} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการค่าใช้จ่าย)`)
-        }
-      }
-
       if (onSuccess) await onSuccess()
 
       if (mode === 'new') {
         resetForm(expenseDate)
         showToast(`บันทึกเอกสาร ${finalExpNo} และขึ้นทะเบียนสินทรัพย์ ${assetPayloads.length} รายการแล้ว`)
+      } else if (mode === 'pay') {
+        toast(`บันทึกเอกสาร ${finalExpNo} และขึ้นทะเบียนสินทรัพย์ ${assetPayloads.length} รายการแล้ว`, 'success')
+        setPaying(saved)
       } else {
         onClose()
       }
@@ -421,6 +369,20 @@ export default function AssetPurchaseExpenseModal({
   }
 
   if (!isOpen) return null
+
+  // the form is gone once the EXP is saved; closing without paying leaves it as รอชำระเงิน
+  if (paying) {
+    const close = () => { setPaying(null); onClose() }
+    return (
+      <PayExpenseModal
+        expense={paying}
+        party={vendorName}
+        initialPayDate={paying.expense_date}
+        onClose={close}
+        onPaid={() => { toast(`บันทึกการจ่าย ${paying.expense_no} แล้ว`, 'success'); close() }}
+      />
+    )
+  }
 
   return (
     <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-sm">
@@ -463,6 +425,15 @@ export default function AssetPurchaseExpenseModal({
                   className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 font-semibold text-slate-700 cursor-pointer"
                 >
                   ปิดหน้าต่าง
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSave('pay')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] px-4 py-2 font-semibold text-[var(--primary)] hover:bg-sky-50 cursor-pointer disabled:opacity-50"
+                >
+                  <CreditCard className="h-4 w-4" /> บันทึกและชำระเงิน
                 </button>
 
                 <div className="inline-flex rounded-md shadow-sm relative">
@@ -927,8 +898,8 @@ export default function AssetPurchaseExpenseModal({
             </div>
           </div>
 
-          {/* Attachments: 2 boxes */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-200">
+          {/* Attachments; slips are attached in the payment window */}
+          <div className="pt-3 border-t border-slate-200">
             <div>
               <div className="font-semibold text-slate-700 mb-1.5">
                 แนบไฟล์เอกสารทั่วไป <span className="text-slate-400 font-normal">{generalAttachments.length}/10 ไฟล์</span>
@@ -943,133 +914,36 @@ export default function AssetPurchaseExpenseModal({
                   type="file"
                   multiple
                   accept=".jpg,.jpeg,.png,.pdf"
-                  onChange={(e) => handleUpload(e.target.files, 'general')}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            <div>
-              <div className="font-semibold text-slate-700 mb-1.5">
-                แนบไฟล์หลักฐานการเงิน <span className="text-slate-400 font-normal">{financeAttachments.length}/10 ไฟล์</span>
-              </div>
-              <label className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 hover:border-[#00AEEF] bg-slate-50/50 py-5 px-4 cursor-pointer">
-                <Receipt className="h-5 w-5 text-slate-400 mb-1" />
-                <span className="text-sm font-semibold text-slate-600">
-                  {uploading ? 'กำลังอัปโหลด...' : 'เลือกไฟล์ หรือลากมาวางที่นี่'}
-                </span>
-                <span className="text-xs text-slate-400">JPG, JPEG, PNG และ PDF</span>
-                <input
-                  type="file"
-                  multiple
-                  accept=".jpg,.jpeg,.png,.pdf"
-                  onChange={(e) => handleUpload(e.target.files, 'finance')}
+                  onChange={(e) => handleUpload(e.target.files)}
                   className="hidden"
                 />
               </label>
             </div>
           </div>
 
-          {/* Bottom Tabs: บันทึกการชำระเงิน | ข้อมูลใบกำกับภาษีที่ได้รับ */}
           <div className="rounded-lg border border-slate-200 overflow-hidden">
-            <div className="flex border-b border-slate-200 bg-slate-50">
-              <button
-                type="button"
-                onClick={() => setBottomTab('payment')}
-                className={`px-4 py-2 font-semibold text-sm cursor-pointer border-b-2 ${
-                  bottomTab === 'payment'
-                    ? 'border-[#68B92E] text-[#68B92E] bg-white'
-                    : 'border-transparent text-slate-600'
-                }`}
-              >
-                บันทึกการชำระเงิน
-              </button>
-              <button
-                type="button"
-                onClick={() => setBottomTab('tax_invoice')}
-                className={`px-4 py-2 font-semibold text-sm cursor-pointer border-b-2 ${
-                  bottomTab === 'tax_invoice'
-                    ? 'border-[#00AEEF] text-[#0077A8] bg-white'
-                    : 'border-transparent text-slate-600'
-                }`}
-              >
-                ข้อมูลใบกำกับภาษีที่ได้รับ
-              </button>
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 font-semibold text-sm text-[#0077A8]">ข้อมูลใบกำกับภาษีที่ได้รับ</div>
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">เลขที่ใบกำกับภาษี</label>
+                <input
+                  type="text"
+                  value={taxInvoiceNo}
+                  onChange={(e) => setTaxInvoiceNo(e.target.value)}
+                  placeholder="ระบุเลขที่ใบกำกับภาษีที่ได้รับ"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">วันที่บนใบกำกับภาษี</label>
+                <input
+                  type="date"
+                  value={taxInvoiceDate}
+                  onChange={(e) => setTaxInvoiceDate(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
             </div>
-
-            {bottomTab === 'payment' ? (
-              <div className="p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-bold text-[#68B92E]">บันทึกการชำระเงิน</span>
-                  <button
-                    type="button"
-                    onClick={() => setRecordPaymentNow((v) => !v)}
-                    className={`rounded-md px-3 py-2 text-sm font-semibold border cursor-pointer ${
-                      recordPaymentNow
-                        ? 'bg-[var(--primary)] text-white border-[#68B92E]'
-                        : 'bg-slate-200/70 hover:bg-slate-200 text-slate-700 border-slate-300'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <CreditCard className="h-4 w-4" />
-                      <span>{recordPaymentNow ? 'ชำระเงินแล้ว (จ่ายทันที)' : 'เพิ่มการชำระเงิน'}</span>
-                    </span>
-                  </button>
-                </div>
-
-                {recordPaymentNow && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      value={paymentKind}
-                      onChange={(e) => setPaymentKind(e.target.value)}
-                      className="rounded-md border border-slate-300 px-2.5 py-2 text-sm"
-                    >
-                      <option value="bank">โอนเงินผ่านธนาคาร</option>
-                      <option value="cash">เงินสด</option>
-                    </Select>
-                    <Select
-                      aria-label="บัญชีจ่ายเงิน"
-                      value={payAccount?.id || ''}
-                      onChange={(e) => setPayAccountId(e.target.value)}
-                      className="rounded-md border border-slate-300 px-2.5 py-2 text-sm"
-                    >
-                      {payOptions.length === 0 && <option value="">— ไม่มีบัญชี{paymentKind === 'cash' ? 'เงินสด' : 'ธนาคาร'} —</option>}
-                      {payOptions.map((a) => (
-                        <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
-                      ))}
-                    </Select>
-                    <input
-                      type="date"
-                      value={paymentDate}
-                      onChange={(e) => setPaymentDate(e.target.value)}
-                      className="rounded-md border border-slate-300 px-2.5 py-2 text-sm"
-                    />
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">เลขที่ใบกำกับภาษี</label>
-                  <input
-                    type="text"
-                    value={taxInvoiceNo}
-                    onChange={(e) => setTaxInvoiceNo(e.target.value)}
-                    placeholder="ระบุเลขที่ใบกำกับภาษีที่ได้รับ"
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">วันที่บนใบกำกับภาษี</label>
-                  <input
-                    type="date"
-                    value={taxInvoiceDate}
-                    onChange={(e) => setTaxInvoiceDate(e.target.value)}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-            )}
           </div>
         </div>
     </Modal>
