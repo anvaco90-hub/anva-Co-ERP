@@ -1,17 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  generateWtDocNo,
   resolveWhtTaxType,
   computeWhtAmount,
   computeWhtLineItem,
   computeWhtDocumentSummary,
 } from '../src/lib/whtUtils.js'
-
-test('generateWtDocNo follows WTYYYYMMXXXX format', () => {
-  const no = generateWtDocNo('2026-12-03')
-  assert.match(no, /^WT202612\d{4}$/)
-})
 
 test('resolveWhtTaxType maps juristic to WHT_53 and natural person to WHT_3', () => {
   assert.equal(resolveWhtTaxType('บริษัท อันวา โซลาร์ จำกัด'), 'WHT_53')

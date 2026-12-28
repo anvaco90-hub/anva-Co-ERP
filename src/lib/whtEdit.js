@@ -7,7 +7,7 @@ export const BOOKS_NOTE = 'บัญชีไม่เปลี่ยนตา�
 
 // the columns the form writes; an upsert needs the same keys on every row
 const COLUMNS = [
-  'id', 'journal_entry_id', 'tax_type', 'tax_month', 'tax_year', 'document_date', 'document_no', 'vendor_tax_invoice_no',
+  'id', 'journal_entry_id', 'tax_type', 'tax_month', 'tax_year', 'document_date', 'document_no', 'source_doc_no', 'vendor_tax_invoice_no',
   'contact_id', 'project_id', 'status', 'income_description', 'include_e_signature', 'recipient_name', 'recipient_tax_id',
   'recipient_branch', 'recipient_address', 'wht_condition', 'income_type', 'wht_rate', 'base_amount', 'vat_amount',
   'wht_amount', 'edit_note',
@@ -70,9 +70,9 @@ export function describeWhtChanges(original, edited) {
  */
 export function mergeEditedRows(original, edited, note, newId = () => crypto.randomUUID()) {
   const kept = new Set(edited.map((r) => r.id).filter(Boolean))
-  const { journal_entry_id, status, edit_note } = original[0]
+  const { journal_entry_id, source_doc_no, status, edit_note } = original[0]
   const history = [edit_note, note].filter(Boolean).join('\n')
-  const lines = edited.map((r) => ({ ...r, id: r.id || newId(), journal_entry_id, status }))
+  const lines = edited.map((r) => ({ ...r, id: r.id || newId(), journal_entry_id, source_doc_no, status }))
   const removed = original.filter((r) => !kept.has(r.id)).map((r) => ({ ...r, status: 'ยกเลิก' }))
   return [...lines, ...removed].map((r) => Object.fromEntries(COLUMNS.map((c) => [c, (c === 'edit_note' ? history : r[c]) ?? null])))
 }

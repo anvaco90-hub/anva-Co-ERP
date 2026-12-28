@@ -226,7 +226,7 @@ export async function fetchPoPaymentContext(
       .select('wht_amount')
       .like('tax_type', 'WHT%')
       .neq('status', 'ยกเลิก')
-      .ilike('document_no', `${po.po_no}%`)
+      .ilike('source_doc_no', `${po.po_no}%`)
     if (whtTaxRows && whtTaxRows.length > 0) {
       previouslyWithheldWht = round2(
         whtTaxRows.reduce((s, r) => s + (Number(r?.wht_amount) || 0), 0)

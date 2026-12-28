@@ -33,9 +33,10 @@ test('an amount change is flagged against the books', () => {
 
 test('removed lines are cancelled, new ones share the journal link, every row has the same keys', () => {
   const edited = [{ ...original[0], id: 'a' }, { ...original[0], id: undefined, journal_entry_id: undefined, status: undefined }]
-  const rows = mergeEditedRows([{ ...original[0], edit_note: 'เดิม' }, original[1]], edited, 'ใหม่', () => 'n1')
+  const rows = mergeEditedRows([{ ...original[0], source_doc_no: 'PV1', edit_note: 'เดิม' }, { ...original[1], source_doc_no: 'PV1' }], edited, 'ใหม่', () => 'n1')
   assert.deepEqual(rows.map((r) => [r.id, r.status, r.journal_entry_id]), [['a', 'รอยื่นภาษี', 'jv'], ['n1', 'รอยื่นภาษี', 'jv'], ['b', 'ยกเลิก', 'jv']])
   assert.ok(rows.every((r) => r.edit_note === 'เดิม\nใหม่'))
+  assert.ok(rows.every((r) => r.source_doc_no === 'PV1'))
   assert.equal(new Set(rows.map((r) => Object.keys(r).join())).size, 1)
 })
 

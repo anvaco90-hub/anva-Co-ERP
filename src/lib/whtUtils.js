@@ -1,6 +1,5 @@
 import { round2 } from './tax.js'
 import { detectWhtFormType } from './expenseFormUtils.js'
-import { localToday } from './dates.js'
 
 // the ก forms are the annual ones; tax_records.tax_type holds the id
 export const WHT_FORMS = [
@@ -55,15 +54,6 @@ export const WHT_VAT_TYPE_OPTIONS = [
   { value: 'include', label: 'รวมภาษีมูลค่าเพิ่ม' },
   { value: 'none', label: 'ไม่มีภาษีมูลค่าเพิ่ม' },
 ]
-
-/**
- * Generate default WT running number in format WTYYYYMMXXXX.
- */
-export function generateWtDocNo(dateStr = localToday()) {
-  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || localToday().slice(0, 7).replace('-', '')
-  const rand = Math.floor(1000 + Math.random() * 9000)
-  return `WT${ym}${rand}`
-}
 
 /**
  * Resolve tax_type ('WHT_3' | 'WHT_53') from vendor name or explicit entity type.
@@ -207,4 +197,20 @@ export function matchesWhtFilingFilter(row, filter = 'ALL', { filedFrom = '', fi
     if (filedTo && d > filedTo) return false
   }
   return true
+}
+
+/** Tax period from ?year=&month=; a missing or unselectable period falls back to the current month. */
+export function whtPeriodFromParams(params, now = new Date()) {
+  const year = Number(params.get('year'))
+  const month = Number(params.get('month'))
+  const thisYear = now.getFullYear()
+  const valid = Number.isInteger(year) && year >= thisYear - 2 && year <= thisYear + 1
+    && Number.isInteger(month) && month >= 1 && month <= 12
+  return valid ? { year, month } : { year: thisYear, month: now.getMonth() + 1 }
+}
+
+/** Form filter from ?form=; anything but a WHT_FORMS id shows every form. */
+export function whtFormFromParams(params) {
+  const form = params.get('form')
+  return WHT_FORMS.some((f) => f.id === form) ? form : 'ALL'
 }

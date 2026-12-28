@@ -14,6 +14,7 @@ export default function WhtDetailModal({ row, actions, onClose }) {
     <DetailModal icon={Percent} kind="ภาษีหัก ณ ที่จ่าย" no={row.document_no} status={<StatusBadge group={STATUS_GROUP[row.status] || 'draft'} label={row.status} />} actions={actions} onClose={onClose}>
       <DetailSplit
         info={[
+          row.source_doc_no && ['เอกสารต้นทาง', <span className="font-mono">{row.source_doc_no}</span>],
           ['ผู้รับเงิน', row.resolved_name],
           ['เลขผู้เสียภาษี', row.resolved_tax_id],
           ['ที่อยู่', row.payee.address || '-'],

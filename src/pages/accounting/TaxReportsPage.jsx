@@ -6,11 +6,9 @@ import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import { formatBaht, formatThaiDate, exportToCSV } from '../../lib/accounting'
-import { resolveWhtRow, whtRowsForOutput } from '../../lib/whtPayee'
+import { resolveWhtRow } from '../../lib/whtPayee'
 import { THAI_MONTHS } from '../../lib/accountingDateFilter'
 import { WHT_FORMS } from '../../lib/whtUtils'
-import { RD_FORMS } from '../../lib/rdFile'
-import RdExportModal from './RdExportModal'
 import { toast } from '../../lib/toast'
 import { can } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
@@ -50,7 +48,6 @@ export default function TaxReportsPage() {
   const [loadError, setLoadError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTaxDetail, setSelectedTaxDetail] = useState(null)
-  const [rdRows, setRdRows] = useState(null)
 
   // เครดิตภาษียกมาจากเดือนก่อน (ภ.พ.30)
   const [vatCarryForward, setVatCarryForward] = useState(0)
@@ -253,14 +250,14 @@ export default function TaxReportsPage() {
     }).map((r) => {
       // show the payee the certificate and RD file use
       const payee = resolveWhtRow(r, r.contacts)
-      return { ...r, payee, contacts: { ...r.contacts, company_name: payee.name, tax_id: payee.taxId, branch_code: payee.branchCode, address: payee.address } }
+      return { ...r, contacts: { ...r.contacts, company_name: payee.name, tax_id: payee.taxId, branch_code: payee.branchCode, address: payee.address } }
     })
   }, [taxRecords, whtFormFilter])
 
   // Search narrows the tables on screen only; totals and exports always cover the whole tax period.
   const qText = searchQuery.trim().toLowerCase()
   const bySearch = (list) => (!qText ? list : list.filter((r) =>
-    [r.document_no, r.vendor_tax_invoice_no, r.tax_invoice_no, r.cn_no, r.doc_no, r.party_name, r.contacts?.company_name, r.projects?.project_code, r.projects?.project_name]
+    [r.document_no, r.source_doc_no, r.vendor_tax_invoice_no, r.tax_invoice_no, r.cn_no, r.doc_no, r.party_name, r.contacts?.company_name, r.projects?.project_code, r.projects?.project_name]
       .some((v) => String(v || '').toLowerCase().includes(qText))))
 
   // Totals calculations
@@ -341,14 +338,6 @@ export default function TaxReportsPage() {
       r.vat_amount,
     ])
     exportToCSV(`รายงานภาษีซื้อ_ภพ30_${selectedYear}_${selectedMonth}`, headers, rows)
-  }
-
-  // Export the RD upload file for WHT
-  const handleExportRDPrep = () => {
-    if (!RD_FORMS[whtFormFilter]) { toast('เลือกแบบ ภ.ง.ด.3 หรือ 53 ก่อน'); return }
-    // ภ.ง.ด.3ก covers a year, this page loads one month
-    if (whtFormFilter === 'WHT_3K') { toast('ส่งออก ภ.ง.ด.3ก ที่หน้าหัก ณ ที่จ่าย'); return }
-    setRdRows(whtRows.map((r) => r.payee))
   }
 
   const shownOutput = bySearch(outputVatRows)
@@ -489,8 +478,8 @@ export default function TaxReportsPage() {
             </Button>
           )}
           {activeTab === 'wht' && (
-            <Button onClick={handleExportRDPrep} icon={<Download className="h-4 w-4" />}>
-              ส่งออกไฟล์ RD Prep
+            <Button as={Link} to={`/expenses/withholding-tax?year=${selectedYear}&month=${selectedMonth}&form=${whtFormFilter}`} icon={<ExternalLink className="h-4 w-4" />}>
+              ยื่นแบบที่หน้าหัก ณ ที่จ่าย (WT)
             </Button>
           )}
           {activeTab === 'credit_notes' && (
@@ -757,7 +746,10 @@ export default function TaxReportsPage() {
                             {WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type}
                           </span>
                         </td>
-                        <td className="px-3 py-1.5 font-mono font-bold text-slate-900 whitespace-nowrap dark:text-slate-100">{row.document_no}</td>
+                        <td className="px-3 py-1.5 font-mono font-bold text-slate-900 whitespace-nowrap dark:text-slate-100">
+                          {row.document_no}
+                          {row.source_doc_no && <div className="text-xs font-normal text-slate-400">{row.source_doc_no}</div>}
+                        </td>
                         <td className="px-3 py-1.5 font-semibold text-slate-900 min-w-[180px] dark:text-slate-100">{row.contacts?.company_name || 'คู่ค้า'}</td>
                         <td className="px-3 py-1.5 font-mono text-xs text-slate-500 whitespace-nowrap dark:text-slate-400">{row.contacts?.tax_id || '-'}</td>
                         <td className="px-3 py-1.5 text-center font-mono font-bold text-amber-700 whitespace-nowrap">{row.wht_rate || 3}%</td>
@@ -956,17 +948,6 @@ export default function TaxReportsPage() {
         </div>
       )}
 
-      {rdRows && (
-        <RdExportModal
-          form={whtFormFilter}
-          rows={rdRows}
-          company={company}
-          year={selectedYear}
-          month={selectedMonth}
-          onClose={() => setRdRows(null)}
-        />
-      )}
-
       {/* Detail Modal for Tax Record */}
       {selectedTaxDetail && (
         <TaxRecordDetailModal
@@ -1031,6 +1012,7 @@ function TaxRecordDetailModal({ row, onClose }) {
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               ) : row.projects?.project_code || 'ส่วนกลางบริษัท'],
+              row.source_doc_no && ['เอกสารต้นทาง', <span className="font-mono">{row.source_doc_no}</span>],
               ['ใบกำกับ / อ้างอิง', <span className="font-mono">{row.vendor_tax_invoice_no || row.document_no}</span>],
               row.vendor_tax_invoice_no && ['เลขภายใน', <span className="font-mono">{row.document_no}</span>],
             ]}

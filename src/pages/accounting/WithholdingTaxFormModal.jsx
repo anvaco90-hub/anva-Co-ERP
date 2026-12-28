@@ -14,7 +14,6 @@ import {
   applyIncomeSpec,
   needsIncomeSpec,
   WHT_VAT_TYPE_OPTIONS,
-  generateWtDocNo,
   resolveWhtTaxType,
   computeWhtDocumentSummary,
   buildWhtTaxRows,
@@ -24,7 +23,6 @@ import { toEditRow, describeWhtChanges, mergeEditedRows, BOOKS_NOTE } from '../.
 import { resolveWhtRow } from '../../lib/whtPayee'
 import {
   FileText,
-  Pencil,
   History,
   ChevronDown,
   Share2,
@@ -33,8 +31,6 @@ import {
   MoreHorizontal,
   Plus,
   Trash2,
-  Check,
-  Copy,
   Ban,
   AlertCircle,
 } from 'lucide-react'
@@ -63,8 +59,7 @@ export default function WithholdingTaxFormModal({
   const today = localToday()
 
   // Header & Document State
-  const [docNo, setDocNo] = useState(() => generateWtDocNo(today))
-  const [editingDocNo, setEditingDocNo] = useState(false)
+  const [docNo, setDocNo] = useState('') // '' until the database gives a number on save
   const [docDate, setDocDate] = useState(today)
   const [showHistoryPopover, setShowHistoryPopover] = useState(false)
 
@@ -78,6 +73,7 @@ export default function WithholdingTaxFormModal({
 
   // Tax Form & Optional Project/Ref
   const [taxType, setTaxType] = useState('')
+  const [taxTypePicked, setTaxTypePicked] = useState(false) // chosen by the user: a typed name no longer changes it
   const [whtCondition, setWhtCondition] = useState(1)
   const [projectId, setProjectId] = useState('')
   const [refDocNo, setRefDocNo] = useState('')
@@ -98,8 +94,7 @@ export default function WithholdingTaxFormModal({
   const [showMoreMenu, setShowMoreMenu] = useState(false)
 
   const resetForm = (nextDate = today) => {
-    setDocNo(generateWtDocNo(nextDate))
-    setEditingDocNo(false)
+    setDocNo('')
     setDocDate(nextDate)
     setVendorId('')
     setVendorName('')
@@ -108,6 +103,7 @@ export default function WithholdingTaxFormModal({
     setVendorTaxId('')
     setVendorBranchNo('00000')
     setTaxType('')
+    setTaxTypePicked(false)
     setWhtCondition(1)
     setProjectId('')
     setRefDocNo('')
@@ -134,6 +130,7 @@ export default function WithholdingTaxFormModal({
     setVendorTaxId(head.recipient_tax_id || '')
     setVendorBranchNo(head.recipient_branch || '00000')
     setTaxType(head.tax_type)
+    setTaxTypePicked(true)
     setWhtCondition(Number(head.wht_condition) || 1)
     setProjectId(head.project_id || '')
     setRefDocNo(head.vendor_tax_invoice_no || '')
@@ -182,15 +179,14 @@ export default function WithholdingTaxFormModal({
       setVendorTaxId(f.taxId)
       setVendorBranchNo(f.branchNo)
       setTaxType(resolveWhtTaxType(resolvedName, v.entity_type))
+      setTaxTypePicked(false)
     }
   }
 
   const handleCustomVendorNameChange = (val) => {
     setVendorName(val)
     if (vendorId) setVendorId('')
-    if (val.trim()) {
-      setTaxType((prev) => prev || resolveWhtTaxType(val))
-    }
+    if (val.trim() && !taxTypePicked) setTaxType(resolveWhtTaxType(val))
   }
 
   const handleLineChange = (lineId, field, value) => {
@@ -316,11 +312,17 @@ export default function WithholdingTaxFormModal({
     setSaving(true)
     setShowSaveMenu(false)
     try {
-      const finalDocNo = docNo.trim() || generateWtDocNo(docDate)
-      const rows = buildRows(finalDocNo)
       // same definition of complete as the certificate and the RD file
-      const missing = resolveWhtRow(rows[0]).missing
+      const missing = resolveWhtRow(buildRows(docNo)[0]).missing
       if (missing.length) throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${missing.join(', ')}`)
+      // shortcut: a number is used up when the insert after it fails; save through one RPC if gaps matter
+      let finalDocNo = docNo
+      if (!editRows) {
+        const { data, error: noErr } = await supabase.rpc('next_wht_doc_no', { p_date: docDate })
+        if (noErr) throw noErr
+        finalDocNo = data
+      }
+      const rows = buildRows(finalDocNo)
       if (editRows) {
         if (!(await saveEdit(rows))) return
       } else {
@@ -347,19 +349,13 @@ export default function WithholdingTaxFormModal({
   }
 
   const handleShare = async () => {
-    const text = `เอกสารหัก ณ ที่จ่าย ${docNo} | ผู้ถูกหัก: ${vendorName || '-'} | ยอดฐานภาษี: ${baht(summary.taxableTotal)} บาท | ภาษีที่หัก: ${baht(summary.whtTotal)} บาท`
+    const text = `เอกสารหัก ณ ที่จ่าย ${docNo || '(ยังไม่ออกเลข)'} | ผู้ถูกหัก: ${vendorName || '-'} | ยอดฐานภาษี: ${baht(summary.taxableTotal)} บาท | ภาษีที่หัก: ${baht(summary.whtTotal)} บาท`
     try {
       await navigator.clipboard.writeText(text)
       showToast('คัดลอกข้อมูลสรุปเอกสารไปยังคลิปบอร์ดแล้ว')
     } catch {
       showToast('พร้อมแชร์ข้อมูลเอกสาร')
     }
-  }
-
-  const handleDuplicate = () => {
-    setDocNo(generateWtDocNo(docDate))
-    setShowMoreMenu(false)
-    showToast('ทำสำเนาและออกเลขที่เอกสารใหม่แล้ว')
   }
 
   const handleCancelDraft = async () => {
@@ -386,40 +382,9 @@ export default function WithholdingTaxFormModal({
                 <span>{editRows ? 'แก้ไขหัก ณ ที่จ่าย' : 'สร้างหัก ณ ที่จ่าย'}</span>
               </div>
               <div className="flex items-center gap-2 relative">
-                {editingDocNo ? (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={docNo}
-                      onChange={(e) => setDocNo(e.target.value.toUpperCase())}
-                      onBlur={() => setEditingDocNo(false)}
-                      onKeyDown={(e) => e.key === 'Enter' && setEditingDocNo(false)}
-                      autoFocus
-                      className="rounded-md border border-[#00AEEF] px-2 py-0.5 text-lg font-bold text-[#0077A8] font-mono outline-none w-44"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setEditingDocNo(false)}
-                      className="p-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
-                      title="ยืนยันเลขที่เอกสาร"
-                    >
-                      <Check className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <span className="text-xl font-bold text-[#0077A8] tracking-tight font-mono">
-                    {docNo}
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setEditingDocNo((v) => !v)}
-                  className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
-                  title="แก้ไขเลขที่เอกสาร"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
+                <span className="text-xl font-bold text-[#0077A8] tracking-tight font-mono">
+                  {docNo || 'ออกเลขเมื่อบันทึก'}
+                </span>
 
                 <button
                   type="button"
@@ -433,7 +398,7 @@ export default function WithholdingTaxFormModal({
                 {showHistoryPopover && (
                   <div className="absolute left-0 top-9 z-30 w-72 rounded-lg border border-slate-200 bg-white shadow-lg p-3 text-xs text-slate-600">
                     <div className="font-bold text-slate-800 mb-1">ประวัติเอกสาร (Audit Log)</div>
-                    <div>• รูปแบบเลขที่อัตโนมัติ: WTYYYYMMXXXX</div>
+                    <div>• รูปแบบเลขที่อัตโนมัติ: WT-YL-YYYYMMXXXX (ออกเมื่อบันทึก)</div>
                     <div>• สถานะปัจจุบัน: เอกสารใหม่ (รอดำเนินการ)</div>
                     <div>• วันที่เอกสาร: {docDate}</div>
                   </div>
@@ -532,14 +497,6 @@ export default function WithholdingTaxFormModal({
                   </button>
                   {showMoreMenu && (
                     <div className="absolute right-0 top-10 z-30 w-40 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-slate-700">
-                      <button
-                        type="button"
-                        onClick={handleDuplicate}
-                        className="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 cursor-pointer"
-                      >
-                        <Copy className="h-3.5 w-3.5 text-slate-500" />
-                        <span>ทำสำเนา</span>
-                      </button>
                       <button
                         type="button"
                         onClick={handleCancelDraft}
@@ -717,7 +674,7 @@ export default function WithholdingTaxFormModal({
               </label>
               <Select
                 value={taxType}
-                onChange={(e) => setTaxType(e.target.value)}
+                onChange={(e) => { setTaxType(e.target.value); setTaxTypePicked(Boolean(e.target.value)) }}
                 className="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white font-semibold text-slate-800 focus:border-[#00AEEF] outline-none"
               >
                 {FORM_OPTIONS.map((opt) => (

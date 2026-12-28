@@ -12,6 +12,7 @@ import PageHeader from '../../components/common/PageHeader'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
@@ -42,7 +43,7 @@ import {
   Pencil,
   FileText,
 } from 'lucide-react'
-import { isWhtFiled, matchesWhtFilingFilter, WHT_FORMS } from '../../lib/whtUtils'
+import { isWhtFiled, matchesWhtFilingFilter, whtPeriodFromParams, whtFormFromParams, WHT_FORMS } from '../../lib/whtUtils'
 import { BOOKS_NOTE } from '../../lib/whtEdit'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
@@ -82,9 +83,11 @@ export default function WithholdingTaxPage() {
   const company = useCompanyProfile()
   const { profile } = useAuth()
   const now = new Date()
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear())
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1)
-  const [formFilter, setFormFilter] = useState('ALL') // 'ALL' | 'WHT_3' | 'WHT_53'
+  const [searchParams] = useSearchParams()
+  const [initialPeriod] = useState(() => whtPeriodFromParams(searchParams, now))
+  const [selectedYear, setSelectedYear] = useState(initialPeriod.year)
+  const [selectedMonth, setSelectedMonth] = useState(initialPeriod.month)
+  const [formFilter, setFormFilter] = useState(() => whtFormFromParams(searchParams)) // 'ALL' | 'WHT_3' | 'WHT_53'
   const [filingFilter, setFilingFilter] = useState('ALL') // 'ALL' | 'PENDING' | 'FILED'
   const [filedFrom, setFiledFrom] = useState('')
   const [filedTo, setFiledTo] = useState('')
@@ -175,6 +178,7 @@ export default function WithholdingTaxPage() {
     return periodRecords.filter((r) => {
       return (
         r.document_no?.toLowerCase().includes(q) ||
+        r.source_doc_no?.toLowerCase().includes(q) ||
         r.resolved_name?.toLowerCase().includes(q) ||
         r.resolved_tax_id?.toLowerCase().includes(q) ||
         r.income_type?.toLowerCase().includes(q) ||
@@ -377,7 +381,7 @@ export default function WithholdingTaxPage() {
             value={selectedYear}
             ariaLabel="ปีภาษี"
             onChange={(v) => { setSelectedYear(v); setCurrentPage(1) }}
-            options={[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => ({ value: y, label: `พ.ศ. ${y + 543}` }))}
+            options={[now.getFullYear() - 2, now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => ({ value: y, label: `พ.ศ. ${y + 543}` }))}
             className="w-40"
             buttonClassName="erp-field !h-9 !py-1"
           />
@@ -411,7 +415,7 @@ export default function WithholdingTaxPage() {
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="ค้นหาเลข WT, ชื่อผู้ถูกหัก, เลขผู้เสียภาษี..."
+              placeholder="ค้นหาเลข WT, เอกสารต้นทาง, ชื่อผู้ถูกหัก, เลขผู้เสียภาษี..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
               className="erp-field !h-9 !pl-9"
@@ -501,6 +505,7 @@ export default function WithholdingTaxPage() {
                     </td>
                     <td className="py-1.5 px-3 whitespace-nowrap font-mono font-bold text-[#1E88E5]">
                       {row.document_no}
+                      {row.source_doc_no && <div className="text-xs font-normal text-slate-400">{row.source_doc_no}</div>}
                     </td>
                     <td className="py-1.5 px-3">
                       <div className="font-semibold text-slate-800 dark:text-slate-100">{row.resolved_name}</div>

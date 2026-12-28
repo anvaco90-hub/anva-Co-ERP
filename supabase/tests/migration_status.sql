@@ -51,6 +51,7 @@ union all select '1 migration', '222 stock lot costing', (to_regclass('public.st
 union all select '1 migration', '223 stock balance at a date', (to_regprocedure('public.stock_balance_at(date)') is not null)::text
 union all select '1 migration', '224 item on received purchase lines', (select count(*) = 1 from pg_proc where prosrc like '%po-item-224%')::text
 union all select '1 migration', '225 last purchase price', (select count(*) = 1 from pg_proc where prosrc like '%last-price-225%')::text
+union all select '1 migration', '226 WHT document numbers', exists (select 1 from pg_trigger where tgname = 'trg_wht_doc_no' and not tgisinternal)::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c
