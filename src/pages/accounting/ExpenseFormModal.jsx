@@ -29,7 +29,7 @@ import { createExpense, payExpense, fetchChartAccounts, savePaymentSchedule } fr
 import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import { REMINDER_CHANNELS, validatePaymentSchedule } from '../../lib/paymentReminders'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
-import { whtFormOf } from '../../lib/contactsUtils'
+import { whtFormOf, whtFormWarning } from '../../lib/contactsUtils'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
 import WhtRateInput from '../../components/WhtRateInput'
@@ -47,6 +47,7 @@ import {
 } from '../../lib/expenseFormUtils'
 import InlineNote from '../../components/common/InlineNote'
 import Select from '../../components/common/Select'
+import WarningLine from '../../components/common/WarningLine'
 
 const createEmptyItem = (defaultAccount = '5110-01') => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -154,6 +155,8 @@ export default function ExpenseFormModal({
   const selectedVendor = vendors.find((v) => v.id === vendorId)
   const effectiveVendorName = selectedVendor ? (selectedVendor.vendor_name || selectedVendor.name || '') : vendorNameCustom
   const whtForm = whtFormPick || whtFormOf({ name: effectiveVendorName, taxId: selectedVendor?.tax_id, entityType: selectedVendor?.entity_type })
+
+  const whtWarning = whtEnabled ? whtFormWarning(whtForm, selectedVendor?.tax_id) : ''
 
   const whtParsed = parseWhtRate(whtRate)
 
@@ -847,6 +850,8 @@ export default function ExpenseFormModal({
                     </Select>
                   )}
                 </div>
+
+                <WarningLine text={whtWarning} />
 
                 {whtEnabled && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

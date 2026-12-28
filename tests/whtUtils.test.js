@@ -7,7 +7,7 @@ import {
   computeWhtDocumentSummary,
   findWhtDuplicates,
 } from '../src/lib/whtUtils.js'
-import { mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
+import { entityTypeWarning, mergeUnifiedEntities, whtFormWarning } from '../src/lib/contactsUtils.js'
 
 test('resolveWhtTaxType maps juristic to WHT_53 and natural person to WHT_3', () => {
   assert.equal(resolveWhtTaxType('บริษัท อันวา โซลาร์ จำกัด'), 'WHT_53')
@@ -22,6 +22,22 @@ test('resolveWhtTaxType: tax ID, then name, then the register', () => {
   assert.equal(resolveWhtTaxType('SCG', 'corporate'), 'WHT_53')
   assert.equal(resolveWhtTaxType('SCG', 'individual'), 'WHT_3')
   assert.equal(resolveWhtTaxType('Prince Shop'), 'WHT_3') // "inc" inside a word
+})
+
+test('whtFormWarning speaks only when the tax ID contradicts the form', () => {
+  assert.match(whtFormWarning('WHT_53', '6666666666666'), /ภ\.ง\.ด\.3$/)
+  assert.match(whtFormWarning('WHT_3', '0105512345678'), /ภ\.ง\.ด\.53$/)
+  assert.equal(whtFormWarning('WHT_3', '6666666666666'), '')
+  assert.equal(whtFormWarning('WHT_3K', '6666666666666'), '') // 3ก is a person's form too
+  assert.equal(whtFormWarning('WHT_2', '0105512345678'), '')
+  for (const id of ['', '12345', '0000000000000', '9123456789012']) assert.equal(whtFormWarning('WHT_53', id), '')
+})
+
+test('entityTypeWarning compares the register with the tax ID', () => {
+  assert.match(entityTypeWarning('corporate', '6666666666666'), /เลขบุคคลธรรมดา/)
+  assert.match(entityTypeWarning('individual', '0105512345678'), /เลขนิติบุคคล/)
+  assert.equal(entityTypeWarning('corporate', '0105512345678'), '')
+  assert.equal(entityTypeWarning('corporate', ''), '')
 })
 
 test('merged vendors keep entity_type', () => {

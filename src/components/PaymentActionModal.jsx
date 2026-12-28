@@ -488,7 +488,7 @@ export default function PaymentActionModal({
 
           {/* กล่องสรุปสิทธิ์ทางบัญชี & หัก ณ ที่จ่าย (สำหรับ PO) */}
           {docType === 'PO' && !isAlreadyFullyPaid && (
-            <PoAccountingSummary accountingPlan={accountingPlan} codes={codes} whtFormOverride={whtFormOverride} setWhtFormOverride={setWhtFormOverride} />
+            <PoAccountingSummary accountingPlan={accountingPlan} codes={codes} whtFormOverride={whtFormOverride} setWhtFormOverride={setWhtFormOverride} vendorTaxId={poPayCtx.vendorTaxId || vendorTaxId} />
           )}
 
           {/* หมายเหตุบันทึกช่วยจำ */}

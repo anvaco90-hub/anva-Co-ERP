@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { X, Check } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { syncContactToLegacyTables } from '../../lib/contactsSync'
-import { draftCustomerPatch, findTaxIdConflict, getEntityDisplayName, requiredContactErrors } from '../../lib/contactsUtils'
+import WarningLine from '../../components/common/WarningLine'
+import { draftCustomerPatch, entityTypeWarning, findTaxIdConflict, getEntityDisplayName, requiredContactErrors } from '../../lib/contactsUtils'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { toast } from '../../lib/toast'
 import { digitsInput, PHONE_DIGITS } from '../../lib/taxId'
@@ -354,6 +355,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
             </Field>
             <Field label={`เลขประจำตัวผู้เสียภาษี${form.entity_type === 'corporate' && !isForeign ? ' *' : ''}`} error={fieldErrors.taxId} className="sm:col-span-6 lg:col-span-3">
               <input {...digitProps('tax_id', isForeign ? 20 : 13, fieldErrors.taxId)} />
+              {!isForeign && <WarningLine className="mt-1" text={entityTypeWarning(form.entity_type, form.tax_id)} />}
             </Field>
             <div className="min-w-0 sm:col-span-6 lg:col-span-3">
               <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">สำนักงาน / สาขา</span>

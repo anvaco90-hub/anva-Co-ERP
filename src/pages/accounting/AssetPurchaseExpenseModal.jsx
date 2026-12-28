@@ -1,10 +1,11 @@
 import { assetPurchaseHtml } from '../../lib/documentPrints'
 import { printDoc } from '../../lib/printDoc'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
-import { vendorFormFields, whtFormOf } from '../../lib/contactsUtils'
+import { vendorFormFields, whtFormOf, whtFormWarning } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { localToday } from '../../lib/dates'
+import WarningLine from '../../components/common/WarningLine'
 import { ensureLegacyVendorId } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
@@ -922,6 +923,7 @@ export default function AssetPurchaseExpenseModal({
                   </div>
                 )}
               </div>
+              {whtEnabled && <WarningLine className="px-1" text={whtFormWarning(whtForm, vendorTaxId)} />}
             </div>
           </div>
 

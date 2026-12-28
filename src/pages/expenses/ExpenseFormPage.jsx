@@ -14,6 +14,8 @@ import { ensureLegacyVendorId, ensureVendorByName, fetchEntityType, fetchUnified
 import { computeDocTotals, emptyItem } from '../../lib/salesDocForm'
 import { applyDocVatOverride } from '../../lib/expenseFormUtils'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
+import { whtFormWarning } from '../../lib/contactsUtils'
+import WarningLine from '../../components/common/WarningLine'
 import { getRoleCodes } from '../../lib/accountRoles'
 import { buildExpenseFromPo, createExpense, fetchExpense, fetchPoExpense, updateExpense } from '../../lib/expensesApi'
 import { PURCHASING_PO_ONLY_MESSAGE } from '../../lib/permissions'
@@ -549,6 +551,9 @@ export default function ExpenseFormPage() {
                     <option value="WHT_53">ภ.ง.ด. 53 (นิติบุคคล)</option>
                   </Select>
                 </Field>
+              )}
+              {whtParsed.rate > 0 && (
+                <WarningLine className="sm:col-span-2" text={whtFormWarning(form.whtForm, form.vendorNew ? '' : vendor?.tax_id || po?.vendors?.tax_id)} />
               )}
             </div>
             {hasVat && (

@@ -7,6 +7,8 @@ import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import { fetchEntityType } from '../../lib/contactsSync'
+import { whtFormWarning } from '../../lib/contactsUtils'
+import WarningLine from '../../components/common/WarningLine'
 import Modal from '../../components/common/Modal'
 import Select from '../../components/common/Select'
 
@@ -95,6 +97,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
               </Select>
             </label>
           )}
+          {directWht && <WarningLine text={whtFormWarning(whtForm, doc.vendor_tax_id)} />}
           {pending && (
             <p className="text-sm text-slate-600 dark:text-slate-300">ใบนี้ยังไม่ได้อนุมัติ: การโอนจ่ายจะบันทึกชื่อบัญชีที่ล็อกอินเป็นผู้อนุมัติด้วย</p>
           )}

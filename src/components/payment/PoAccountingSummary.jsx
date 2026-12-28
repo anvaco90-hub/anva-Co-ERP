@@ -1,8 +1,10 @@
 import { baht } from '../../lib/projects'
 import Select from '../common/Select'
+import WarningLine from '../common/WarningLine'
+import { whtFormWarning } from '../../lib/contactsUtils'
 
 /** กล่องสรุปสิทธิ์ทางบัญชี & หัก ณ ที่จ่าย (สำหรับ PO) */
-export default function PoAccountingSummary({ accountingPlan, codes, whtFormOverride, setWhtFormOverride }) {
+export default function PoAccountingSummary({ accountingPlan, codes, whtFormOverride, setWhtFormOverride, vendorTaxId = '' }) {
   return (
     <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -43,6 +45,7 @@ export default function PoAccountingSummary({ accountingPlan, codes, whtFormOver
             ฐานภาษี <b>{baht(accountingPlan.whtBaseForThisPayment)}</b> บ. · ภาษีหัก{' '}
             <b className="text-purple-950 underline">{baht(accountingPlan.whtForThisPayment)}</b> บ.
           </div>
+          <WarningLine className="w-full" text={whtFormWarning(whtFormOverride || accountingPlan.whtTaxType, vendorTaxId)} />
         </div>
       )}
     </div>

@@ -28,16 +28,39 @@ export function isJuristicName(name) {
   return /บริษัท|บจก|หจก|ห้างหุ้นส่วน|จำกัด|มหาชน/i.test(String(name || ''))
 }
 
+/** Form told by the first digit of a 13-digit tax ID; '' when it cannot tell. */
+function whtFormOfTaxId(taxId) {
+  const tax = normalizeTaxId(taxId)
+  if (!/^\d{13}$/.test(tax) || /^0+$/.test(tax) || tax[0] === '9') return ''
+  return tax[0] === '0' ? 'WHT_53' : 'WHT_3'
+}
+
+/** Warning when the chosen form disagrees with the payee's tax ID; '' when they agree or the ID cannot tell. */
+export function whtFormWarning(form, taxId) {
+  const expected = whtFormOfTaxId(taxId)
+  const kind = { WHT_3: 'WHT_3', WHT_3K: 'WHT_3', WHT_53: 'WHT_53' }[form] // ภ.ง.ด.1 and 2 do not depend on the ID
+  if (!kind || !expected || kind === expected) return ''
+  return expected === 'WHT_53'
+    ? 'เลขผู้เสียภาษีขึ้นต้นด้วย 0 เป็นเลขนิติบุคคล ปกติใช้ ภ.ง.ด.53'
+    : `เลขผู้เสียภาษีขึ้นต้นด้วย ${normalizeTaxId(taxId)[0]} เป็นเลขบุคคลธรรมดา ปกติใช้ ภ.ง.ด.3`
+}
+
+/** Same check for the register: the chosen entity type against the tax ID. */
+export function entityTypeWarning(entityType, taxId) {
+  const form = whtFormOfTaxId(taxId)
+  if (!form || (form === 'WHT_53') === (entityType === 'corporate')) return ''
+  return form === 'WHT_53'
+    ? 'เลขขึ้นต้นด้วย 0 เป็นเลขนิติบุคคล แต่เลือกประเภทบุคคลธรรมดา'
+    : `เลขขึ้นต้นด้วย ${normalizeTaxId(taxId)[0]} เป็นเลขบุคคลธรรมดา แต่เลือกประเภทนิติบุคคล`
+}
+
 /**
  * ภ.ง.ด. form of a payee: 'WHT_53' (juristic) | 'WHT_3' (person). Order: tax ID, name, then the register.
  * The register comes last: migration 029 stored every old vendor as 'corporate'.
  */
 export function whtFormOf({ name = '', taxId = '', entityType = '' } = {}) {
-  const tax = normalizeTaxId(taxId)
-  if (/^\d{13}$/.test(tax) && !/^0+$/.test(tax)) {
-    if (tax[0] === '0') return 'WHT_53'
-    if (tax[0] !== '9') return 'WHT_3'
-  }
+  const byTaxId = whtFormOfTaxId(taxId)
+  if (byTaxId) return byTaxId
   const n = String(name || '').trim()
   if (isJuristicName(n) || /\bcorp|\bco\.,?\s*ltd|\bltd\b|\binc\b/i.test(n)) return 'WHT_53'
   if (/^(นาย|นาง|น\.\s*ส\.)/.test(n)) return 'WHT_3'

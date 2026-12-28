@@ -1,6 +1,7 @@
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { confirmDanger, confirmDialog } from '../../lib/confirmDialog'
-import { vendorFormFields } from '../../lib/contactsUtils'
+import WarningLine from '../../components/common/WarningLine'
+import { whtFormWarning, vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { localToday } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
@@ -708,8 +709,9 @@ export default function WithholdingTaxFormModal({
                 <option value={3}>ออกให้ครั้งเดียว</option>
               </Select>
               <span className="text-xs text-slate-400">
-                ระบบเลือก ภ.ง.ด.3 (บุคคลธรรมดา) หรือ ภ.ง.ด.53 (นิติบุคคล) ให้อัตโนมัติตามชื่อผู้จำหน่าย
+                ระบบเลือก ภ.ง.ด.3 (บุคคลธรรมดา) หรือ ภ.ง.ด.53 (นิติบุคคล) ให้อัตโนมัติตามเลขผู้เสียภาษีหรือชื่อผู้จำหน่าย
               </span>
+              <WarningLine className="w-full" text={whtFormWarning(taxType, vendorTaxId)} />
             </div>
 
             {/* ตารางรายการเงินได้ */}

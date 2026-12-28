@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { vendorFormFields, buildEntityLookupMap } from '../../lib/contactsUtils'
+import { whtFormWarning, vendorFormFields, buildEntityLookupMap } from '../../lib/contactsUtils'
 import { localToday } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
@@ -9,6 +9,7 @@ import { payPaymentPreparation, fetchChartAccounts } from '../../lib/expensesApi
 import { confirmWhtPayment } from '../../lib/whtDuplicateCheck'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import WarningLine from '../../components/common/WarningLine'
 import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate } from '../../lib/whtRate'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
@@ -1212,14 +1213,17 @@ export default function PaymentPreparationFormModal({
                   ))}
                 </Select>
                 {buildActiveItemPayloads().some((it) => !it.expense_id && it.wht_amount > 0) && (
-                  <Select
-                    value={whtForm}
-                    onChange={(e) => setWhtFormPick(e.target.value)}
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
-                  >
-                    <option value="WHT_3">ภ.ง.ด.3</option>
-                    <option value="WHT_53">ภ.ง.ด.53</option>
-                  </Select>
+                  <>
+                    <Select
+                      value={whtForm}
+                      onChange={(e) => setWhtFormPick(e.target.value)}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
+                    >
+                      <option value="WHT_3">ภ.ง.ด.3</option>
+                      <option value="WHT_53">ภ.ง.ด.53</option>
+                    </Select>
+                    <WarningLine className="order-last w-full" text={whtFormWarning(whtForm, vendorTaxId)} />
+                  </>
                 )}
                 <input
                   type="date"
