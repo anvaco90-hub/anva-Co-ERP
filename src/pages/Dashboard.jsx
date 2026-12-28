@@ -1301,7 +1301,7 @@ export default function Dashboard() {
           </div>
 
           <div className="h-56 w-full flex items-end justify-between gap-0.5 sm:gap-3 border-b border-slate-200 dark:border-slate-700 pb-2 pt-4 sm:px-2">
-            {monthlyTrend.months.map((m) => {
+            {monthlyTrend.months.map((m, idx) => {
               const revHeight = (m.revenue / monthlyTrend.maxVal) * 100
               const recHeight = (m.receivable / monthlyTrend.maxVal) * 100
               const expHeight = (m.expense / monthlyTrend.maxVal) * 100
@@ -1338,7 +1338,8 @@ export default function Dashboard() {
                       title={`ต้นทุนและค่าใช้จ่าย: ${baht(m.expense)} บ.`}
                     />
                   </div>
-                  <span className="text-xs text-slate-600 dark:text-slate-400 mt-2 font-bold">
+                  {/* จอแคบ: แสดงชื่อเดือนเว้นเดือน ไม่ให้ชนกัน */}
+                  <span className={`text-xs text-slate-600 dark:text-slate-400 mt-2 font-bold whitespace-nowrap ${idx % 2 ? '' : 'invisible sm:visible'}`}>
                     {m.shortName}
                   </span>
                 </div>

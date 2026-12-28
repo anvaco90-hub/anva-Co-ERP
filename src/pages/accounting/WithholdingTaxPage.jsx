@@ -399,7 +399,7 @@ export default function WithholdingTaxPage() {
             ))}
           </div>
 
-          <label className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+          <label className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
             ยื่นวันที่
             <input type="date" value={filedFrom} onChange={(e) => { setFiledFrom(e.target.value); setCurrentPage(1) }} aria-label="ยื่นตั้งแต่วันที่" className="erp-field !h-9 !w-auto" />
             ถึง

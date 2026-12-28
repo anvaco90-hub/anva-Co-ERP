@@ -629,7 +629,7 @@ export default function IssueList() {
                   )
                 })}
           </div>
-          <div className="flex items-center gap-1.5 sm:ml-auto">
+          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
               <span className="text-slate-500 dark:text-slate-400 text-sm">ตั้งแต่:</span>
               <input
                 type="date"

@@ -452,8 +452,9 @@ export default function ExpenseDashboardSection({
               </div>
 
               <div className="flex gap-1.5 sm:gap-2 pt-2 text-xs text-slate-500 dark:text-slate-400 text-center">
-                {data.monthlyTrend.map((m) => (
-                  <div key={m.monthIndex} className="flex-1 truncate">
+                {/* จอแคบ: แสดงชื่อเดือนเว้นเดือน ไม่ให้ถูกตัด */}
+                {data.monthlyTrend.map((m, idx) => (
+                  <div key={m.monthIndex} className={`min-w-0 flex-1 flex justify-center whitespace-nowrap ${idx % 2 ? '' : 'invisible sm:visible'}`}>
                     {m.label}
                   </div>
                 ))}
