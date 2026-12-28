@@ -1,6 +1,6 @@
 import { confirmDialog } from './confirmDialog.js'
 import { DOC_TYPE_LABEL } from './docTypeLabels.js'
-import { fetchDocumentLinks, formatLinkLine } from './documentLinks.js'
+import { documentPath, fetchDocumentLinks, formatLinkLine } from './documentLinks.js'
 
 export { DOC_TYPE_LABEL }
 
@@ -17,7 +17,7 @@ export function confirmDeleteDoc({ type, docNo }) {
 }
 
 /** Alert listing the links. With `actionLabel` it also offers that action (e.g. cancel instead) and resolves true when chosen. */
-export function showBlockedByLinks({ type, docNo, links, actionLabel }) {
+export function showBlockedByLinks({ type, id, docNo, links, actionLabel }) {
   return confirmDialog('{subject} มีเอกสารที่เกี่ยวข้องอยู่', {
     title: 'ลบไม่ได้',
     subject: docNo || labelOf(type),
@@ -25,7 +25,7 @@ export function showBlockedByLinks({ type, docNo, links, actionLabel }) {
     confirmLabel: actionLabel,
     cancelLabel: 'ปิด',
     danger: Boolean(actionLabel),
-    details: links.map(formatLinkLine),
+    details: links.map((l) => ({ text: formatLinkLine(l), to: documentPath(l, { type, id }) })),
   }).then((ok) => Boolean(actionLabel) && ok)
 }
 
@@ -34,7 +34,7 @@ export async function tryDeleteDocument({ type, id, docNo, remove, deps = {} }) 
   const { fetchLinks = fetchDocumentLinks, confirm = confirmDeleteDoc, showBlocked = showBlockedByLinks } = deps
   const links = await fetchLinks(type, id)
   if (links.length) {
-    await showBlocked({ type, docNo, links })
+    await showBlocked({ type, id, docNo, links })
     return { deleted: false, blocked: true }
   }
   if (!(await confirm({ type, docNo }))) return { deleted: false, blocked: false }

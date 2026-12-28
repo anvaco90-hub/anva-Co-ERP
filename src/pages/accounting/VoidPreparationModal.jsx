@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Button from '../../components/common/Button'
+import { showCancelBlockers } from '../../lib/cancelBlockers'
 import { voidPaymentPreparation } from '../../lib/expensesApi'
 import Modal from '../../components/common/Modal'
 
@@ -21,6 +22,7 @@ export default function VoidPreparationModal({ doc, onClose, onVoided }) {
     } catch (e) {
       setError(e.message)
       setBusy(false)
+      await showCancelBlockers({ type: 'PAY', id: doc.id, docNo: doc.pay_no, error: e })
     }
   }
 

@@ -6,6 +6,7 @@ import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
+import { showCancelBlockers } from '../../lib/cancelBlockers'
 import { cancelExpenseDoc, cancelExpensePayment, fetchExpense } from '../../lib/expensesApi'
 import ReimburseExpenseModal from '../../components/expenses/ReimburseExpenseModal'
 import { deriveExpenseRow, EXPENSE_STATUS_TONE, isReimbursable } from '../../lib/expenseFormUtils'
@@ -55,7 +56,8 @@ function FileList({ title, keys }) {
 }
 
 /** Reason prompt shared by "cancel EXP" and "cancel one payment" (CancelDocDialog is wired to sales docs only). */
-export function ReasonDialog({ title, onClose, onConfirm }) {
+/** `target` ({ type, id, docNo }): the document being cancelled, to list what blocks it when the cancel is refused. */
+export function ReasonDialog({ title, target, onClose, onConfirm }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -67,6 +69,7 @@ export function ReasonDialog({ title, onClose, onConfirm }) {
     } catch (e) {
       setError(e.message)
       setBusy(false)
+      if (target) await showCancelBlockers({ ...target, error: e })
     }
   }
   return (
@@ -428,6 +431,7 @@ export default function ExpenseDetailPage() {
           title={cancelWithPayments
             ? `ยกเลิกเอกสาร ${e.expense_no} พร้อมยกเลิกการชำระเงิน ${payments.length} รายการ (ชำระแล้ว ${baht(paidSoFar)} บาท) และกลับรายการบัญชีทั้งหมด`
             : `ยกเลิกเอกสาร ${e.expense_no}`}
+          target={{ type: 'EXP', id, docNo: e.expense_no }}
           onClose={() => setCancelDocOpen(false)}
           onConfirm={async (reason) => { 
             await cancelExpenseDoc(e, hasPayments ? paidSoFar : 0, reason)
@@ -439,6 +443,7 @@ export default function ExpenseDetailPage() {
       {cancelPayment && (
         <ReasonDialog
           title={`ยกเลิกการชำระเงิน ${cancelPayment.transaction_no || ''}`}
+          target={{ type: 'PAYMENT', id: cancelPayment.id, docNo: cancelPayment.transaction_no }}
           onClose={() => setCancelPayment(null)}
           onConfirm={async (reason) => { await cancelExpensePayment(cancelPayment.id, reason); setCancelPayment(null); load() }}
         />

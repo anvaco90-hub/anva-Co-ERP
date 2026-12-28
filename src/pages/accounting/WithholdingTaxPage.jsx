@@ -92,7 +92,7 @@ export default function WithholdingTaxPage() {
   const [filingFilter, setFilingFilter] = useState('ALL') // 'ALL' | 'PENDING' | 'FILED'
   const [filedFrom, setFiledFrom] = useState('')
   const [filedTo, setFiledTo] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [showAllTotals, setShowAllTotals] = useState(false)

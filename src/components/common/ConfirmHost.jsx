@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react'
 import Button from './Button'
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChevronDown, ChevronUp, ExternalLink, X } from 'lucide-react'
 import { subscribeConfirm, splitSubject } from '../../lib/confirmDialog'
 
 // long detail lists (e.g. every doc blocking a delete) show this many, the rest behind "แสดงทั้งหมด"
 const DETAILS_PREVIEW = 6
+
+/** A detail line: plain text, or { text, to } = a document that opens in a new tab. */
+function Detail({ item }) {
+  if (typeof item === 'string') return item
+  if (!item.to) return item.text
+  return (
+    <Link to={item.to} target="_blank" rel="noopener" className="font-semibold text-sky-700 hover:underline dark:text-sky-400">
+      {item.text} <ExternalLink size={12} className="inline" aria-label="เปิดในแท็บใหม่" />
+    </Link>
+  )
+}
 
 /** Renders the dialog behind confirmDialog(). Mount once near the app root. */
 export default function ConfirmHost() {
@@ -51,7 +63,7 @@ export default function ConfirmHost() {
         {req.details && (
           <div>
             <ul className={`list-disc space-y-0.5 pl-5 text-sm text-slate-600 dark:text-slate-400 ${showAll ? 'max-h-72 overflow-y-auto pr-1' : ''}`}>
-              {(showAll ? req.details : req.details.slice(0, DETAILS_PREVIEW)).map((d, i) => <li key={i}>{d}</li>)}
+              {(showAll ? req.details : req.details.slice(0, DETAILS_PREVIEW)).map((d, i) => <li key={i}><Detail item={d} /></li>)}
             </ul>
             {req.details.length > DETAILS_PREVIEW && (
               <button

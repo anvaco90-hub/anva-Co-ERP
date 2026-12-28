@@ -6,6 +6,7 @@ import { toast } from '../../lib/toast'
 import { promptDialog } from '../../lib/confirmDialog'
 import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { fetchDocumentLinks } from '../../lib/documentLinks'
+import { showCancelBlockers } from '../../lib/cancelBlockers'
 import { poActionsFromLinks, prActions } from '../../lib/purchasingFlow'
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -438,6 +439,7 @@ export default function PurchasingHub() {
   // ยกเลิก PR (ได้เมื่อไม่มี PO หรือ PO ทุกใบยกเลิกแล้ว — ตรวจซ้ำใน cancel_purchase_requisition)
   const handleCancelPr = async (pr) => {
     setActiveDropdown(null)
+    if (await showCancelBlockers({ type: 'PR', id: pr.id, docNo: pr.pr_no })) return
     const hasCancelledPo = (poByPrId[pr.id] || []).length > 0
     const reason = await promptDialog(
       hasCancelledPo
@@ -571,13 +573,17 @@ export default function PurchasingHub() {
         setPos((prev) => prev.filter((p) => p.id !== poToDelete.id))
         window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
       }
-      if (cancelInstead) {
-        setPoToCancel(poToDelete)
-        setCancelListReason('')
-      }
+      if (cancelInstead) await openCancelPo(poToDelete)
     } catch (err) {
       toast('ไม่สามารถลบใบสั่งซื้อได้: ' + rpcErrorText(err))
     }
+  }
+
+  const openCancelPo = async (po) => {
+    setActiveDropdown(null)
+    if (await showCancelBlockers({ type: 'PO', id: po.id, docNo: po.po_no })) return
+    setPoToCancel(po)
+    setCancelListReason('')
   }
 
   // ฟังก์ชันยกเลิก PO จากหน้ารายการ
@@ -599,6 +605,7 @@ export default function PurchasingHub() {
       window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
     } catch (err) {
       toast('ยกเลิกใบสั่งซื้อไม่สำเร็จ: ' + rpcErrorText(err))
+      await showCancelBlockers({ type: 'PO', id: poToCancel.id, docNo: poToCancel.po_no, error: err })
     } finally {
       setCancellingList(false)
     }
@@ -2759,14 +2766,10 @@ export default function PurchasingHub() {
                     </Link>
                   )}
 
-                  {canCreate && poActs.canCancel && (
+                  {canCreate && po.status !== 'cancelled' && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveDropdown(null)
-                        setPoToCancel(po)
-                        setCancelListReason('')
-                      }}
+                      onClick={() => openCancelPo(po)}
                       className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer text-left"
                     >
                       <XCircle className="h-3.5 w-3.5 text-rose-600" />
@@ -2850,7 +2853,7 @@ export default function PurchasingHub() {
                     </Link>
                   )}
 
-                  {canCreate && prActs.canCancel && (
+                  {canCreate && pr.status !== 'cancelled' && (
                     <button
                       type="button"
                       onClick={() => handleCancelPr(pr)}

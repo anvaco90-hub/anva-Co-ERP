@@ -1,6 +1,7 @@
 import { paymentVoucherHtml } from '../../lib/documentPrints'
 import { printDoc } from '../../lib/printDoc'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { useSearchParams } from 'react-router-dom'
 import { rowClick } from '../../lib/rowClick'
 import { toast } from '../../lib/toast'
 import { useState, useEffect, useCallback, useMemo } from 'react'
@@ -58,7 +59,8 @@ export default function PaymentPreparationPage() {
   const [loadError, setLoadError] = useState('')
   const [tableMissing, setTableMissing] = useState(false)
   const [statusFilter, setStatusFilter] = useState('ALL')
-  const [search, setSearch] = useState('')
+  const [searchParams] = useSearchParams()
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const company = useCompanyProfile()

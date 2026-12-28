@@ -4,6 +4,7 @@ import { toast } from '../../lib/toast'
 import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
 import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { fetchDocumentLinks } from '../../lib/documentLinks'
+import { showCancelBlockers } from '../../lib/cancelBlockers'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -188,7 +189,7 @@ export default function PODetail() {
   // ค่าเริ่มต้นเป็น 'portal' เพื่อแสดง Executive Header + ผัง Workflow 4 ขั้นตอนทันที
   const [viewStyle, setViewStyle] = useState(() => (searchParams.get('mode') === 'paper' ? 'paper' : 'portal'))
   const [itemsLayout, setItemsLayout] = useState('table') // 'table' | 'cards'
-  const [activeTab, setActiveTab] = useState('items') // 'items' | 'receiving' | 'lifecycle' | 'audit'
+  const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'receiving' ? 'receiving' : 'items')) // 'items' | 'receiving' | 'lifecycle' | 'audit'
 
   const scrollToReceive = () => {
     if (viewStyle !== 'portal') setViewStyle('portal')
@@ -333,7 +334,8 @@ export default function PODetail() {
     }
   }
 
-  function cancelPo() {
+  async function cancelPo() {
+    if (await showCancelBlockers({ type: 'PO', id, docNo: po.po_no })) return load()
     setCancelReason('')
     setError('')
     setShowCancelModal(true)
@@ -360,6 +362,7 @@ export default function PODetail() {
     } catch (err) {
       console.error('Cancel PO failed:', err)
       setError(rpcErrorText(err))
+      await showCancelBlockers({ type: 'PO', id, docNo: po.po_no, error: err })
     } finally {
       setCancelling(false)
     }
@@ -369,7 +372,10 @@ export default function PODetail() {
     const reason = await promptDialog(`ยกเลิกการจ่าย ${pay.transaction_no || ''} ฿${baht(Number(pay.amount_paid) || Number(pay.amount) || 0)} — กลับรายการบัญชี ภาษีหัก ณ ที่จ่าย และยอดจ่ายใน PO/เจ้าหนี้`, { title: 'ยกเลิกการจ่ายเงิน', danger: true, placeholder: 'เหตุผลการยกเลิก' })
     if (!reason?.trim()) return
     const { error: err } = await supabase.rpc('cancel_po_payment', { p_payment_id: pay.id, p_reason: reason.trim() })
-    if (err) return setError(err.message)
+    if (err) {
+      setError(err.message)
+      return showCancelBlockers({ type: 'PAYMENT', id: pay.id, docNo: pay.transaction_no, error: err })
+    }
     setDone('ยกเลิกการจ่ายเงินเรียบร้อยแล้ว')
     load()
   }
@@ -558,7 +564,7 @@ export default function PODetail() {
                         <span>คัดลอกลิงก์ / แชร์ LINE</span>
                       </button>
 
-                      {can(profile.role, 'purchasing') && poActs.canCancel && (
+                      {can(profile.role, 'purchasing') && po.status !== 'cancelled' && (
                         <>
                           <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                           <button

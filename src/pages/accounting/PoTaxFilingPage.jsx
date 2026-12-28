@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { rowClick } from '../../lib/rowClick'
-import { Link, useOutletContext, useNavigate } from 'react-router-dom'
+import { Link, useOutletContext, useNavigate, useSearchParams } from 'react-router-dom'
 import { Calendar, Download, FileCheck2, Lock, Search, Undo2 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
@@ -28,11 +28,12 @@ export default function PoTaxFilingPage() {
   const [pos, setPos] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [view, setView] = useState('unfiled')
+  const [searchParams] = useSearchParams()
+  const [view, setView] = useState(() => (searchParams.get('view') === 'all' ? 'all' : 'unfiled'))
   const [month, setMonth] = useState(() => localToday().slice(0, 7))
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(() => searchParams.get('q') || '')
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter

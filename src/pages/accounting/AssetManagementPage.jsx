@@ -1,6 +1,7 @@
 import { assetReportHtml } from '../../lib/documentPrints'
 import { printDoc } from '../../lib/printDoc'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { useSearchParams } from 'react-router-dom'
 import { rowClick } from '../../lib/rowClick'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { toast } from '../../lib/toast'
@@ -85,7 +86,8 @@ export default function AssetManagementPage() {
   const today = localToday()
   const yearStart = `${today.slice(0, 4)}-01-01`
 
-  const [activeSubMenu, setActiveSubMenu] = useState('register') // 'register' | 'depreciation' | 'categories'
+  const [searchParams] = useSearchParams()
+  const [activeSubMenu, setActiveSubMenu] = useState(() => (searchParams.get('tab') === 'depreciation' ? 'depreciation' : 'register')) // 'register' | 'depreciation' | 'categories'
   const [assets, setAssets] = useState([])
   const [assetExpenses, setAssetExpenses] = useState([])
   const [vendors, setVendors] = useState([])
@@ -99,7 +101,7 @@ export default function AssetManagementPage() {
   const [showBuyAssetExpModal, setShowBuyAssetExpModal] = useState(false)
 
   // Register List View Filters & Pagination
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [statusFilter, setStatusFilter] = useState('ALL') // 'ALL' | 'in_use' | 'disposed' | 'inactive'
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')

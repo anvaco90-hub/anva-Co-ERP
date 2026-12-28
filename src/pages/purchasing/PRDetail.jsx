@@ -3,6 +3,7 @@ import { toast } from '../../lib/toast'
 import { promptDialog } from '../../lib/confirmDialog'
 import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { rpcErrorText } from '../../lib/rpcErrors'
+import { showCancelBlockers } from '../../lib/cancelBlockers'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -156,6 +157,7 @@ export default function PRDetail() {
 
   // ยกเลิก PR (ได้เมื่อไม่มี PO หรือ PO ทุกใบยกเลิกแล้ว — ตรวจซ้ำใน cancel_purchase_requisition)
   async function cancelPr() {
+    if (await showCancelBlockers({ type: 'PR', id, docNo: pr.pr_no })) return
     const reason = await promptDialog(
       pos.length > 0
         ? `ยกเลิกใบขอซื้อ ${pr.pr_no}? ใบสั่งซื้อที่ยกเลิกแล้วยังอ้างอิงใบขอซื้อนี้อยู่ จึงลบไม่ได้ ใช้การยกเลิกแทน`
@@ -265,7 +267,7 @@ export default function PRDetail() {
                 </Link>
               )}
 
-              {canEdit && (prActs.canCancel || prActs.canDelete) && (
+              {canEdit && (pr.status !== 'cancelled' || prActs.canDelete) && (
                 <div className="relative" ref={moreMenuRef}>
                   <button
                     type="button"
@@ -282,7 +284,7 @@ export default function PRDetail() {
 
                   {showMoreMenu && (
                     <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-sm shadow-lg z-50 animate-in fade-in zoom-in-95">
-                      {prActs.canCancel && (
+                      {pr.status !== 'cancelled' && (
                         <button
                           type="button"
                           onClick={() => {

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import { showCancelBlockers } from '../../lib/cancelBlockers'
 import { isApAwaitingReceipt } from '../../lib/apLedger'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { apAwaitingSummary } from '../../lib/apReport'
@@ -659,7 +660,7 @@ function ApPayments({ row, canWrite, onChanged }) {
       })
   }, [row.id, row.po_id])
 
-  const run = async (message, title, action, done) => {
+  const run = async (message, title, action, done, target) => {
     if (!canWrite()) return
     const reason = await promptDialog(message, { title, danger: true, placeholder: 'เหตุผลการยกเลิก' })
     if (!reason?.trim()) return
@@ -672,13 +673,14 @@ function ApPayments({ row, canWrite, onChanged }) {
     } catch (err) {
       setError(err.message)
       setBusy(false)
+      if (target) await showCancelBlockers({ ...target, error: err })
     }
   }
   const cancelPayment = (p) =>
     run(`ยกเลิกการจ่าย ${p.transaction_no || ''} ${formatBaht(p.amount_paid)} และกลับรายการบัญชี`, 'ยกเลิกการจ่ายเงิน', async (reason) => {
       const { error: err } = await supabase.rpc('cancel_po_payment', { p_payment_id: p.id, p_reason: reason })
       if (err) throw new Error(rpcErrorText(err))
-    }, 'ยกเลิกการจ่ายเงินแล้ว')
+    }, 'ยกเลิกการจ่ายเงินแล้ว', { type: 'PAYMENT', id: p.id, docNo: p.transaction_no })
   const cancelOpening = () =>
     run(`ยกเลิกยอดยกมา ${row.doc_no} ${formatBaht(row.total_debt)} และกลับรายการบัญชี`, 'ยกเลิกยอดยกมาเจ้าหนี้',
       (reason) => cancelApOpening(row.id, reason), 'ยกเลิกยอดยกมาแล้ว')
