@@ -13,8 +13,8 @@ import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, Prin
 import Select from '../../components/common/Select'
 
 const MONEY_COLS = [
-  ['base', 'เงินเดือน'], ['ot', 'ค่าล่วงเวลา'], ['bonus', 'เบี้ยขยัน'], ['commission', 'คอมมิชชั่น'], ['gross', 'รวมรายได้'],
-  ['ssf', 'ประกันสังคม'], ['wht', 'ภาษีหัก ณ ที่จ่าย'], ['deduct', 'รวมรายการหัก'], ['net', 'จ่ายสุทธิ'],
+  ['base', 'เงินเดือน'], ['ot', 'ค่าล่วงเวลา'], ['bonus', 'เบี้ยขยัน/โบนัส'], ['commission', 'คอมมิชชั่น'], ['gross', 'รวมรายได้'],
+  ['ssf', 'ประกันสังคม'], ['wht', 'ภาษีหัก ณ ที่จ่าย'], ['deptReport', 'หักกรมรายงาน'], ['deduct', 'รวมรายการหัก'], ['net', 'จ่ายสุทธิ'],
 ]
 const STRONG = new Set(['gross', 'deduct', 'net'])
 const cell = 'border border-neutral-300 px-1.5 py-1'

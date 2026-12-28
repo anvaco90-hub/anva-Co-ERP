@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildPayrollReport, payrollPeriod } from '../src/lib/payrollReport.js'
+import { buildPayrollReport, payrollPeriod, payPeriodLabel } from '../src/lib/payrollReport.js'
 import { nextHrAssetCode } from '../src/lib/hrUtils.js'
 import { rowClick } from '../src/lib/rowClick.js'
 
@@ -56,4 +56,36 @@ test('a row click opens the detail, but not from a button inside or a menu outsi
   click({ inRow: false, closest: () => null })
   assert.equal(opened, 1)
   assert.deepEqual(rowClick(null), {})
+})
+
+test('salary, OT and bonus rows of one person add up to one line per employee', () => {
+  const rows = [
+    { id: 's', emp_id: 'e1', emp_name: 'ก', pay_type: 'salary', base_salary: 30000, gross_pay: 30000, net_pay: 29117.5, ssf_employee: 875, dept_report_deduction: 7.5 },
+    { id: 'o', emp_id: 'e1', emp_name: 'ก', pay_type: 'ot', ot_amount: 200, gross_pay: 200, net_pay: 200 },
+    { id: 'b', emp_id: 'e1', emp_name: 'ก', pay_type: 'bonus', bonus: 1000, gross_pay: 1000, net_pay: 1000 },
+  ]
+  const { rows: lines } = buildPayrollReport(rows, { by: 'employee' })
+  assert.equal(lines.length, 1)
+  assert.equal(lines[0].base, 30000)
+  assert.equal(lines[0].ot, 200)
+  assert.equal(lines[0].bonus, 1000)
+  assert.equal(lines[0].deptReport, 7.5)
+  assert.equal(lines[0].count, 3)
+})
+
+test('an old row without pay_type keeps its OT and diligence bonus', () => {
+  const { rows: [line] } = buildPayrollReport([{ id: 'x', emp_id: 'e1', emp_name: 'ก', ot_amount: 500, diligence_bonus: 300, gross_pay: 800, net_pay: 800 }])
+  assert.equal(line.payType, 'salary')
+  assert.equal(line.ot, 500)
+  assert.equal(line.bonus, 300)
+})
+
+test('a pay period is named by its Thai month, or by its days when it is not a whole month', () => {
+  assert.equal(payPeriodLabel('2026-12-01', '2026-12-31'), 'ธันวาคม 2569')
+  assert.equal(payPeriodLabel('2028-02-01', '2028-02-29'), 'กุมภาพันธ์ 2571')
+  assert.equal(payPeriodLabel('2027-02-01', '2027-02-28'), 'กุมภาพันธ์ 2570')
+  assert.equal(payPeriodLabel('2026-12-01', '2026-12-15'), '1 - 15 ธันวาคม 2569')
+  assert.equal(payPeriodLabel('2026-12-25', '2026-12-25'), '25 ธันวาคม 2569')
+  assert.equal(payPeriodLabel('2026-12-16', '2027-01-15'), '16 ธันวาคม 2569 - 15 มกราคม 2570')
+  assert.equal(payPeriodLabel('', '2026-12-31'), '')
 })

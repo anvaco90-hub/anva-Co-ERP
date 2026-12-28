@@ -1,6 +1,7 @@
 import { round2 } from './tax.js'
+import { THAI_MONTHS } from './accountingDateFilter.js'
 
-const SUM_KEYS = ['base', 'ot', 'bonus', 'commission', 'gross', 'ssf', 'wht', 'deduct', 'net', 'ssfEmployer']
+const SUM_KEYS = ['base', 'ot', 'bonus', 'commission', 'gross', 'ssf', 'wht', 'deptReport', 'deduct', 'net', 'ssfEmployer']
 const n = (v) => Number(v) || 0
 const pad = (v) => String(v).padStart(2, '0')
 
@@ -11,21 +12,35 @@ export function payrollPeriod({ mode, month, year, from, to }) {
   return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}` }
 }
 
+/** ชื่องวดภาษาไทย: ทั้งเดือน = "ธันวาคม 2569", บางส่วน = "1 - 15 ธันวาคม 2569". '' ถ้าวันที่ไม่ครบ */
+export function payPeriodLabel(start, end) {
+  if (!start || !end) return ''
+  const [y1, m1, d1] = start.split('-').map(Number)
+  const [y2, m2, d2] = end.split('-').map(Number)
+  const my = (m, y) => `${THAI_MONTHS[m - 1]} ${y + 543}`
+  if (y1 !== y2 || m1 !== m2) return `${d1} ${my(m1, y1)} - ${d2} ${my(m2, y2)}`
+  if (d1 === d2) return `${d1} ${my(m1, y1)}`
+  if (d1 === 1 && end === payrollPeriod({ mode: 'month', month: m1, year: y1 }).to) return my(m1, y1)
+  return `${d1} - ${d2} ${my(m1, y1)}`
+}
+
 const toLine = (e, empCode) => ({
   key: e.id,
   payDate: e.pay_date,
   runCode: e.run_code,
+  payType: e.pay_type || 'salary',
   empCode: empCode.get(e.emp_id) || '-',
   name: e.emp_name || '-',
   department: e.department || '-',
   count: 1,
   base: n(e.base_salary),
   ot: n(e.ot_amount),
-  bonus: n(e.diligence_bonus),
+  bonus: round2(n(e.diligence_bonus) + n(e.bonus)),
   commission: n(e.commission),
   gross: n(e.gross_pay),
   ssf: n(e.ssf_employee),
   wht: n(e.wht_amount),
+  deptReport: n(e.dept_report_deduction),
   deduct: round2(n(e.gross_pay) - n(e.net_pay)),
   net: n(e.net_pay),
   ssfEmployer: n(e.ssf_employer),

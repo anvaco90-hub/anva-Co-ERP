@@ -206,11 +206,20 @@ export function computeHrExecutiveKpis({
   }
 }
 
+/** ไฟล์โอนธนาคาร: 1 บรรทัดต่อคนต่อรอบต่อวันจ่าย (เงินเดือน + OT วันเดียวกันรวมเป็นยอดเดียว) */
 export function buildPayrollBankCsvRows(payrollRows = [], employees = []) {
   const empMap = new Map((employees || []).map((e) => [e.id, e]))
-  return (payrollRows || []).filter((row) => row.status !== 'cancelled').map((row) => {
+  const lines = new Map()
+  for (const row of payrollRows || []) {
+    if (row.status === 'cancelled') continue
+    const key = `${row.run_code}|${row.pay_date}|${row.emp_id || `name:${row.emp_name}`}`
+    const line = lines.get(key)
+    if (line) {
+      line.ยอดโอนสุทธิ = round2(line.ยอดโอนสุทธิ + Number(row.net_pay || 0))
+      continue
+    }
     const emp = empMap.get(row.emp_id) || {}
-    return {
+    lines.set(key, {
       รหัสรอบจ่าย: row.run_code || '',
       รหัสพนักงาน: emp.emp_code || '',
       ชื่อพนักงาน: row.emp_name || emp.full_name || '',
@@ -218,9 +227,13 @@ export function buildPayrollBankCsvRows(payrollRows = [], employees = []) {
       เลขที่บัญชี: emp.bank_account_no || '-',
       วันที่จ่าย: row.pay_date || '',
       ยอดโอนสุทธิ: round2(row.net_pay || 0),
-    }
-  })
+    })
+  }
+  return [...lines.values()]
 }
+
+/** ภาษีไม่เกินยอดที่จ่าย และไม่ติดลบ */
+export const capWht = (wht, gross) => Math.min(Math.max(0, round2(Number(wht) || 0)), Math.max(0, Number(gross) || 0))
 
 const BLOCKING_LEAVE_STATUSES = new Set(['pending', 'manager_approved', 'approved'])
 
@@ -262,18 +275,20 @@ export function findOverlappingLeave({
 
 /**
  * ตรวจสอบว่ามีพนักงานที่ถูกจ่ายเงินเดือนในงวดวันที่ทับซ้อนกันแล้วหรือไม่
+ * payTypes: ประเภทที่กำลังจะจ่าย ('salary' | 'ot' | 'bonus') ซ้ำเฉพาะประเภทเดียวกัน (ตรงกับ constraint 221)
  */
 export function findDuplicatePayrollEmployees({
   selectedEmployees = [],
   payrollHistory = [],
   payPeriodStart,
   payPeriodEnd,
+  payTypes = ['salary'],
 }) {
   if (!payPeriodStart || !payPeriodEnd || !selectedEmployees.length) {
     return { hasDuplicates: false, duplicates: [], message: '' }
   }
 
-  const activeEntries = (payrollHistory || []).filter((p) => p && p.status !== 'cancelled')
+  const activeEntries = (payrollHistory || []).filter((p) => p && p.status !== 'cancelled' && payTypes.includes(p.pay_type || 'salary'))
   const duplicates = []
 
   for (const emp of selectedEmployees) {
@@ -490,4 +505,17 @@ export function leaveDaysBetween(startDate, endDate) {
   if (!startDate || !endDate) return 0
   const diff = Math.round((new Date(`${endDate}T00:00:00Z`) - new Date(`${startDate}T00:00:00Z`)) / 86400000) + 1
   return Number.isFinite(diff) && diff >= 1 ? diff : 0
+}
+
+/**
+ * ภาษีเมื่อแยกจ่ายเงินเดือนกับ OT คนละวัน: คิดจากรายได้ทั้งเดือน (ที่จ่ายไปแล้ว + รอบนี้) แล้วลบภาษีที่หักไปแล้วในเดือนเดียวกัน
+ * ไม่งั้นการคิดแต่ละก้อนแยกกันจะทำให้ยอดทั้งเดือนหักขาด
+ * payTypes = ประเภทที่จ่ายไปแล้วซึ่งนับรวม; ไม่นับโบนัส เพราะสูตรคูณ 12 เดือน และโบนัสหักภาษีของตัวเอง
+ */
+export function monthlyTopUpWithholding({ empId, income = 0, sso = 0, payDate = '', payrollHistory = [], payTypes = ['salary', 'ot'] }) {
+  const month = String(payDate).slice(0, 7)
+  const paid = (payrollHistory || []).filter((p) => p.emp_id === empId && p.status !== 'cancelled' && payTypes.includes(p.pay_type || 'salary') && String(p.pay_date || '').slice(0, 7) === month)
+  const sum = (k) => paid.reduce((s, p) => s + (Number(p[k]) || 0), 0)
+  const full = monthlyPitWithholding({ monthlyIncome: round2(sum('gross_pay') + income), monthlySso: round2(sum('ssf_employee') + sso) })
+  return Math.max(0, round2(full - sum('wht_amount')))
 }

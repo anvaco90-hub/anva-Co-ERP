@@ -1,4 +1,5 @@
 import {
+  Briefcase, Clock, DollarSign, Gift, KeyRound,
   BookOpen, Boxes, Building2, Calculator, CreditCard, FileCheck2, FileMinus2, FileSpreadsheet, FileText, Fuel, HardHat, Landmark, Lock,
   LayoutDashboard, MapPin, Network, Package, Percent, Receipt, ClipboardList, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Workflow,
 } from 'lucide-react'
@@ -40,6 +41,14 @@ export const NAV_ICONS = {
   '/accounting/fleet-card': Fuel,
   '/accounting/retention': ShieldCheck,
   '/accounting/site-allocation': MapPin,
+  '/hr?tab=employees': Users,
+  '/hr?tab=attendance': Clock,
+  '/hr?tab=leaves': FileText,
+  '/hr?tab=approvals': ShieldCheck,
+  '/hr?tab=payroll': DollarSign,
+  '/hr?tab=bonus': Gift,
+  '/hr?tab=assets': Briefcase,
+  '/hr?tab=accounts': KeyRound,
 }
 
 /** Tabs of one sidebar module: same pages, names, icons and active rule as its sidebar children. */

@@ -179,7 +179,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                 className="bg-transparent text-sm text-slate-800 dark:text-slate-200 outline-none"
                 title="จากวันที่"
               />
-              <span className="text-slate-400 dark:text-slate-500">ถึง</span>
+              <span className="text-slate-500 dark:text-slate-400">ถึง</span>
               <input
                 type="date"
                 value={endDate}

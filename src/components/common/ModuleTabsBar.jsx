@@ -7,19 +7,19 @@ const ACCENT_STYLES = {
     active: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-800',
     bar: 'bg-sky-600 dark:bg-sky-400',
     icon: 'text-sky-600 dark:text-sky-400',
-    count: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
+    count: 'bg-white text-sky-700 dark:bg-slate-900 dark:text-sky-300',
   },
   emerald: {
     active: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800',
     bar: 'bg-emerald-600 dark:bg-emerald-400',
     icon: 'text-emerald-600 dark:text-emerald-400',
-    count: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    count: 'bg-white text-emerald-700 dark:bg-slate-900 dark:text-emerald-300',
   },
   amber: {
     active: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800',
     bar: 'bg-amber-500 dark:bg-amber-400',
     icon: 'text-amber-600 dark:text-amber-400',
-    count: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    count: 'bg-white text-amber-800 dark:bg-slate-900 dark:text-amber-300',
   },
 }
 
@@ -81,8 +81,8 @@ export default function ModuleTabsBar({
                   <NotificationCountBadge count={badge} />
                 ) : (
                   <span
-                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-xs font-semibold tabular-nums leading-none ${
-                      isAct ? palette.count : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-xs font-semibold tabular-nums leading-none ${
+                      isAct ? palette.count : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
                     {badge}

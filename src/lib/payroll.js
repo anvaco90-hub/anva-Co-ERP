@@ -11,12 +11,36 @@ export function computePayrollTotals({
   otAmount = 0,
   diligenceBonus = 0,
   commission = 0,
+  bonus = 0,
   ssfEmployee = 0,
   whtAmount = 0,
+  deptReport = 0,
 }) {
-  const grossPay = round2(baseSalary + otAmount + diligenceBonus + commission)
-  const netPay = round2(grossPay - ssfEmployee - whtAmount)
+  const grossPay = round2(baseSalary + otAmount + diligenceBonus + commission + bonus)
+  const netPay = round2(grossPay - ssfEmployee - whtAmount - deptReport)
   return { grossPay, netPay }
+}
+
+/** หักกรมรายงาน 0.025% ของเงินเดือน (เฉพาะรายการเงินเดือน) */
+export const DEPT_REPORT_RATE = 0.00025
+export const deptReportDeduction = (baseSalary) => round2((Number(baseSalary) || 0) * DEPT_REPORT_RATE)
+
+const OT_ZERO = { otHours: 0, otRate: 0 }
+const SALARY_ZERO = { baseSalary: 0, diligenceBonus: 0, commission: 0, bonus: 0, ssfEmployee: 0, ssfEmployer: 0, deptReport: 0 }
+
+/**
+ * แยกแถวพรีวิวของพนักงาน 1 คนเป็นรายการตามประเภทการจ่าย
+ * mode: 'salary' | 'ot' | 'salary_ot' (วันเดียวกัน). ไม่สร้างรายการ OT ยอด 0
+ * whtAmount = ภาษีของรายการเงินเดือน, otWhtAmount = ภาษีของรายการ OT
+ */
+export function splitPayrollEntry(entry, mode) {
+  const { otWhtAmount = 0, otNotes = entry.notes, ...e } = entry
+  const out = []
+  if (mode === 'salary' || mode === 'salary_ot') out.push({ ...e, ...OT_ZERO, payType: 'salary' })
+  if ((mode === 'ot' || mode === 'salary_ot') && round2((e.otHours || 0) * (e.otRate || 0)) > 0) {
+    out.push({ ...e, ...SALARY_ZERO, whtAmount: otWhtAmount, notes: otNotes, payType: 'ot' })
+  }
+  return out
 }
 
 const toRow = (e) => {
@@ -24,6 +48,7 @@ const toRow = (e) => {
   const otRate = e.otRate || 0
   const { grossPay, netPay } = computePayrollTotals({ ...e, otAmount: round2(otHours * otRate) })
   return {
+    pay_type: e.payType || 'salary',
     run_code: e.runCode,
     pay_period_start: e.payPeriodStart,
     pay_period_end: e.payPeriodEnd,
@@ -37,6 +62,8 @@ const toRow = (e) => {
     ot_rate: otRate,
     diligence_bonus: e.diligenceBonus || 0,
     commission: e.commission || 0,
+    bonus: e.bonus || 0,
+    dept_report_deduction: e.deptReport || 0,
     ssf_employee: e.ssfEmployee || 0,
     ssf_employer: e.ssfEmployer || 0,
     wht_amount: e.whtAmount || 0,
@@ -57,11 +84,11 @@ export async function savePayrollRun(entries, db = supabase) {
   if (error) throw error
 }
 
-/** ยกเลิกทั้งรอบ (run_code + วันที่จ่าย) ผ่าน RPC 212: แถวเปลี่ยนเป็น cancelled ไม่ถูกลบ */
-export async function cancelPayrollRun({ runCode, payDate, reason }, db = supabase) {
+/** ยกเลิกทั้งรอบ (run_code + วันที่จ่าย + ประเภท) ผ่าน RPC 221: แถวเปลี่ยนเป็น cancelled ไม่ถูกลบ */
+export async function cancelPayrollRun({ runCode, payDate, reason, payType = 'salary' }, db = supabase) {
   const why = String(reason || '').trim()
   if (!why) throw new Error('กรุณาระบุเหตุผลที่ยกเลิก')
-  const { data, error } = await db.rpc('cancel_payroll_run', { p_run_code: runCode, p_pay_date: payDate, p_reason: why })
+  const { data, error } = await db.rpc('cancel_payroll_run', { p_run_code: runCode, p_pay_date: payDate, p_reason: why, p_pay_type: payType })
   if (error) throw new Error(error.message)
   return data
 }
