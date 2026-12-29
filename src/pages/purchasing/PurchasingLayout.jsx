@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
 import { moduleTabs } from '../../components/common/moduleTabs'
+import { useAuth } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
 
 const BADGE_KEYS = { '/purchasing?tab=pr': 'pr', '/purchasing?tab=po': 'po', '/purchasing?tab=receipts': 'gr' }
 
 export default function PurchasingLayout() {
   const location = useLocation()
+  const { profile } = useAuth()
   const [counts, setCounts] = useState({ pr: 0, po: 0, gr: 0 })
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function PurchasingLayout() {
     return () => window.removeEventListener('store-issues-updated', fetchCounts)
   }, [location.pathname, location.search])
 
-  const items = moduleTabs('/purchasing', location).map((t) => ({
+  const items = moduleTabs('/purchasing', location, profile?.role).map((t) => ({
     ...t,
     badge: counts[BADGE_KEYS[t.to]],
     badgeHighlight: BADGE_KEYS[t.to] === 'gr',

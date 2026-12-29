@@ -167,7 +167,8 @@ export default function PeriodLockPage() {
         </div>
       </div>
 
-      <YearEndCloseCard canEdit={canEdit} />
+      {/* shows the yearly profit: same roles as the financial statements (241) */}
+      {canEdit && <YearEndCloseCard canEdit={canEdit} />}
     </div>
   )
 }

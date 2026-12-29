@@ -3,7 +3,7 @@ import {
   BookOpen, Boxes, Building2, Calculator, ChartNoAxesCombined, CreditCard, FileCheck2, FileMinus2, FileSpreadsheet, FileText, Fuel, HardHat, Landmark, Lock,
   LayoutDashboard, MapPin, Network, Package, Percent, Receipt, ClipboardList, Scale, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Workflow,
 } from 'lucide-react'
-import { NAV_ITEMS } from '../../lib/roles'
+import { navItemsFor } from '../../lib/roles'
 import { isNavChildActive } from '../../lib/navigation'
 
 // One icon per menu page, shared by the sidebar and the module tabs.
@@ -52,9 +52,9 @@ export const NAV_ICONS = {
   '/hr?tab=accounts': KeyRound,
 }
 
-/** Tabs of one sidebar module: same pages, names, icons and active rule as its sidebar children. */
-export function moduleTabs(sectionPath, { pathname, search }) {
-  return NAV_ITEMS.find((i) => i.path === sectionPath).children.map((c) => ({
+/** Tabs of one sidebar module for one role: same pages, names, icons and active rule as its sidebar children. */
+export function moduleTabs(sectionPath, { pathname, search }, role) {
+  return (navItemsFor(role).find((i) => i.path === sectionPath)?.children || []).map((c) => ({
     to: c.path,
     label: c.label,
     icon: NAV_ICONS[c.path],

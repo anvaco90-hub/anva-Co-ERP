@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } fr
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { supabase } from '../lib/supabase'
-import { NAV_ITEMS, ROLE_LABELS } from '../lib/roles'
+import { NAV_ITEMS, ROLE_LABELS, navItemsFor } from '../lib/roles'
 import NotificationCountBadge from './common/NotificationCountBadge'
 import { NAV_ICONS } from './common/moduleTabs'
 import { MODULE_THEME, moduleOf } from '../lib/moduleTheme'
@@ -77,7 +77,7 @@ export default function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
   const navigationType = useNavigationType()
-  const items = NAV_ITEMS.filter((i) => i.roles.includes(profile.role))
+  const items = navItemsFor(profile.role)
 
   // ติดตามลำดับ History เพื่อให้ปุ่ม "ย้อนกลับ / ถัดไป" (กลับไป-กลับมา) ทำงานแม่นยำทั้งระบบ
   const currentHistIdx = window.history.state?.idx ?? 0

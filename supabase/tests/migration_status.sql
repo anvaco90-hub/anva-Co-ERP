@@ -66,6 +66,7 @@ union all select '1 migration', '237 income statement', (to_regprocedure('public
 union all select '1 migration', '238 attendance, instalments, cancelled journals', (to_regprocedure('public.replace_quotation_installments(uuid, text, text, jsonb)') is not null)::text
 union all select '1 migration', '239 payroll salary deduction', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'payroll_entries' and column_name = 'salary_deduction')::text
 union all select '1 migration', '240 daily labor by the hour', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'daily_labor_lines' and column_name = 'pay_unit')::text
+union all select '1 migration', '241 statements for accounting only', (select count(*) = 3 from pg_proc where prosrc like '%statements-241%')::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

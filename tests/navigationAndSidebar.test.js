@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { NAV_ITEMS, STORE_TABS } from '../src/lib/roles.js'
+import { NAV_ITEMS, STORE_TABS, navItemsFor } from '../src/lib/roles.js'
 import {
   getLocationBreadcrumb,
   getNavSection,
@@ -118,6 +118,13 @@ describe('Sales documents under งานขายและเสนอราค
     assert.equal(getLocationBreadcrumb('/accounting/ap-aging', '').feature, 'รายงานเจ้าหนี้ (AP)')
   })
 
+  it('financial statements are listed for admin, management and accounting only', () => {
+    const pages = ['/accounting/trial-balance', '/accounting/income-statement', '/accounting/balance-sheet']
+    const listed = (role) => navItemsFor(role).flatMap((i) => i.children || []).filter((c) => pages.includes(c.path)).length
+    assert.deepEqual(['admin', 'management', 'accounting', 'purchasing', 'store'].map(listed), [3, 3, 3, 0, 0])
+    assert.ok(navItemsFor('store').find((i) => i.path === '/finance-reports').children.length > 0)
+  })
+
   it('maps old accounting URLs to the new sales URLs', () => {
     assert.equal(legacySalesDocRedirect('/accounting/tax-invoices/abc'), '/sales/receipts/abc')
     assert.equal(legacySalesDocRedirect('/accounting/billing'), '/sales/billing')
@@ -169,10 +176,11 @@ describe('Sales documents under งานขายและเสนอราค
   })
 })
 
-describe('Every department can view every module except HR', () => {
+describe('Every department can view every module except HR and the financial statements', () => {
   const everyone = ['accounting', 'admin', 'management', 'purchasing', 'store']
-  it('opens all menu items to all roles', () => {
+  it('opens all other menu items to all roles', () => {
     const items = NAV_ITEMS.filter((i) => i.path !== '/hr').flatMap((i) => [i, ...(i.children || [])])
+      .filter((i) => !/trial-balance|income-statement|balance-sheet/.test(i.path))
     for (const item of items) assert.deepEqual([...item.roles].sort(), everyone, item.path)
   })
   it('keeps HR for admin and manager only', () => {

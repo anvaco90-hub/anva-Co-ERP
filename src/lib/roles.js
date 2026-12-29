@@ -6,9 +6,10 @@ export const ROLE_LABELS = {
   management: 'ผู้บริหาร',
 }
 
-// Every department views every module; writing is limited by lib/permissions.js.
+// Every department views every module except HR and the financial statements; writing is limited by lib/permissions.js.
 const ALL_ROLES = Object.keys(ROLE_LABELS)
 const HR_ROLES = ['admin', 'management']
+const STATEMENT_ROLES = ['admin', 'management', 'accounting'] // same rule in the database: 241
 
 // Page names live here only: sidebar, module tabs and breadcrumb all read these labels.
 export const NAV_ITEMS = [
@@ -79,9 +80,9 @@ export const NAV_ITEMS = [
       { path: '/accounting/ap-by-po', label: 'เจ้าหนี้ตาม PO', roles: ALL_ROLES },
       { path: '/accounting/job-cost-report', label: 'ต้นทุนงานรายเดือน', roles: ALL_ROLES },
       { path: '/accounting/job-cost-sheet', label: 'รายงานสรุปโครงการ', roles: ALL_ROLES },
-      { path: '/accounting/trial-balance', label: 'งบทดลอง', roles: ALL_ROLES },
-      { path: '/accounting/income-statement', label: 'งบกำไรขาดทุน', roles: ALL_ROLES },
-      { path: '/accounting/balance-sheet', label: 'งบดุล', roles: ALL_ROLES },
+      { path: '/accounting/trial-balance', label: 'งบทดลอง', roles: STATEMENT_ROLES },
+      { path: '/accounting/income-statement', label: 'งบกำไรขาดทุน', roles: STATEMENT_ROLES },
+      { path: '/accounting/balance-sheet', label: 'งบดุล', roles: STATEMENT_ROLES },
     ],
   },
   {
@@ -115,6 +116,11 @@ export const NAV_ITEMS = [
     ],
   },
 ]
+
+/** Menu of one role: sections and pages it may open. */
+export const navItemsFor = (role) => NAV_ITEMS
+  .filter((i) => i.roles.includes(role))
+  .map((i) => (i.children ? { ...i, children: i.children.filter((c) => c.roles.includes(role)) } : i))
 
 // สโตร์ has no sidebar children; its tabs and breadcrumb share these names.
 export const STORE_TABS = [

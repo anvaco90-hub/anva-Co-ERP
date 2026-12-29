@@ -178,9 +178,9 @@ export default function App() {
           {/* old URL from before audit log became its own module */}
           <Route path="audit-log" element={<Navigate to="/audit-log" replace />} />
           <Route path="period-lock" element={<PeriodLockPage />} />
-          <Route path="trial-balance" element={<TrialBalancePage />} />
-          <Route path="income-statement" element={<FinancialStatementPage key="income" kind="income" />} />
-          <Route path="balance-sheet" element={<FinancialStatementPage key="balance" kind="balance" />} />
+          <Route path="trial-balance" element={guard('/accounting/trial-balance', <TrialBalancePage />)} />
+          <Route path="income-statement" element={guard('/accounting/income-statement', <FinancialStatementPage key="income" kind="income" />)} />
+          <Route path="balance-sheet" element={guard('/accounting/balance-sheet', <FinancialStatementPage key="balance" kind="balance" />)} />
         </Route>
         <Route path="audit-log" element={guard('/audit-log', <AuditLogPage />)} />
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
