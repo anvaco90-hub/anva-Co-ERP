@@ -62,6 +62,7 @@ union all select '1 migration', '233 PR keeps item_id', (select count(*) = 2 fro
 union all select '1 migration', '234 daily wage, leave types, resignation', exists (select 1 from pg_trigger where tgname = 'trg_apply_resignation' and not tgisinternal)::text
 union all select '1 migration', '235 trial balance', (to_regprocedure('public.trial_balance(date, date)') is not null)::text
 union all select '1 migration', '236 year-end close', (to_regprocedure('public.close_fiscal_year(integer)') is not null)::text
+union all select '1 migration', '237 income statement', (to_regprocedure('public.income_statement(date, date)') is not null)::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c
