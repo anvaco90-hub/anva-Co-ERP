@@ -43,6 +43,25 @@ export async function setProjectStatus(client, id, status) {
   return data.updated_at
 }
 
+const projectColumns = (form) => ({
+  project_code: form.project_code.trim(),
+  project_name: form.project_name.trim(),
+  client_name: form.client_name,
+  site_address: form.site_address,
+  budget_total: Number(form.budget_total) || 0,
+  start_date: form.start_date || null,
+  end_date: form.end_date || null,
+  status: form.status,
+})
+
+/** Columns to save. With the loaded form: only what the user changed, so a status or contract set elsewhere meanwhile stays. */
+export function projectPayload(form, loaded) {
+  const now = projectColumns(form)
+  if (!loaded) return now
+  const before = projectColumns(loaded)
+  return Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== before[k]))
+}
+
 /** จำนวนวันรวมวันแรกและวันสุดท้าย; null = วันที่ไม่ครบหรือสิ้นสุดก่อนเริ่ม */
 export function calcDurationDays(startDate, endDate) {
   const days = Math.round((new Date(endDate || NaN) - new Date(startDate || NaN)) / 86400000)

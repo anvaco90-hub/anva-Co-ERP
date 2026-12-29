@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ensureCustomerByName, syncContactToLegacyTables } from '../src/lib/contactsSync.js'
+import { ensureCustomerByName, fetchUnifiedCustomers, fetchUnifiedVendors, syncContactToLegacyTables } from '../src/lib/contactsSync.js'
 import { customerFormFields, draftCustomerPatch, findRenamedCustomer, requiredContactErrors, requiredCustomerErrors, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
 
 // In-memory fake of the supabase query builder calls contactsSync makes.
@@ -186,4 +186,17 @@ test('customers and vendors come newest first', () => {
   const names = (role, legacy = []) => mergeUnifiedEntities(rows, legacy, role).map((c) => c.name)
   assert.deepEqual(names('customer', [{ id: '3', customer_name: 'ค', created_at: '2026-06-01T00:00:00Z' }]), ['ข', 'ค', 'ก'])
   assert.deepEqual(names('vendor'), ['ข', 'ก'])
+})
+
+test('a register that cannot be read is an error, and no customer is created from it', async () => {
+  const { db, client } = fakeDb()
+  const from = (table) => {
+    const b = client.from(table)
+    if (table === 'contacts') b.then = (ok, bad) => Promise.resolve({ data: null, error: new Error('read boom') }).then(ok, bad)
+    return b
+  }
+  await assert.rejects(fetchUnifiedCustomers({}, { from }), /read boom/)
+  await assert.rejects(fetchUnifiedVendors({}, { from }), /read boom/)
+  await assert.rejects(ensureCustomerByName('ลูกค้าเดิม', {}, { from }), /read boom/)
+  assert.equal(db.contacts.length + db.customers.length, 0)
 })

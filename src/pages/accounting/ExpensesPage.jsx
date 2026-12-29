@@ -8,7 +8,7 @@ import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { rowClick } from '../../lib/rowClick'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { localToday } from '../../lib/dates'
@@ -157,7 +157,7 @@ export default function ExpensesPage() {
     setLoading(true)
     setError('')
     try {
-      const [expRes, projRes, vendors] = await Promise.all([
+      const [expRes, projRes, venRes] = await Promise.all([
         fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(id, project_code, project_name)')
@@ -165,14 +165,14 @@ export default function ExpensesPage() {
           .order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         // includeInactive: an old document must still show its vendor
-        fetchUnifiedVendors({ includeInactive: true }).catch(() => []),
+        asResult(fetchUnifiedVendors({ includeInactive: true })),
       ])
 
       if (expRes.error) throw expRes.error
-      const state = await withPayState(expRes.data, { vendors })
+      const state = await withPayState(expRes.data, { vendors: venRes.data })
       setExpenses(state.rows)
       setProjects(projRes.data || [])
-      setError(loadErrorOf(projRes))
+      setError(loadErrorOf(projRes, venRes))
       setPayStatusById(state.payStatusById)
       setPaidById(state.paidById)
     } catch (err) {

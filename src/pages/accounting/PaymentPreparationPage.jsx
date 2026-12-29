@@ -7,7 +7,7 @@ import { toast } from '../../lib/toast'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
@@ -77,7 +77,7 @@ export default function PaymentPreparationPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [payRes, expRes, venList] = await Promise.all([
+      const [payRes, expRes, venRes] = await Promise.all([
         fetchAll(() => supabase
           .from('payment_preparations')
           .select('*, payment_preparation_items(*)')
@@ -92,20 +92,20 @@ export default function PaymentPreparationPage() {
           .not('journal_entry_id', 'is', null)
           .gt('remaining_amount', 0)
           .order('due_date', { ascending: true })),
-        fetchUnifiedVendors().catch(() => []),
+        asResult(fetchUnifiedVendors()),
       ])
 
       if (payRes.error && /relation .* does not exist/i.test(payRes.error.message || '')) {
         setTableMissing(true)
         setPayDocs([])
-        setLoadError(loadErrorOf(expRes))
+        setLoadError(loadErrorOf(expRes, venRes))
       } else {
         setTableMissing(false)
         setPayDocs(payRes.data || [])
-        setLoadError(loadErrorOf(payRes, expRes))
+        setLoadError(loadErrorOf(payRes, expRes, venRes))
       }
 
-      const vMap = buildEntityLookupMap(venList || [])
+      const vMap = buildEntityLookupMap(venRes.data || [])
       const enrichedExp = (expRes.data || []).map((e) => {
         const v = vMap.get(e.vendor_id) || vMap.get(e.contact_id) || null
         return {
@@ -117,7 +117,7 @@ export default function PaymentPreparationPage() {
       })
       const inPrep = openPrepByExpense(payRes.data || [])
       setUnpaidExpenses(enrichedExp.filter((e) => !inPrep[e.id]))
-      setVendors(venList || [])
+      setVendors(venRes.data || [])
     } finally {
       setLoading(false)
     }

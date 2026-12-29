@@ -103,7 +103,6 @@ export default function AttendanceCheckInModal({
       const nowIso = new Date().toISOString()
 
       // a failed lookup must stop here: read as "no row today" it inserts a second row (audit G9)
-      // shortcut: check-then-insert, two devices in the same second can both insert; add unique (emp_id, work_date) if seen
       if (mode === 'check_in') {
         const { data: dupRow, error: dupErr } = await supabase
           .from('attendance_records')
@@ -184,6 +183,8 @@ export default function AttendanceCheckInModal({
       }
 
       const res = await supabase.from('attendance_records').insert(extRow)
+      // 238: another device saved today's row after the check above
+      if (res.error?.code === '23505') throw new Error('มีการลงเวลาของพนักงานรายนี้ในวันนี้แล้ว กรุณาปิดหน้าต่างแล้วเปิดใหม่')
       if (res.error) throw res.error
       onSaved?.()
       onClose?.()

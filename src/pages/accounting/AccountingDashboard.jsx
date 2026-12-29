@@ -4,7 +4,7 @@ import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { Eye, FileText, LayoutDashboard, Plus, Search, Receipt, CalendarClock, ShieldCheck, Fuel } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { rowClick } from '../../lib/rowClick'
 import { withPayState } from '../../lib/expensesApi'
 import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
@@ -80,7 +80,7 @@ export default function AccountingDashboard() {
           .order('expense_date', { ascending: false })
           .order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
+        asResult(fetchUnifiedVendors()),
       ])
 
       setLoadError(loadErrorOf(apRes, grRes, retRes, fltRes, expRes, prjRes, vndRes))

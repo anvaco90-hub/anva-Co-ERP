@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Building2 } from 'lucide-react'
 import SearchableSelect from './SearchableSelect'
 import { fetchUnifiedCustomers } from '../lib/contactsSync'
+import { toast } from '../lib/toast'
 
 /**
  * Searchable customer selector backed by unified Contacts + Customers Master Data,
@@ -22,7 +23,7 @@ export default function CustomerSelectField({
       .then((list) => {
         if (active) setCustomers(list || [])
       })
-      .catch(() => {})
+      .catch((e) => active && toast(`โหลดทะเบียนลูกค้าไม่สำเร็จ: ${e.message}`, 'error'))
     return () => {
       active = false
     }

@@ -8,7 +8,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { withPayState, fetchChartAccounts } from '../../lib/expensesApi'
 import { pickExpenseAccounts, EXPENSE_STATUS_TONE } from '../../lib/expenseFormUtils'
 import { toast } from '../../lib/toast'
@@ -118,7 +118,7 @@ export default function InternalExpensesPage() {
           .is('project_id', null)
           .order('expense_date', { ascending: false })
           .order('created_at', { ascending: false })),
-        fetchUnifiedVendors().then((data) => ({ data, error: null })).catch(() => ({ data: [], error: null })),
+        asResult(fetchUnifiedVendors()),
       ])
 
       if (expRes.error) throw expRes.error
@@ -134,6 +134,7 @@ export default function InternalExpensesPage() {
       }))
       setExpenses(enriched)
       setVendors(venRes.data || [])
+      setError(loadErrorOf(venRes))
     } catch (err) {
       console.error('Failed to load office/operating expenses:', err)
       setError(loadErrorOf({ error: err }))

@@ -32,7 +32,7 @@ export default function ExpenseModalFormPage() {
       try {
         const [proj, ven] = await Promise.all([
           supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-          fetchUnifiedVendors().catch(() => []),
+          fetchUnifiedVendors(),
         ])
         if (!alive) return
         setProjects(proj.data || [])

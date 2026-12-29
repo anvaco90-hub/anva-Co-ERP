@@ -129,6 +129,8 @@ export default function CustomerPoModal({
           })
           if (stockRes.ok) {
             stockMsg = `\n• เบิกจ่ายตัดสต็อกในสโตร์ส่งมอบลูกค้าทันทีแล้ว (${stockRes.totalQty} ชิ้น / ยอดคงคลังลดลงแล้ว)`
+          } else {
+            stockMsg = `\n• ไม่ได้ตัดสต็อกในครั้งนี้: ${stockRes.message}`
           }
         } catch (stockErr) {
           console.warn('Auto stock deduction notice:', stockErr)

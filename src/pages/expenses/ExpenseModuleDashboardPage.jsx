@@ -16,7 +16,7 @@ import { Building2, CreditCard, Download, LayoutDashboard, RefreshCw, Wallet } f
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import FilterSelect from '../../components/common/FilterSelect'
 
 export default function ExpenseModuleDashboardPage() {
@@ -35,7 +35,7 @@ export default function ExpenseModuleDashboardPage() {
     setLoading(true)
     setLoadError('')
     try {
-      const [expRes, apRes, taxRes, prjRes, vendors] = await Promise.all([
+      const [expRes, apRes, taxRes, prjRes, venRes] = await Promise.all([
         fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(project_name)')
@@ -53,10 +53,10 @@ export default function ExpenseModuleDashboardPage() {
           .from('projects')
           .select('id, project_code, project_name, customer_name')
           .order('project_code'),
-        fetchUnifiedVendors({ includeInactive: true }).catch(() => []),
+        asResult(fetchUnifiedVendors({ includeInactive: true })),
       ])
-      setLoadError(loadErrorOf(expRes, apRes, prjRes))
-      setExpenses(await withPaymentSchedules((await withPayState(expRes.data, { vendors })).rows))
+      setLoadError(loadErrorOf(expRes, apRes, prjRes, venRes))
+      setExpenses(await withPaymentSchedules((await withPayState(expRes.data, { vendors: venRes.data })).rows))
       setApList(apRes.data || [])
       setTaxRecords(taxRes.data || [])
       setProjects(prjRes.data || [])

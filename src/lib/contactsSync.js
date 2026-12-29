@@ -19,6 +19,12 @@ export {
   buildEntityLookupMap,
 }
 
+/** A register that cannot be read stops here: read as empty, a known customer or vendor would look new. */
+const throwReadError = (...results) => {
+  const error = results.find((r) => r.error)?.error
+  if (error) throw Object.assign(new Error(error.message), { code: error.code })
+}
+
 /**
  * Fetch merged, deduplicated customers from both `contacts` and `customers`.
  */
@@ -28,9 +34,8 @@ export async function fetchUnifiedCustomers(options = {}, client = defaultSupaba
     fetchAll(() => client.from('customers').select('*').order('customer_name')),
   ])
 
-  const contactRows = contactsRes.error ? [] : contactsRes.data || []
-  const customerRows = customersRes.error ? [] : customersRes.data || []
-  return mergeUnifiedEntities(contactRows, customerRows, 'customer', options)
+  throwReadError(contactsRes, customersRes)
+  return mergeUnifiedEntities(contactsRes.data || [], customersRes.data || [], 'customer', options)
 }
 
 /**
@@ -42,9 +47,8 @@ export async function fetchUnifiedVendors(options = {}, client = defaultSupabase
     fetchAll(() => client.from('vendors').select('*').order('vendor_code')),
   ])
 
-  const contactRows = contactsRes.error ? [] : contactsRes.data || []
-  const vendorRows = vendorsRes.error ? [] : vendorsRes.data || []
-  return mergeUnifiedEntities(contactRows, vendorRows, 'vendor', options)
+  throwReadError(contactsRes, vendorsRes)
+  return mergeUnifiedEntities(contactsRes.data || [], vendorsRes.data || [], 'vendor', options)
 }
 
 /** entity_type of the registered contact with this name; '' when unknown. For callers that hold only the vendors row. */
@@ -482,7 +486,7 @@ export async function ensureContactIdForEntity(entry, role = 'customer', client 
 async function ensureEntityByName(name, role, client, details = {}) {
   const clean = String(name || '').trim()
   if (!clean) return null
-  const list = await (role === 'vendor' ? fetchUnifiedVendors({ includeInactive: true }, client) : fetchUnifiedCustomers({ includeInactive: true }, client)).catch(() => [])
+  const list = await (role === 'vendor' ? fetchUnifiedVendors({ includeInactive: true }, client) : fetchUnifiedCustomers({ includeInactive: true }, client))
   const key = normalizeName(clean)
   const byName = list.find((e) => normalizeName(getEntityDisplayName(e)) === key)
   // Same tax ID under another name is the same legal entity: link to it. Going on to "create" would

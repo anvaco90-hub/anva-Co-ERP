@@ -23,7 +23,7 @@ import SlipLinks from '../../components/payment/SlipLinks'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import { localToday } from '../../lib/dates'
 import FilterSelect from '../../components/common/FilterSelect'
@@ -69,10 +69,10 @@ export default function ApAgingPage() {
           .from('accounts_payable')
           .select('*, vendors(id, vendor_code, vendor_name, tax_id), purchase_orders(id, po_no, project_id, projects(id, project_code, project_name))')
           .order('created_at', { ascending: false })),
-        fetchUnifiedVendors().catch(() => []),
+        asResult(fetchUnifiedVendors()),
         fetchAll(() => supabase.from('goods_receipts').select('po_id').not('po_id', 'is', null)),
-      ]).then(([rawApRes, unifiedVnds, rawGrRes]) => {
-        const vndList = unifiedVnds || []
+      ]).then(([rawApRes, rawVndRes, rawGrRes]) => {
+        const vndList = rawVndRes.data || []
         const vndMap = buildEntityLookupMap(vndList)
         const enriched = (rawApRes?.data || []).map((ap) => {
           const matched =
@@ -87,12 +87,12 @@ export default function ApAgingPage() {
         })
         return [
           { ...rawApRes, data: enriched },
-          { data: vndList, error: null },
+          rawVndRes,
           rawGrRes,
         ]
       })
 
-      setLoadError(loadErrorOf(apRes))
+      setLoadError(loadErrorOf(apRes, vndRes))
       setApList(apRes.data || [])
       setReceivedPoIds(grRes?.error ? null : new Set((grRes?.data || []).map((g) => g.po_id)))
       setVendors(vndRes.data || [])

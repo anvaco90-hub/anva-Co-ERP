@@ -37,6 +37,7 @@ import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
 import { RADIO, RADIO_LABEL } from '../../lib/formChoices'
 import { localToday, localYmd } from '../../lib/dates'
+import { toast } from '../../lib/toast'
 import Select from '../../components/common/Select'
 
 const today = () => localToday()
@@ -150,7 +151,7 @@ export default function SalesDocFormPage({ docType }) {
     if (docType !== 'CN') {
       supabase.from('projects').select('id, project_code, project_name').order('project_code')
         .then(({ data }) => setProjects(data || []))
-      fetchUnifiedCustomers().then((l) => setCustomers(l || [])).catch(() => { })
+      fetchUnifiedCustomers().then((l) => setCustomers(l || [])).catch((e) => toast(`โหลดทะเบียนลูกค้าไม่สำเร็จ: ${e.message}`, 'error'))
       fetchAll(() => supabase
         .from('inventory_items')
         .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)

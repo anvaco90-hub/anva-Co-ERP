@@ -12,7 +12,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { localToday } from '../../lib/dates'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
@@ -168,7 +168,7 @@ export default function AssetManagementPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [assetRes, expRes, catRes, postRes, venList, prjRes, coaRes] = await Promise.all([
+      const [assetRes, expRes, catRes, postRes, venRes, prjRes, coaRes] = await Promise.all([
         fetchAll(() => supabase.from('company_assets').select('*').order('created_at', { ascending: false })),
         fetchAll(() => supabase
           .from('expenses')
@@ -184,12 +184,12 @@ export default function AssetManagementPage() {
           .from('asset_depreciation_postings')
           .select('*')
           .order('period_end', { ascending: false })),
-        fetchUnifiedVendors().catch(() => []),
+        asResult(fetchUnifiedVendors()),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchAll(() => supabase.from('chart_of_accounts').select('id, account_code, account_name_th, account_category').eq('is_active', true).order('account_code')),
       ])
 
-      setLoadError(loadErrorOf(assetRes, expRes, catRes, postRes, prjRes, coaRes))
+      setLoadError(loadErrorOf(assetRes, expRes, catRes, postRes, venRes, prjRes, coaRes))
       setCoaAccounts(coaRes.data || [])
       setAssets(assetRes.data || [])
       setAssetExpenses(expRes.data || [])
@@ -197,7 +197,7 @@ export default function AssetManagementPage() {
         setCategories(catRes.data)
       }
       setPostings(postRes.data || [])
-      setVendors(venList || [])
+      setVendors(venRes.data || [])
       setProjects(prjRes?.data || [])
     } finally {
       setLoading(false)

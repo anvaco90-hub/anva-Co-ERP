@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
@@ -70,7 +70,7 @@ export default function ArAgingPage() {
           .select('*, projects(id, project_code, project_name)')
           .order('issue_date', { ascending: false })
           .order('created_at', { ascending: false })),
-        fetchUnifiedCustomers().catch(() => []),
+        asResult(fetchUnifiedCustomers()),
         // a failed or truncated CN / receipt load overstates what customers owe: page through and report errors (audit G2)
         // status: cancelled CNs must not count (isCancelledStatus below needs it)
         fetchAll(() => supabase
@@ -80,12 +80,12 @@ export default function ArAgingPage() {
           .from('tax_receipts')
           .select('*')
           .neq('status', 'ยกเลิก')),
-      ]).then(async ([rawInvRes, unifiedCusts, cnRes, rcRes]) => {
+      ]).then(async ([rawInvRes, rawCustRes, cnRes, rcRes]) => {
         const cnList = cnRes.data || []
         const invList = rcRes.data || []
         // CN is issued only from an active INV (spec 6.5); one active INV per BL
         const activeInvByBilling = new Map((invList || []).map((r) => [r.billing_id, r]))
-        const custList = unifiedCusts || []
+        const custList = rawCustRes.data || []
         const custMap = buildEntityLookupMap(custList)
         const cnMap = new Map()
         ;(cnList || []).forEach((cn) => {
@@ -156,10 +156,10 @@ export default function ArAgingPage() {
             cnReason: matchedCn?.reason || null,
           }
         })
-        setLoadError(loadErrorOf(rawInvRes, cnRes, rcRes, qtItemsRes))
+        setLoadError(loadErrorOf(rawInvRes, cnRes, rcRes, qtItemsRes, rawCustRes))
         return [
           { ...rawInvRes, data: enriched },
-          { data: custList, error: null },
+          rawCustRes,
         ]
       })
 

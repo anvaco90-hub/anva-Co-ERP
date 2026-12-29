@@ -14,7 +14,7 @@ import FloatingMenu from '../../components/common/FloatingMenu'
 import ColumnVisibilityMenu from '../../components/common/ColumnVisibilityMenu'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
 import { PR_STATUS, PO_STATUS, formatDateTimeParts } from '../../lib/purchasing'
@@ -318,7 +318,7 @@ export default function PurchasingHub() {
           .order('order_date', { ascending: false })
           .order('po_no', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
+        asResult(fetchUnifiedVendors()),
         fetchAll(() => supabase
           .from('goods_receipts')
           .select('id, grn_no, received_date, po_id, purchase_orders(id, po_no, total_amount, grand_total, order_date, vendors(vendor_name), custom_vendor_name, projects(project_code, project_name), custom_project_name, customer_name), goods_receipt_items(id, qty_received, unit_cost, po_item_id, purchase_order_items(id, item_name, unit, unit_price))')

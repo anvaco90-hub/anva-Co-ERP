@@ -24,6 +24,7 @@ import CurrencyInput from '../../components/CurrencyInput'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
 import { localToday } from '../../lib/dates'
+import { toast } from '../../lib/toast'
 import Select from '../../components/common/Select'
 
 const BASE = '/accounting/expenses'
@@ -140,10 +141,10 @@ export default function ExpenseFormPage() {
   const locked = Boolean(poId)
   const isPurchasing = profile?.role === 'purchasing'
 
-  // lookups; purchasing may not read roles / COA, so failures only leave the lists empty
+  // lookups; purchasing may not read roles / COA, so failures only leave the lists empty; a failed vendor register is shown
   useEffect(() => {
     supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data || []))
-    fetchUnifiedVendors().then((l) => setVendors(l || [])).catch(() => {})
+    fetchUnifiedVendors().then((l) => setVendors(l || [])).catch((e) => toast(`โหลดทะเบียนผู้ขายไม่สำเร็จ: ${e.message}`, 'error'))
     supabase
       .from('chart_of_accounts')
       .select('account_code, account_name_th, account_category, account_type, is_active')

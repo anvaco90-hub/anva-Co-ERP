@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase, fetchAll } from '../lib/supabase'
 import LoadError from '../components/common/LoadError'
-import { loadErrorOf } from '../lib/loadError'
+import { asResult, loadErrorOf } from '../lib/loadError'
 import { withPayState, withPaymentSchedules } from '../lib/expensesApi'
 import { baht, STATUS_LABELS } from '../lib/projects'
 import { isCancelledStatus } from '../lib/projectFinancials'
@@ -199,8 +199,8 @@ export default function Dashboard() {
         poRes,
         taxRes,
         grRes,
-        unifiedCusts,
-        unifiedVendors,
+        custRes,
+        venRes,
       ] = await Promise.all([
         fetchAll(() => supabase
           .from('sales_invoices')
@@ -267,11 +267,11 @@ export default function Dashboard() {
           .select('id, grn_no, po_id, received_date')
           .order('received_date', { ascending: false })),
 
-        fetchUnifiedCustomers().catch(() => []),
-        fetchUnifiedVendors().catch(() => []),
+        asResult(fetchUnifiedCustomers()),
+        asResult(fetchUnifiedVendors()),
       ])
 
-      const custMap = buildEntityLookupMap(unifiedCusts || [])
+      const custMap = buildEntityLookupMap(custRes.data || [])
       const enrichedInvoices = (invRes?.data || []).map((inv) => {
         const matched = custMap.get(inv.customer_id) || custMap.get(inv.contact_id) || null
         return {
@@ -282,7 +282,7 @@ export default function Dashboard() {
         }
       })
 
-      const vendorMap = buildEntityLookupMap(unifiedVendors || [])
+      const vendorMap = buildEntityLookupMap(venRes.data || [])
       const enrichedExpenses = (await withPaymentSchedules((await withPayState(expRes?.data)).rows)).map((exp) => {
         const matched = vendorMap.get(exp.vendor_id) || vendorMap.get(exp.contact_id) || null
         return {
@@ -314,7 +314,7 @@ export default function Dashboard() {
 
       // ข้อมูลจำลองแสดงเฉพาะเมื่อผู้ใช้กดเอง: โหลดพลาดหรือฐานว่างต้องไม่กลายเป็นตัวเลขจำลอง
       applyLiveDbData(realData)
-      setLoadError(siteCosts.warnings.join(' · ') || loadErrorOf(invRes, cashRes, cnRes, qtRes, qtItemsRes, apRes, expRes, payRes, prjRes, invItemsRes, poRes, taxRes, grRes))
+      setLoadError(siteCosts.warnings.join(' · ') || loadErrorOf(invRes, cashRes, cnRes, qtRes, qtItemsRes, apRes, expRes, payRes, prjRes, invItemsRes, poRes, taxRes, grRes, custRes, venRes))
       setLastRefreshed(new Date())
     } catch (err) {
       console.error('Could not fetch dashboard data:', err)

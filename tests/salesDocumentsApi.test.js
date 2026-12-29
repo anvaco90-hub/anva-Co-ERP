@@ -165,10 +165,8 @@ describe('saveInstallmentPlan', () => {
       plan: 'installments', vatPoint: 'bl',
       rows: [{ seq: 1, label: 'a', amount_type: 'percent', amount_value: 30 }, { seq: 2, label: 'b', amount_type: 'percent', amount_value: 70 }],
     }, c)
-    const del = c.calls.find((x) => x.table === 'quotation_installments' && x.ops.some((o) => o[0] === 'delete'))
-    assert.deepEqual(del.ops.find((o) => o[0] === 'not'), ['not', 'seq', 'in', '(1)'])
-    const ins = c.calls.find((x) => x.table === 'quotation_installments' && x.inserted)
-    assert.deepEqual(ins.inserted.map((r) => r.seq), [2])
+    const call = c.calls.find((x) => x.rpc === 'replace_quotation_installments')
+    assert.deepEqual(call.args.p_rows.map((r) => r.seq), [1, 2]) // the database skips the billed one (238)
   })
 
   it('billed installment: rejects a change to the billed row', async () => {
@@ -205,9 +203,12 @@ describe('saveInstallmentPlan', () => {
       { plan: 'installments', rows: [{ seq: 1, label: 'a', amount_type: 'percent', amount_value: 100 }], vatPoint: 'inv' },
       c
     )
-    const qt = c.calls.find((x) => x.table === 'quotations' && x.ops.some((o) => o[0] === 'update'))
-    assert.deepEqual(qt.ops.find((o) => o[0] === 'update')[1], { payment_plan: 'installments', vat_point: 'inv' })
-    assert.ok(c.calls.some((x) => x.table === 'quotation_installments' && x.inserted))
+    assert.deepEqual(c.calls.find((x) => x.rpc === 'replace_quotation_installments').args, {
+      p_quotation_id: 'q1', p_plan: 'installments', p_vat_point: 'inv',
+      p_rows: [{ seq: 1, label: 'a', amount_type: 'percent', amount_value: 100 }],
+    })
+    // one call: nothing is deleted or written table by table
+    assert.ok(!c.calls.some((x) => x.ops?.some((o) => ['delete', 'insert', 'update'].includes(o[0]))))
   })
 })
 
@@ -509,31 +510,13 @@ describe('minor fixes', () => {
   })
 })
 
-describe('saveInstallmentPlan restore', () => {
-  it('puts the old rows back when the new insert fails', async () => {
-    const old = [{ quotation_id: 'q1', seq: 1, label: 'old', amount_type: 'percent', amount_value: 100 }]
-    let inserts = 0
-    const c = fakeClient({ sales_invoices: { data: [], error: null }, quotations: { data: [{ id: 'q1', grand_total: 100, subtotal: 100, vat_amount: 0 }], error: null }, quotation_installments: { data: old, error: null } })
-    const realFrom = c.from.bind(c)
-    c.from = (table) => {
-      const b = realFrom(table)
-      if (table === 'quotation_installments') {
-        const ins = b.insert
-        b.insert = (v) => {
-          ins(v)
-          inserts += 1
-          return inserts === 1 ? Promise.resolve({ data: null, error: new Error('insert boom') }) : b
-        }
-      }
-      return b
-    }
+describe('saveInstallmentPlan failure', () => {
+  it('throws the database error', async () => {
+    const c = fakeClient({ rpc: { replace_quotation_installments: { data: null, error: new Error('rpc boom') } } })
     await assert.rejects(
       saveInstallmentPlan('q1', { plan: 'installments', rows: [{ seq: 1, label: 'new', amount_type: 'percent', amount_value: 100 }], vatPoint: 'inv' }, c),
-      /insert boom/
+      /rpc boom/
     )
-    assert.equal(inserts, 2)
-    const restored = c.calls.filter((x) => x.table === 'quotation_installments' && x.inserted).pop()
-    assert.deepEqual(restored.inserted, old)
   })
 })
 

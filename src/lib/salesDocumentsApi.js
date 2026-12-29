@@ -393,35 +393,13 @@ export async function saveInstallmentPlan(quotationId, { plan, rows = [], vatPoi
   const check = validateInstallmentPlan({ plan, rows, total: quotation ? quotationBillingTotal(quotation) : 0 })
   if (!check.ok) throw new Error(check.errors.join(', '))
 
-  // delete then insert is not atomic: keep the old rows so a failed insert can put them back
-  const { data: oldRows } = await client.from('quotation_installments').select('*').eq('quotation_id', quotationId)
-  // billed rows stay in place: sales_invoices.installment_id points at them
-  const del = client.from('quotation_installments').delete().eq('quotation_id', quotationId)
-  unwrap(await (billed.size ? del.not('seq', 'in', `(${[...billed].join(',')})`) : del))
-  const fresh = plan === 'installments' ? rows.filter((r) => !billed.has(Number(r.seq))) : []
-  if (fresh.length) {
-    try {
-      unwrap(
-        await client.from('quotation_installments').insert(
-          fresh.map((r) => ({
-            quotation_id: quotationId,
-            seq: r.seq,
-            label: r.label,
-            amount_type: r.amount_type,
-            amount_value: r.amount_value,
-          }))
-        )
-      )
-    } catch (err) {
-      const gone = (oldRows || []).filter((r) => !billed.has(Number(r.seq)))
-      if (gone.length) {
-        const { error: restoreErr } = await client.from('quotation_installments').insert(gone)
-        if (restoreErr) throw new Error(`บันทึกงวดไม่สำเร็จ (${err?.message || err}) และกู้งวดเดิมไม่สำเร็จ: ${restoreErr.message}`)
-      }
-      throw err
-    }
-  }
-  unwrap(await client.from('quotations').update({ payment_plan: plan, vat_point: vatPoint }).eq('id', quotationId))
+  // 238: rows and plan saved in one transaction; billed rows are kept by the database as well
+  unwrap(await client.rpc('replace_quotation_installments', {
+    p_quotation_id: quotationId,
+    p_plan: plan,
+    p_vat_point: vatPoint,
+    p_rows: rows.map((r) => ({ seq: r.seq, label: r.label, amount_type: r.amount_type, amount_value: r.amount_value })),
+  }))
 }
 
 /** True when a doc's stored lines are only the single placeholder installment/doc summary row. */

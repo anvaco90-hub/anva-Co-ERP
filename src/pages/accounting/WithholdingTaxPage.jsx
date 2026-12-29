@@ -15,7 +15,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
-import { loadErrorOf } from '../../lib/loadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
@@ -114,7 +114,7 @@ export default function WithholdingTaxPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [taxRes, venList, prjRes] = await Promise.all([
+      const [taxRes, venRes, prjRes] = await Promise.all([
         // every year at once, so it passes PostgREST's 1000 rows
         fetchAll(() => supabase
           .from('tax_records')
@@ -122,10 +122,10 @@ export default function WithholdingTaxPage() {
           .in('tax_type', WHT_FORMS.map((f) => f.id))
           .order('document_date', { ascending: false })
           .order('created_at', { ascending: false })),
-        fetchUnifiedVendors().catch(() => []),
+        asResult(fetchUnifiedVendors()),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
       ])
-      const vendorMap = buildEntityLookupMap(venList || [])
+      const vendorMap = buildEntityLookupMap(venRes.data || [])
       // contact_id may point at a contact not flagged as vendor, which the vendor list leaves out
       const ids = [...new Set((taxRes.data || []).map((r) => r.contact_id).filter(Boolean))]
       const { data: contacts, error: contactsError } = ids.length
@@ -142,8 +142,8 @@ export default function WithholdingTaxPage() {
         }
       })
       setRecords(enriched)
-      setLoadError(loadErrorOf(taxRes, prjRes, { error: contactsError }))
-      setVendors(venList || [])
+      setLoadError(loadErrorOf(taxRes, venRes, prjRes, { error: contactsError }))
+      setVendors(venRes.data || [])
       setProjects(prjRes.data || [])
     } finally {
       setLoading(false)

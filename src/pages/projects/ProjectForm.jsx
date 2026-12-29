@@ -3,7 +3,8 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { ensureCustomerByName } from "../../lib/contactsSync";
 import CustomerSelectField from "../../components/CustomerSelectField";
-import { calcDurationDays, nextProjectCode } from "../../lib/projects";
+import { errorMessage } from "../../lib/permissions";
+import { calcDurationDays, nextProjectCode, projectPayload } from "../../lib/projects";
 import { ProjectStatusField } from "./ProjectStatusControl";
 import { FieldError, fieldErrorClass } from "../../components/FieldError";
 import Button from "../../components/common/Button";
@@ -28,6 +29,7 @@ export default function ProjectForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
+  const [loaded, setLoaded] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,13 +52,15 @@ export default function ProjectForm() {
       .single()
       .then(({ data, error }) => {
         if (error) return setError("โหลดข้อมูลโครงการไม่สำเร็จ");
-        setForm({
+        const row = {
           ...EMPTY,
           ...data,
           budget_total: Number(data.budget_total) || "",
           start_date: data.start_date ?? "",
           end_date: data.end_date ?? "",
-        });
+        };
+        setForm(row);
+        setLoaded(row);
         if (data.updated_at) setUpdatedAt(data.updated_at);
       });
   }, [id]);
@@ -69,6 +73,7 @@ export default function ProjectForm() {
   };
 
   async function save() {
+    if (id && !loaded) return setError("โหลดข้อมูลโครงการไม่สำเร็จ กรุณาโหลดหน้าใหม่ก่อนบันทึก");
     setError("");
     const newErrors = {};
 
@@ -94,16 +99,9 @@ export default function ProjectForm() {
     // ชื่อลูกค้าที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่
     await ensureCustomerByName(form.client_name).catch(() => null);
     const payload = {
-      ...form,
-      project_code: form.project_code.trim(),
-      project_name: form.project_name.trim(),
-      budget_total: Number(form.budget_total) || 0,
-      start_date: form.start_date || null,
-      end_date: form.end_date || null,
+      ...projectPayload(form, loaded),
       updated_at: new Date().toISOString(), // บันทึกเวลาที่แก้ไขล่าสุด
     };
-    delete payload.id;
-    delete payload.created_at;
 
     const q = id
       ? supabase
@@ -120,7 +118,9 @@ export default function ProjectForm() {
       setError(
         error.code === "23505"
           ? "รหัสโครงการนี้ถูกใช้แล้ว"
-          : "บันทึกไม่สำเร็จ (ตรวจสอบสิทธิ์การใช้งาน)",
+          : error.code === "PGRST116" // the update reached no row
+            ? "บันทึกไม่สำเร็จ: ไม่มีสิทธิ์แก้ไขโครงการนี้ หรือโครงการถูกลบไปแล้ว"
+            : `บันทึกไม่สำเร็จ: ${errorMessage(error)}`,
       );
       return;
     }

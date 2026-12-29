@@ -110,7 +110,7 @@ export default function BOQDetail() {
         fetchAll(() => supabase
           .from('inventory_items')
           .select('item_code, item_name, item_categories(name)')),
-        fetchUnifiedCustomers().catch(() => []),
+        fetchUnifiedCustomers(), // converting without the register would leave the quotation unlinked
       ])
 
       if (bRes.error) throw bRes.error
