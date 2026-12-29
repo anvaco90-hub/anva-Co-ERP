@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { rowClick } from '../../lib/rowClick'
 import { Link, useOutletContext, useNavigate, useSearchParams } from 'react-router-dom'
-import { Calendar, Download, FileCheck2, Lock, Search, Undo2 } from 'lucide-react'
+import { AlertTriangle, Calendar, Download, FileCheck2, Lock, Search, Undo2 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
@@ -10,7 +10,7 @@ import { localToday } from '../../lib/dates'
 import { formatThaiDate, exportToCSV } from '../../lib/accounting'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { filterPoFiling, filingTotals, poBeforeVat } from '../../lib/poTaxFiling'
+import { buildFilingRows, filterFiling, filingTotals } from '../../lib/poTaxFiling'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -20,16 +20,20 @@ import AccountingDateFilter from '../../components/accounting/AccountingDateFilt
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 
 const VIEWS = [['unfiled', 'ยังไม่ยื่น', 'warning'], ['filed', 'ยื่นแล้ว', 'success'], ['all', 'ทั้งหมด']]
-const vendorOf = (p) => p.vendors?.vendor_name || p.custom_vendor_name || '-'
+const KIND_LABEL = { PO: 'PO', EXP: 'ค่าใช้จ่าย' }
+const KINDS = [{ key: 'all', label: 'ทั้งหมด' }, { key: 'PO', label: KIND_LABEL.PO }, { key: 'EXP', label: KIND_LABEL.EXP }]
+const pathOf = (r) => (r.kind === 'PO' ? `/purchasing/po/${r.id}` : `/accounting/expenses/${r.id}`)
+const repeatText = (r) => r.repeats.map((po) => po.no).join(', ')
 
 export default function PoTaxFilingPage() {
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const [pos, setPos] = useState([])
+  const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [searchParams] = useSearchParams()
   const [view, setView] = useState(() => (searchParams.get('view') === 'all' ? 'all' : 'unfiled'))
+  const [kind, setKind] = useState('all')
   const [month, setMonth] = useState(() => localToday().slice(0, 7))
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
@@ -41,38 +45,58 @@ export default function PoTaxFilingPage() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const res = await fetchAll(() =>
-      supabase
-        .from('purchase_orders')
-        .select('id, po_no, order_date, status, tax_type, vat_rate, vat_amount, total_amount, vendor_tax_invoice_no, tax_invoice_date, custom_vendor_name, tax_filing_month, tax_filed_at, vendors(vendor_name, tax_id), projects(project_code, project_name)')
-    )
-    setLoadError(res.error ? `${loadErrorOf(res)} (รัน migration 108 แล้วหรือยัง)` : '')
-    setPos((res.data || []).sort((a, b) => String(b.order_date).localeCompare(String(a.order_date))))
+    const [pos, expenses, vendors] = await Promise.all([
+      fetchAll(() =>
+        supabase
+          .from('purchase_orders')
+          .select('id, po_no, order_date, status, tax_type, vat_rate, vat_amount, total_amount, vendor_id, vendor_tax_invoice_no, tax_invoice_date, custom_vendor_name, tax_filing_month, vendors(vendor_name, tax_id), projects(project_code, project_name)')
+      ),
+      fetchAll(() =>
+        supabase
+          .from('expenses')
+          .select('id, expense_no, expense_date, status, po_id, reference_no, subtotal, vat_amount, vendor_id, vendor_tax_invoice_no, tax_invoice_date, tax_filing_month, contacts(company_name, business_name, tax_id), projects(project_code, project_name)')
+          .is('po_id', null)
+          .gt('vat_amount', 0)
+      ),
+      // expenses.vendor_id has no foreign key, so it cannot be embedded
+      fetchAll(() => supabase.from('vendors').select('id, vendor_name, tax_id')),
+    ])
+    const failed = loadErrorOf(pos, expenses, vendors)
+    setLoadError(failed && `${failed} (รัน migration 242 แล้วหรือยัง)`)
+    setRows(buildFilingRows({ pos: pos.data || [], expenses: expenses.data || [], vendors: vendors.data || [] }))
     setSelected([])
     setLoading(false)
   }, [])
   useEffect(() => { load() }, [load])
 
   // 'filed' narrows to the chosen month = the filing report for that month
-  const list = useMemo(() => filterPoFiling(pos, { view, month: view === 'filed' ? month : '' }), [pos, view, month])
+  const list = useMemo(() => filterFiling(rows, { view, kind, month: view === 'filed' ? month : '' }), [rows, view, kind, month])
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase()
-    return list.filter((p) =>
-      (!t || [p.po_no, vendorOf(p), p.vendor_tax_invoice_no, p.projects?.project_code, p.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
-      && matchesAccountingDateFilter(p.tax_invoice_date || p.order_date, dateFilter))
+    return list.filter((r) =>
+      (!t || [r.no, r.vendor, r.invoiceNo, r.project?.project_code, r.project?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
+      && matchesAccountingDateFilter(r.invoiceDate || r.date, dateFilter))
   }, [list, q, dateFilter])
   const totals = filingTotals(shown)
-  // only rows still visible can be filed, so a search never files hidden POs
-  const picked = selected.filter((id) => shown.some((p) => p.id === id))
-  const pickedTotals = filingTotals(shown.filter((p) => picked.includes(p.id)))
-  const allChecked = shown.length > 0 && shown.every((p) => selected.includes(p.id))
+  // only rows still visible can be filed, so a search never files hidden documents
+  const picked = shown.filter((r) => selected.includes(r.key))
+  const pickedTotals = filingTotals(picked)
+  const allChecked = shown.length > 0 && picked.length === shown.length
+  const incomplete = Boolean(loadError) // one list may be missing: nothing is filed or exported from it
 
-  const setFiling = async (ids, m) => {
-    if (!requireWrite(profile?.role, 'accounting') || !ids.length) return
-    const msg = m ? `ทำเครื่องหมายยื่นภาษีเดือน ${m} ให้ ${ids.length} ใบ?` : `ยกเลิกการยื่นภาษีของ ${ids.length} ใบ?`
-    if (!(await confirmDialog(msg, { danger: !m }))) return
+  const setFiling = async (docs, m) => {
+    if (!requireWrite(profile?.role, 'accounting') || !docs.length || incomplete) return
+    const ids = (k) => docs.filter((r) => r.kind === k).map((r) => r.id)
+    const counts = ['PO', 'EXP'].filter((k) => ids(k).length).map((k) => `${KIND_LABEL[k]} ${ids(k).length} ใบ`).join(' และ ')
+    const repeated = m ? docs.filter((r) => r.repeats.length) : []
+    const msg = m ? `ทำเครื่องหมายยื่นภาษีเดือน ${m} ให้ ${counts}?` : `ยกเลิกการยื่นภาษีของ ${counts}?`
+    const ok = await confirmDialog(repeated.length ? `${msg}\n\nรายการนี้อาจซ้ำกับ PO ตรวจก่อนยืนยัน:` : msg, {
+      danger: !m,
+      details: repeated.length ? repeated.map((r) => `${r.no} อาจซ้ำกับ ${repeatText(r)}`) : undefined,
+    })
+    if (!ok) return
     setBusy(true)
-    const { error } = await supabase.rpc('set_po_tax_filing', { p_ids: ids, p_month: m })
+    const { error } = await supabase.rpc('set_input_vat_filing', { p_po_ids: ids('PO'), p_expense_ids: ids('EXP'), p_month: m })
     setBusy(false)
     if (error) return toast(errorMessage(error), 'error')
     toast(m ? 'บันทึกการยื่นภาษีแล้ว' : 'ยกเลิกการยื่นภาษีแล้ว', 'success')
@@ -81,32 +105,36 @@ export default function PoTaxFilingPage() {
 
   const exportReport = () =>
     exportToCSV(
-      `ภาษีซื้อจากใบ PO ${view === 'filed' ? month : view}`,
-      ['เดือนที่ยื่น', 'เลขที่ PO', 'วันที่ PO', 'ผู้ขาย', 'เลขผู้เสียภาษี', 'เลขที่ใบกำกับ', 'วันที่ใบกำกับ', 'มูลค่าก่อน VAT', 'VAT'],
-      list.map((p) => [p.tax_filing_month || '', p.po_no, p.order_date, vendorOf(p), p.vendors?.tax_id || '', p.vendor_tax_invoice_no || '', p.tax_invoice_date || '', poBeforeVat(p), p.vat_amount || 0])
+      `ภาษีซื้อ${kind === 'all' ? '' : ` ${KIND_LABEL[kind]}`} ${view === 'filed' ? month : view}`,
+      ['เดือนที่ยื่น', 'ประเภท', 'เลขที่เอกสาร', 'วันที่เอกสาร', 'ผู้ขาย', 'เลขผู้เสียภาษี', 'เลขที่ใบกำกับ', 'วันที่ใบกำกับ', 'มูลค่าก่อน VAT', 'VAT', 'อาจซ้ำกับ PO'],
+      list.map((r) => [r.month || '', KIND_LABEL[r.kind], r.no, r.date, r.vendor || '-', r.taxId, r.invoiceNo, r.invoiceDate, r.base, r.vat, repeatText(r)])
     )
 
   return (
     <div className="space-y-3">
       <PageHeader
         icon={FileCheck2}
-        title="ยื่นภาษีซื้อจากใบ PO"
-        subtitle="เลือกใบ PO ที่มี VAT เพื่อยื่นภาษีในเดือนที่ต้องการ ยกเลิกได้ภายหลัง"
-        actions={<Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!list.length}>ส่งออกรายงาน</Button>}
+        title="ยื่นภาษีซื้อ (PO / ค่าใช้จ่าย)"
+        subtitle="เลือกใบ PO และค่าใช้จ่ายที่มี VAT เพื่อยื่นภาษีในเดือนที่ต้องการ ยกเลิกได้ภายหลัง ค่าใช้จ่ายที่สร้างจาก PO นับที่ใบ PO แล้ว"
+        actions={<Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!list.length || incomplete}>ส่งออกรายงาน</Button>}
       />
       <LoadError error={loadError} onRetry={load} loading={loading} />
+      {profile?.role === 'purchasing' && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">สิทธิ์จัดซื้อเห็นเฉพาะค่าใช้จ่ายที่มีโครงการ รายการค่าใช้จ่ายในหน้านี้อาจไม่ครบ</p>
+      )}
 
       <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <StatusTabs
           value={view}
           onChange={(v) => { setView(v); setSelected([]) }}
-          items={VIEWS.map(([key, label, tone]) => ({ key, label, tone, count: filterPoFiling(pos, { view: key, month: key === 'filed' ? month : '' }).length }))}
+          items={VIEWS.map(([key, label, tone]) => ({ key, label, tone, count: filterFiling(rows, { view: key, kind, month: key === 'filed' ? month : '' }).length }))}
           summary={<>{totals.count} ใบ · ก่อน VAT {baht(totals.subtotal)} · <b className="text-slate-900 dark:text-slate-100">VAT รวม {baht(totals.vat)}</b></>}
         />
         <div className="flex flex-wrap items-center gap-2">
+          <StatusTabs ariaLabel="เลือกประเภทเอกสาร" value={kind} onChange={(k) => { setKind(k); setSelected([]) }} items={KINDS} />
           <div className="relative min-w-[220px] flex-1 max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input className="erp-field pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขที่ PO ผู้ขาย ใบกำกับ หน้างาน..." />
+            <input className="erp-field pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขที่เอกสาร ผู้ขาย ใบกำกับ หน้างาน..." />
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2 text-sm">
             {picked.length > 0 && <span className="text-slate-600 tabular-nums dark:text-slate-300">เลือกแล้ว VAT {baht(pickedTotals.vat)}</span>}
@@ -115,11 +143,11 @@ export default function PoTaxFilingPage() {
               <input type="month" className="erp-field w-44" value={month} onChange={(e) => setMonth(e.target.value)} />
             </label>
             {view !== 'filed' ? (
-              <Button loading={busy} disabled={!picked.length || !month} icon={<Lock className="h-4 w-4" />} onClick={() => setFiling(picked, month)}>
+              <Button loading={busy} disabled={!picked.length || !month || incomplete} icon={<Lock className="h-4 w-4" />} onClick={() => setFiling(picked, month)}>
                 ยื่นภาษีเดือนนี้ ({picked.length})
               </Button>
             ) : (
-              <Button variant="danger" loading={busy} disabled={!picked.length} icon={<Undo2 className="h-4 w-4" />} onClick={() => setFiling(picked, null)}>
+              <Button variant="danger" loading={busy} disabled={!picked.length || incomplete} icon={<Undo2 className="h-4 w-4" />} onClick={() => setFiling(picked, null)}>
                 ยกเลิกการยื่น ({picked.length})
               </Button>
             )}
@@ -133,9 +161,10 @@ export default function PoTaxFilingPage() {
           <thead className="erp-thead">
             <tr>
               <th className="py-2 px-3 w-9 text-center">
-                <input type="checkbox" aria-label="เลือกทั้งหมด" checked={allChecked} onChange={() => setSelected(allChecked ? [] : shown.map((p) => p.id))} />
+                <input type="checkbox" aria-label="เลือกทั้งหมด" checked={allChecked} onChange={() => setSelected(allChecked ? [] : shown.map((r) => r.key))} />
               </th>
-              <th className="py-2 px-3 whitespace-nowrap">เลขที่ PO</th>
+              <th className="py-2 px-3 whitespace-nowrap">ประเภท</th>
+              <th className="py-2 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
               <th className="py-2 px-3 whitespace-nowrap">วันที่</th>
               <th className="py-2 px-3">ผู้ขาย</th>
               <th className="py-2 px-3">หน้างาน</th>
@@ -147,33 +176,42 @@ export default function PoTaxFilingPage() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
-              <tr><td colSpan={9} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
+              <tr><td colSpan={10} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
             ) : shown.length === 0 ? (
-              <tr><td colSpan={9} className="erp-empty">ไม่มีใบ PO ในมุมมองนี้</td></tr>
+              <tr><td colSpan={10} className="erp-empty">ไม่มีรายการในมุมมองนี้</td></tr>
             ) : (
-              shown.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(() => navigate(`/purchasing/po/${p.id}`))}>
+              shown.map((r) => (
+                <tr key={r.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(() => navigate(pathOf(r)))}>
                   <td className="py-1.5 px-3 text-center">
                     <input
                       type="checkbox"
-                      aria-label={`เลือก ${p.po_no}`}
-                      checked={selected.includes(p.id)}
-                      onChange={() => setSelected((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))}
+                      aria-label={`เลือก ${r.no}`}
+                      checked={selected.includes(r.key)}
+                      onChange={() => setSelected((s) => (s.includes(r.key) ? s.filter((x) => x !== r.key) : [...s, r.key]))}
                     />
                   </td>
-                  <td className="py-1.5 px-3 font-semibold"><Link to={`/purchasing/po/${p.id}`} className="whitespace-nowrap text-sky-800 hover:underline dark:text-sky-400">{p.po_no}</Link></td>
-                  <td className="py-1.5 px-3 whitespace-nowrap">{formatThaiDate(p.order_date)}</td>
-                  <td className="py-1.5 px-3">{vendorOf(p)}</td>
-                  <td className="py-1.5 px-3">{p.projects?.project_name || '-'}</td>
-                  <td className="py-1.5 px-3">{p.vendor_tax_invoice_no || <span className="text-amber-600">ยังไม่มี</span>}</td>
-                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(poBeforeVat(p))}</td>
-                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(p.vat_amount)}</td>
+                  <td className="py-1.5 px-3 whitespace-nowrap">{KIND_LABEL[r.kind]}</td>
+                  <td className="py-1.5 px-3 font-semibold">
+                    <Link to={pathOf(r)} className="whitespace-nowrap text-sky-800 hover:underline dark:text-sky-400">{r.no}</Link>
+                    {r.repeats.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-x-1 text-xs text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="h-3 w-3" aria-hidden="true" /> อาจซ้ำกับ
+                        {r.repeats.map((po) => <Link key={po.key} to={pathOf(po)} className="whitespace-nowrap underline">{po.no}</Link>)}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-1.5 px-3 whitespace-nowrap">{formatThaiDate(r.date)}</td>
+                  <td className="py-1.5 px-3">{r.vendor || '-'}</td>
+                  <td className="py-1.5 px-3">{r.project?.project_name || '-'}</td>
+                  <td className="py-1.5 px-3">{r.invoiceNo || <span className="text-amber-600">ยังไม่มี</span>}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.base)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(r.vat)}</td>
                   <td className="py-1.5 px-3 whitespace-nowrap">
-                    {p.tax_filing_month ? (
+                    {r.month ? (
                       <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                        <Lock className="h-3 w-3" /> {p.tax_filing_month}
+                        <Lock className="h-3 w-3" /> {r.month}
                         {view === 'all' && (
-                          <button type="button" title="ยกเลิกการยื่น" aria-label="ยกเลิกการยื่น" className="ml-1 text-rose-600" onClick={() => setFiling([p.id], null)}>
+                          <button type="button" title="ยกเลิกการยื่น" aria-label="ยกเลิกการยื่น" className="ml-1 text-rose-600" onClick={() => setFiling([r], null)}>
                             <Undo2 className="h-3 w-3" />
                           </button>
                         )}

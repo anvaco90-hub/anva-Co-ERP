@@ -62,7 +62,7 @@ export const NAV_ITEMS = [
     children: [
       { path: '/accounting/journals', label: 'สมุดรายวัน', roles: ALL_ROLES },
       { path: '/accounting/tax-reports', label: 'ระบบภาษี (ภ.พ.30 / WHT)', roles: ALL_ROLES },
-      { path: '/accounting/po-tax-filing', label: 'ยื่นภาษีซื้อจาก PO', roles: ALL_ROLES },
+      { path: '/accounting/po-tax-filing', label: 'ยื่นภาษีซื้อ', roles: ALL_ROLES },
       { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี', roles: ALL_ROLES },
       { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ALL_ROLES },
       { path: '/accounting/period-lock', label: 'ล็อกงวด & ปิดบัญชี', roles: ALL_ROLES },
