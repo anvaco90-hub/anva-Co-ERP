@@ -62,6 +62,7 @@ const ChartOfAccountsPage = lazy(() => import('./pages/accounting/ChartOfAccount
 const AccountSettingsPage = lazy(() => import('./pages/accounting/AccountSettingsPage'))
 const AuditLogPage = lazy(() => import('./pages/accounting/AuditLogPage'))
 const PeriodLockPage = lazy(() => import('./pages/accounting/PeriodLockPage'))
+const TrialBalancePage = lazy(() => import('./pages/accounting/TrialBalancePage'))
 const HRDashboard = lazy(() => import('./pages/hr/HRDashboard'))
 const ContactsPage = lazy(() => import('./pages/contacts/ContactsPage'))
 
@@ -176,6 +177,7 @@ export default function App() {
           {/* old URL from before audit log became its own module */}
           <Route path="audit-log" element={<Navigate to="/audit-log" replace />} />
           <Route path="period-lock" element={<PeriodLockPage />} />
+          <Route path="trial-balance" element={<TrialBalancePage />} />
         </Route>
         <Route path="audit-log" element={guard('/audit-log', <AuditLogPage />)} />
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />

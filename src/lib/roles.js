@@ -79,6 +79,7 @@ export const NAV_ITEMS = [
       { path: '/accounting/ap-by-po', label: 'เจ้าหนี้ตาม PO', roles: ALL_ROLES },
       { path: '/accounting/job-cost-report', label: 'ต้นทุนงานรายเดือน', roles: ALL_ROLES },
       { path: '/accounting/job-cost-sheet', label: 'รายงานสรุปโครงการ', roles: ALL_ROLES },
+      { path: '/accounting/trial-balance', label: 'งบทดลอง', roles: ALL_ROLES },
     ],
   },
   {

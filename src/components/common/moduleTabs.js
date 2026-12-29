@@ -1,7 +1,7 @@
 import {
   Briefcase, Clock, DollarSign, Gift, KeyRound,
   BookOpen, Boxes, Building2, Calculator, CreditCard, FileCheck2, FileMinus2, FileSpreadsheet, FileText, Fuel, HardHat, Landmark, Lock,
-  LayoutDashboard, MapPin, Network, Package, Percent, Receipt, ClipboardList, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Workflow,
+  LayoutDashboard, MapPin, Network, Package, Percent, Receipt, ClipboardList, Scale, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Workflow,
 } from 'lucide-react'
 import { NAV_ITEMS } from '../../lib/roles'
 import { isNavChildActive } from '../../lib/navigation'
@@ -34,6 +34,7 @@ export const NAV_ICONS = {
   '/accounting/ap-by-po': ShoppingCart,
   '/accounting/job-cost-report': TrendingUp,
   '/accounting/job-cost-sheet': FileSpreadsheet,
+  '/accounting/trial-balance': Scale,
   '/accounting/dashboard': Boxes,
   '/accounting/daily-labor': HardHat,
   '/accounting/fleet-card': Fuel,

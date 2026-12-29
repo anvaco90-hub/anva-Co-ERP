@@ -84,6 +84,19 @@ export function matchesAccountingDateFilter(rawDate, filter) {
 }
 
 /**
+ * แปลงตัวกรองเป็นช่วงวันที่ { from, to } (YYYY-MM-DD, null = ไม่จำกัด) สำหรับ query ที่กรองในฐานข้อมูล
+ */
+export function accountingFilterRange(filter) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const { mode, date, month, year, fromDate, toDate } = filter || {}
+  if (mode === 'day') return { from: date || null, to: date || null }
+  if (mode === 'month') return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}` }
+  if (mode === 'year') return { from: `${year}-01-01`, to: `${year}-12-31` }
+  if (mode === 'range') return { from: fromDate || null, to: toDate || null }
+  return { from: null, to: null }
+}
+
+/**
  * คืนรายการปี ค.ศ. สำหรับตัวเลือก (รวมปีหน้าและย้อนหลัง 5 ปี)
  */
 export function getAvailableAccountingYears(baseYear = new Date().getFullYear()) {

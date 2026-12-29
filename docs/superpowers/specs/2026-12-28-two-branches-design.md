@@ -81,7 +81,7 @@ Shared objects, the full allowlist of `public` references inside `hatyai`:
 | Company profile | Copied, then the user enters Hat Yai's address and branch code |
 | Payment accounts | Empty. The user adds the ones Hat Yai uses |
 | Customers, vendors, contacts, stock items | Empty |
-| Employees, payroll, attendance | Empty, separate per branch (see Open questions) |
+| Employees | Shared with Yala, one record per person (owner decision 2026-12-29). Payroll and attendance: see Open questions |
 | Documents, stock, journals, number sequences, period locks, audit log | Empty |
 
 After the start, a change to copied data in one branch does not change the other. No R2 file key is copied: the check for unused files looks at one schema, so a shared file could be deleted while the other branch still uses it. The signature and stamp images are therefore uploaded again for Hat Yai.
@@ -156,4 +156,4 @@ On each project the database goes before the frontend. The old frontend keeps wo
 
 It does not block the trial. The default is an assumption, not a user decision.
 
-1. **Employees and payroll.** Default: separate per branch. A person who works in both is then entered twice, and must be paid in one branch only.
+1. **Employees and payroll.** Employees decided by the owner on 2026-12-29: both branches have the same employees, so one shared list. Assumption to confirm when this work starts: payroll and attendance are shared too, so nobody is paid twice. How `hatyai` reads the shared tables is not designed yet.
