@@ -1,4 +1,4 @@
--- 229: daily-wage employees, ceremony leave (wedding / graduation), resignation requests.
+-- 234: daily-wage employees, ceremony leave (wedding / graduation), resignation requests.
 -- Spec: docs/superpowers/specs/2026-12-28-hr-daily-wage-leave-resign-design.md
 --
 -- * employees.employment_type: 'monthly' (default, every existing row) or 'daily'. employees.salary is the rate:

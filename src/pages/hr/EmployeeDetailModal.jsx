@@ -43,7 +43,7 @@ export default function EmployeeDetailModal({
   leaves = [],
   assets = [],
   canEdit = true,
-  wageReady = false, // ฐานข้อมูลมีคอลัมน์ของ migration 229 แล้ว
+  wageReady = false, // ฐานข้อมูลมีคอลัมน์ของ migration 234 แล้ว
   onClose,
   onSaved,
   onRequestDelete,

@@ -14,7 +14,7 @@ export const LEAVE_QUOTAS = { personal: 3, annual: 6, sick: 30, ceremony: 7 }
 
 export const isDailyWage = (employee) => employee?.employment_type === 'daily'
 
-/** employees.salary คืออัตราค่าจ้าง: ต่อเดือน หรือต่อวันของพนักงานรายวัน (229) */
+/** employees.salary คืออัตราค่าจ้าง: ต่อเดือน หรือต่อวันของพนักงานรายวัน (234) */
 export const wageUnit = (employee) => (isDailyWage(employee) ? 'บาท/วัน' : 'บาท/เดือน')
 
 /** ช่วงวันที่ของใบลา; ใบลาออกมีแค่วันที่มีผล */
@@ -302,7 +302,7 @@ export function findOverlappingLeave({
   }
 }
 
-/** คำขอลาออกของปีเดียวกันที่รออนุมัติหรืออนุมัติแล้ว (ลาออกได้ปีละ 1 ครั้ง ตรงกับ unique index 229) */
+/** คำขอลาออกของปีเดียวกันที่รออนุมัติหรืออนุมัติแล้ว (ลาออกได้ปีละ 1 ครั้ง ตรงกับ unique index 234) */
 export function findResignation({ empId, date, leaves = [] }) {
   const year = String(date || '').slice(0, 4)
   return leaves.find((l) => l.leave_type === 'resign' && l.emp_id === empId && BLOCKING_LEAVE_STATUSES.has(l.status) && String(l.start_date).startsWith(year)) || null

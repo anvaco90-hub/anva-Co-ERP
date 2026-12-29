@@ -1,6 +1,6 @@
 # HR: OT rate, daily-wage staff, leave types, resignation
 
-Date: 2026-12-28. Status: rules confirmed by the owner in chat. Migration: 229.
+Date: 2026-12-28. Status: rules confirmed by the owner in chat. Migration: 234.
 Replaces the line "No new OT multipliers; 1.5x stays" in `2026-12-25-payroll-pay-types-design.md`.
 
 ## Rules confirmed by the owner
@@ -22,7 +22,7 @@ Replaces the line "No new OT multipliers; 1.5x stays" in `2026-12-25-payroll-pay
 - A resignation is a `leave_requests` row (`leave_type = 'resign'`, `days = 0`), so it uses the existing approval screen. It does not count as leave.
 - A trigger sets `employees.resign_date` when the request is approved. Clearing the date in the employee form cancels it.
 - Someone who left can still be chosen for the pay period that contains their last days.
-- The new options stay hidden until migration 229 has run, so the app is safe on each database during rollout.
+- The new options stay hidden until migration 234 has run, so the app is safe on each database during rollout.
 
 ## Not covered
 

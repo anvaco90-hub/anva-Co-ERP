@@ -317,7 +317,7 @@ export default function HRDashboard() {
   const kpiYearBe = Number(kpis.yearPrefix || new Date().getFullYear()) + 543
 
   const activeEmployees = useMemo(() => getActiveEmployees(employees), [employees])
-  // คอลัมน์ของ migration 229 มีหรือยัง: ยังไม่มี = ซ่อนพนักงานรายวันและลาออก ไม่ให้บันทึกแล้วพังหรืออนุมัติแล้วไม่มีผล
+  // คอลัมน์ของ migration 234 มีหรือยัง: ยังไม่มี = ซ่อนพนักงานรายวันและลาออก ไม่ให้บันทึกแล้วพังหรืออนุมัติแล้วไม่มีผล
   const wageReady = employees.some((e) => 'resign_date' in e)
   const payrollEmployees = useMemo(() => payrollCandidates(employees, payrollForm.payPeriodStart), [employees, payrollForm.payPeriodStart])
 
