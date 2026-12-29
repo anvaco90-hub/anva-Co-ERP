@@ -77,6 +77,9 @@ export function buildFilingRows({ pos = [], expenses = [], vendors = [] }) {
   return [...poRows, ...expenseRows].sort((a, b) => String(b.date).localeCompare(String(a.date)))
 }
 
+/** A PO in a repeat warning, with the month its VAT was filed: filing the expense too would claim that VAT twice. */
+export const repeatLabel = (po) => (po.month ? `${po.no} (ยื่นแล้ว ${po.month})` : po.no)
+
 /** view: 'unfiled' | 'filed' | 'all'; kind: 'all' | 'PO' | 'EXP'; month narrows filed rows to one filing month. */
 export function filterFiling(rows = [], { view = 'unfiled', kind = 'all', month = '' } = {}) {
   return rows.filter((r) => {

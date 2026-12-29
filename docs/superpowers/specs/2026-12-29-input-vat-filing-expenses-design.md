@@ -48,7 +48,7 @@ An unlinked expense gets "อาจซ้ำกับ <PO number>" when any of t
 2. Both have the same tax invoice number, ignoring case and spaces, and the vendors are not known to be different.
 3. Same vendor, and the VAT differs by less than 0.01.
 
-Vendors are the same when their `vendor_id` is equal, or when both names are filled in and equal, since the register can hold one vendor twice. The check uses every qualifying PO, including filed ones and those hidden by the current filters. All matching POs are named.
+Vendors are the same when their `vendor_id` is equal, or when both names are filled in and equal, since the register can hold one vendor twice. The check uses every qualifying PO, including filed ones and those hidden by the current filters. All matching POs are named, each with its filing month when it is already filed (added 2026-12-29).
 
 On dev today, rule 3 finds one case (EXP2026120002 and PO2026-0049, VAT 280). Rule 2 finds none, because none of the 33 qualifying POs has a tax invoice number. Goods receipts hold no supplier invoice number of their own (042 copies the PO's), so there is nothing else to compare.
 
@@ -77,6 +77,10 @@ The suspected-repeat check stays on the page. The database does not refuse those
 `closed_data_guard` (220) already refuses direct writes to the new columns, so the function is the only way to set them. The cancel window (231) shows the trigger's message through its trial run, so 231 does not change.
 
 `set_po_tax_filing` stays, so the current frontend keeps working after 242. Run 242 before deploying the new frontend, because the page reads the new columns.
+
+## Follow-up: migration 243 (approved 2026-12-29)
+
+A filed PO or expense cannot move straight to another month. It must be unmarked first. A trigger on both tables refuses the change, and the page does not let a filed row be ticked in the "ทั้งหมด" view. This replaces the non-goal about filed POs for this one case.
 
 ## Files
 

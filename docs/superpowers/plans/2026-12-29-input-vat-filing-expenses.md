@@ -25,4 +25,6 @@
   - `set_input_vat_filing(p_po_ids uuid[], p_expense_ids uuid[], p_month text) returns int`, trigger `trg_expense_tax_filed_guard`.
 - [x] **3. Page and menu label** (`src/pages/accounting/PoTaxFilingPage.jsx`, `src/lib/roles.js`).
 - [x] **4. Verify:** all tests, build, browser on dev with writes blocked.
-- [ ] **5. User:** run 242 and `242_checks.sql` on dev, then a real mark and unmark. Preview and production: 242 before the frontend.
+- [x] **5. User:** 242 and 243 run on dev 2026-12-29, both checks passed.
+- [x] **6.** Real mark and unmark on the page: `EXP2026120034`, `PO2026-0048`, and `PO2026-0048` with `EXP2026120002` in one step, on dev 2026-12-29; all unmarked again.
+- [ ] **7. User:** preview and production: 242 before the frontend, 243 after 242.

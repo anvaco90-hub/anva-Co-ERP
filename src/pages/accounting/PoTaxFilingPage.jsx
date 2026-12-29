@@ -10,7 +10,7 @@ import { localToday } from '../../lib/dates'
 import { formatThaiDate, exportToCSV } from '../../lib/accounting'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { buildFilingRows, filterFiling, filingTotals } from '../../lib/poTaxFiling'
+import { buildFilingRows, filterFiling, filingTotals, repeatLabel } from '../../lib/poTaxFiling'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -23,7 +23,7 @@ const VIEWS = [['unfiled', 'ยังไม่ยื่น', 'warning'], ['filed
 const KIND_LABEL = { PO: 'PO', EXP: 'ค่าใช้จ่าย' }
 const KINDS = [{ key: 'all', label: 'ทั้งหมด' }, { key: 'PO', label: KIND_LABEL.PO }, { key: 'EXP', label: KIND_LABEL.EXP }]
 const pathOf = (r) => (r.kind === 'PO' ? `/purchasing/po/${r.id}` : `/accounting/expenses/${r.id}`)
-const repeatText = (r) => r.repeats.map((po) => po.no).join(', ')
+const repeatText = (r) => r.repeats.map(repeatLabel).join(', ')
 
 export default function PoTaxFilingPage() {
   const navigate = useNavigate()
@@ -78,10 +78,12 @@ export default function PoTaxFilingPage() {
       && matchesAccountingDateFilter(r.invoiceDate || r.date, dateFilter))
   }, [list, q, dateFilter])
   const totals = filingTotals(shown)
+  // a filed document must be unmarked before it can take another month (243)
+  const selectable = view === 'filed' ? shown : shown.filter((r) => !r.month)
   // only rows still visible can be filed, so a search never files hidden documents
-  const picked = shown.filter((r) => selected.includes(r.key))
+  const picked = selectable.filter((r) => selected.includes(r.key))
   const pickedTotals = filingTotals(picked)
-  const allChecked = shown.length > 0 && picked.length === shown.length
+  const allChecked = selectable.length > 0 && picked.length === selectable.length
   const incomplete = Boolean(loadError) // one list may be missing: nothing is filed or exported from it
 
   const setFiling = async (docs, m) => {
@@ -161,7 +163,7 @@ export default function PoTaxFilingPage() {
           <thead className="erp-thead">
             <tr>
               <th className="py-2 px-3 w-9 text-center">
-                <input type="checkbox" aria-label="เลือกทั้งหมด" checked={allChecked} onChange={() => setSelected(allChecked ? [] : shown.map((r) => r.key))} />
+                <input type="checkbox" aria-label="เลือกทั้งหมด" checked={allChecked} disabled={!selectable.length} onChange={() => setSelected(allChecked ? [] : selectable.map((r) => r.key))} />
               </th>
               <th className="py-2 px-3 whitespace-nowrap">ประเภท</th>
               <th className="py-2 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
@@ -186,6 +188,8 @@ export default function PoTaxFilingPage() {
                     <input
                       type="checkbox"
                       aria-label={`เลือก ${r.no}`}
+                      disabled={!selectable.includes(r)}
+                      title={selectable.includes(r) ? undefined : 'ยื่นแล้ว ต้องยกเลิกการยื่นก่อนจึงจะยื่นเดือนอื่นได้'}
                       checked={selected.includes(r.key)}
                       onChange={() => setSelected((s) => (s.includes(r.key) ? s.filter((x) => x !== r.key) : [...s, r.key]))}
                     />
@@ -196,7 +200,7 @@ export default function PoTaxFilingPage() {
                     {r.repeats.length > 0 && (
                       <div className="flex flex-wrap items-center gap-x-1 text-xs text-amber-700 dark:text-amber-400">
                         <AlertTriangle className="h-3 w-3" aria-hidden="true" /> อาจซ้ำกับ
-                        {r.repeats.map((po) => <Link key={po.key} to={pathOf(po)} className="whitespace-nowrap underline">{po.no}</Link>)}
+                        {r.repeats.map((po) => <Link key={po.key} to={pathOf(po)} className="whitespace-nowrap underline">{repeatLabel(po)}</Link>)}
                       </div>
                     )}
                   </td>

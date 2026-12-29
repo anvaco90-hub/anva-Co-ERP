@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildFilingRows, filterFiling, filingTotals, poBeforeVat } from '../src/lib/poTaxFiling.js'
+import { buildFilingRows, filterFiling, filingTotals, poBeforeVat, repeatLabel } from '../src/lib/poTaxFiling.js'
 
 const pos = [
   { id: 1, po_no: 'PO2026-0001', order_date: '2026-01-05', status: 'อนุมัติ', vat_amount: 70, tax_type: 'vat_excluded', total_amount: 1000, tax_filing_month: null },
@@ -72,6 +72,10 @@ describe('possible repeat of a PO', () => {
     assert.deepEqual(repeats({ custom_vendor_name: 'ร้าน ก' }, { contacts: { company_name: 'ร้าน  ก' }, vat_amount: 70 }), ['PO2026-0001'])
     assert.deepEqual(repeats({ custom_vendor_name: '-' }, { contacts: { company_name: '-' }, vat_amount: 70 }), [])
     assert.deepEqual(repeats({}, { vat_amount: 70 }), [], 'two unknown vendors are not the same vendor')
+  })
+  it('the warning says when the PO is already filed', () => {
+    assert.equal(repeatLabel({ no: 'PO-1', month: '2026-12' }), 'PO-1 (ยื่นแล้ว 2026-12)')
+    assert.equal(repeatLabel({ no: 'PO-1', month: null }), 'PO-1')
   })
   it('names every matching PO, filed ones too, but not a cancelled one', () => {
     const three = [
