@@ -19,6 +19,7 @@ import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableSelect from '../../components/SearchableSelect'
 import TableSortFilter from '../../components/TableSortFilter'
 import PageHeader from '../../components/common/PageHeader'
+import StoreGuide from './StoreGuide'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
@@ -557,6 +558,8 @@ export default function AdjustStock() {
           <Button as={Link} to="/store/issue/new" size="sm" variant="secondary" icon={<ArrowUpFromLine className="h-4 w-4" />}>เบิกของ</Button>
         }
       />
+
+      <StoreGuide page="adjust" />
 
       <LoadError error={loadError} onRetry={() => { loadHistory(); loadItems() }} loading={histLoading} />
 

@@ -26,7 +26,6 @@ Owner decisions on 2026-12-29:
 - Paying money instead of returning goods.
 - Cutting Hat Yai's stock, or matching the items of two branches.
 - An approval step, or a confirmation of receipt by the other side.
-- A printed loan form.
 
 ## Anti-goals
 
@@ -72,6 +71,28 @@ No journal is made, but a lot needs a unit cost:
 - Goods already in hand: tick "ได้รับของแล้ว" in the form. Clearing the tick undoes a receipt entered by mistake, unless goods were already returned.
 - A waiting loan is neither owed nor overdue. Lent goods are unchanged: they leave the stock on saving.
 - No confirmation between the two sides (owner decision, 2026-12-29).
+
+## Daily rent (added 2026-12-29, migration 246)
+
+- Each line has an optional rate: baht per unit per day (`stock_loan_items.daily_rate`). The fee stays as a flat amount for the whole loan. Total = daily rent + fee.
+- Rent starts on the loan date for lent goods and on the day of arrival for borrowed goods. A waiting or cancelled loan has none.
+- Each return, and each quantity closed as not coming back, is charged up to its own date. What is still owed is charged up to today.
+- Days = end date minus start date, at least 1. From the 1st to the 3rd is 2 days.
+- The rent is calculated, not stored: correcting a date, a quantity or the rate changes it, also on a closed loan.
+- Still no bill and no accounting entry.
+
+## History and printing (added 2026-12-29)
+
+- Button "ประวัติ / พิมพ์" on the loans page, for everyone who can view. Two forms: every movement by date (borrowed, returned, not coming back, with its effect on stock), or one block per loan with what is owed and the rent.
+- Filters: period, direction, text, cancelled entries (hidden at first). Rent is up to the day of printing.
+- Button "พิมพ์" in the detail window prints one document with both tables and a place for both sides to sign.
+- Every store tab has a box, hidden until opened, that explains what it is for and what each step changes (`StoreGuide.jsx`).
+
+## Page layout (changed 2026-12-29)
+
+- Top to bottom: header, the guide (hidden until opened), three cards (all, borrowed, lent) that filter the list, the table.
+- One row = number and date, party and direction, items, returned of total, due date, rent, status, and the button of the next step. That button opens the detail window with its form ready.
+- Detail window: next step, form, items, rent, details, history. The form is in four numbered steps: who, what, dates and money, extras.
 
 ## Rule until the branch split
 

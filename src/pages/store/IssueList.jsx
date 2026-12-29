@@ -47,6 +47,7 @@ import {
 } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
 import PageHeader from '../../components/common/PageHeader'
+import StoreGuide from './StoreGuide'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -506,6 +507,8 @@ export default function IssueList() {
           </>
         }
       />
+
+      <StoreGuide page="issues" />
 
       <LoadError error={loadError} onRetry={loadData} loading={loading} />
 

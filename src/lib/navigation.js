@@ -1,7 +1,7 @@
 /**
  * Pure sidebar matching and breadcrumb helpers for Layout navigation.
  */
-import { NAV_ITEMS, STORE_TABS } from './roles.js'
+import { NAV_ITEMS } from './roles.js'
 
 function matchesBasePath(basePath, pathname) {
   if (!basePath) return false
@@ -39,8 +39,9 @@ export function isNavChildActive(subPath, pathname = '/', search = '') {
     return true
   }
 
-  if (subPath === '/expenses') {
-    return pathname === '/expenses' || pathname === '/expenses/'
+  // first page of a module whose other pages live under the same path
+  if (subPath === '/expenses' || subPath === '/store') {
+    return pathname === subPath || pathname === `${subPath}/`
   }
 
   return matchesBasePath(subPath, pathname)
@@ -60,8 +61,6 @@ export function getNavSection(pathname = '/', search = '') {
 // Menu page itself (not its detail/new/edit pages): same name as the sidebar and the tab.
 function menuPageBreadcrumb(pathname, search) {
   const path = pathname.replace(/(.)\/$/, '$1')
-  const store = STORE_TABS.find((t) => t.path === path)
-  if (store) return { module: 'สโตร์', feature: store.label, modulePath: '/store' }
   const section = getNavSection(path, search)
   const child = section?.children.find((ch) => ch.path.split('?')[0] === path && isNavChildActive(ch.path, path, search))
   if (!child) return null

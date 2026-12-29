@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { loanView, owedByItem, loansOfTab } from '../src/lib/stockLoans.js'
+import { loanAction, loanEvents, loanNextStep, loanStatusText, loanRent, loanView, owedByItem, loansOfTab } from '../src/lib/stockLoans.js'
 import { dedupeReceiptLots } from '../src/lib/receiptLotDedupe.js'
 
 const item = (id, item_id, quantity) => ({ id, item_id, quantity, inventory_items: { item_name: item_id, unit: 'ชิ้น' } })
@@ -64,4 +64,49 @@ test('the outstanding tab includes overdue loans', () => {
 
 test('borrowed goods are not in the receipts list', () => {
   assert.deepEqual(dedupeReceiptLots([{ id: 1, lot_type: 'borrow', item_id: 'A', qty_received: 5 }, { id: 2, lot_type: 'receipt', item_id: 'A', qty_received: 5 }]).map((r) => r.id), [2])
+})
+
+test('the next-step sentence names who returns, how many and the right button', () => {
+  const step = (extra, today = '2026-12-29') => loanNextStep(loanView(loan(extra), today))
+  assert.match(step({ received_date: null }), /"รับของ"/)
+  assert.match(step({ stock_loan_returns: [back('a', 4)] }), /^เรายังต้องคืนเขาอีก 6 .*"คืนของ"/)
+  assert.match(step({ direction: 'out' }, '2027-01-18'), /^เกินกำหนด 3 วันแล้ว เขายังต้องคืนเราอีก 10 .*"รับคืน"/)
+  assert.match(step({ stock_loan_returns: [back('a', 10)] }), /^จบแล้ว/)
+  assert.match(step({ cancelled_at: 'x' }), /ยกเลิก/)
+  const action = (extra) => loanAction(loanView(loan(extra), '2026-12-29'))
+  assert.deepEqual([action({ received_date: null }), action({}), action({ direction: 'out' })].map((a) => [a.kind, a.label]), [['receive', 'รับของ'], ['return', 'คืนของ'], ['return', 'รับคืน']])
+  assert.deepEqual([action({ stock_loan_returns: [back('a', 10)] }), action({ cancelled_at: 'x' })], [null, null])
+})
+
+test('daily rent: each return is charged to its own date, the rest to today, the flat fee on top', () => {
+  const rent = (extra, today = '2026-12-11') => loanRent(loanView(loan({
+    direction: 'out', loan_date: '2026-12-01', received_date: null, stock_loan_items: [{ ...item('a', 'A', 10), daily_rate: '20.10' }], ...extra,
+  }), today), today)
+  const back4 = back('a', 4, { return_date: '2026-12-03' })
+  assert.deepEqual([rent().daily, rent().perDay], [2010, 201]) // 10 x 10 days
+  assert.equal(rent({ stock_loan_returns: [back4], fee: 50 }).total, 1416.8) // 4 x 2 + 6 x 10 = 68 unit-days, + 50
+  const done = rent({ stock_loan_returns: [back4, back('a', 6, { kind: 'lost', return_date: '2026-12-06' })] }, '2027-06-01')
+  assert.deepEqual([done.daily, done.perDay], [763.8, 0]) // 8 + 30, stopped
+  assert.equal(rent({ stock_loan_returns: [{ ...back4, cancelled_at: 'x' }] }).daily, 2010)
+  assert.equal(rent({}, '2026-12-01').daily, 201) // same day = 1 day
+  assert.equal(rent({ direction: 'in', received_date: '2026-12-09' }).daily, 402) // borrowed: from the arrival
+  assert.equal(rent({ direction: 'in' }).daily, 0) // waiting
+  assert.equal(rent({ cancelled_at: 'x' }).daily, 0)
+  assert.equal(rent({ stock_loan_items: [item('a', 'A', 10)] }).hasRate, false)
+})
+
+test('history: every movement by date with its effect on stock; cancelled and waiting ones have none', () => {
+  const view = (extra) => loanView(loan({ loan_no: 'L1', loan_date: '2026-12-01', ...extra }), '2026-12-29')
+  const rows = (...views) => loanEvents(views).map((e) => [e.date, e.label, e.qty, e.stock])
+  assert.deepEqual(rows(
+    view({ direction: 'out', received_date: null, stock_loan_returns: [back('a', 4, { return_date: '2026-12-25' }), back('a', 1, { kind: 'lost', return_date: '2026-12-10' }), back('a', 2, { return_date: '2026-12-11', cancelled_at: 'x' })] }),
+    view({ stock_loan_returns: [back('a', 3, { return_date: '2026-12-22' })] }),
+  ), [
+    ['2026-12-01', 'ให้ยืม', 10, -10], ['2026-12-10', 'ไม่ได้คืน', 1, 0], ['2026-12-11', 'รับคืน', 2, 0],
+    ['2026-12-20', 'ยืมเข้า', 10, 10], ['2026-12-22', 'คืนของให้เขา', 3, -3], ['2026-12-25', 'รับคืน', 4, 4],
+  ])
+  assert.deepEqual(rows(view({ received_date: null })), [['2026-12-01', 'ยืมเข้า (รอรับของ)', 10, 0]])
+  assert.deepEqual(rows(view({ cancelled_at: 'x' })), [['2026-12-20', 'ยืมเข้า', 10, 0]])
+  assert.equal(loanRent(view({ cancelled_at: 'x', fee: 100 }), '2026-12-29').total, 0)
+  assert.equal(loanStatusText(view({})), 'ค้างคืน')
 })

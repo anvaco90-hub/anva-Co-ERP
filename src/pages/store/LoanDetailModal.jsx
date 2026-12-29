@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { ArrowDownToLine, ArrowLeftRight, Ban, Pencil, RotateCcw } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeftRight, Ban, Pencil, Printer, RotateCcw } from 'lucide-react'
 import { formatThaiDate } from '../../lib/accounting'
 import { promptDialog } from '../../lib/confirmDialog'
 import { localToday } from '../../lib/dates'
 import { baht } from '../../lib/projects'
 import { rpcErrorText } from '../../lib/rpcErrors'
 import { formatIntQty } from '../../lib/store'
-import { LOAN_DIRECTION, cancelLoan, cancelLoanReturn, receiveLoan, saveLoanReturn, updateLoanReturn } from '../../lib/stockLoans'
+import { LOAN_DIRECTION, cancelLoan, cancelLoanReturn, loanAction, loanNextStep, loanRent, receiveLoan, saveLoanReturn, updateLoanReturn } from '../../lib/stockLoans'
 import { toast } from '../../lib/toast'
 import Button from '../../components/common/Button'
 import DetailModal from '../../components/common/DetailModal'
+import InlineNote from '../../components/common/InlineNote'
 import { DetailSplit } from '../../components/common/DetailSplit'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import { FieldError } from '../../components/FieldError'
@@ -58,7 +59,10 @@ function ReturnForm({ loan, kind, entry = null, onCancel, onDone }) {
       ))}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr]">
         <input type="date" aria-label="วันที่คืน" className="erp-field w-full" min={loan.received_date || loan.loan_date} max={localToday()} value={date} onChange={(e) => setDate(e.target.value)} />
-        <input className="erp-field w-full" aria-label="หมายเหตุการคืน" placeholder={lost ? 'เหตุผลที่ไม่ได้ของคืน *' : 'หมายเหตุ'} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        {/* The reason for a loss is required, so it is never folded. */}
+        {lost
+          ? <input className="erp-field w-full" aria-label="หมายเหตุการคืน" placeholder="เหตุผลที่ไม่ได้ของคืน *" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          : <InlineNote ariaLabel="หมายเหตุการคืน" value={notes} onChange={setNotes} />}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="mr-auto" role="alert"><FieldError error={error} /></div>
@@ -100,10 +104,12 @@ function ReceiveForm({ loan, onCancel, onDone }) {
   )
 }
 
-/** `loan` = a loanView row. onChanged reloads the list; the window stays open. */
-export default function LoanDetailModal({ loan, canEdit, onClose, onEdit, onChanged }) {
-  const [form, setForm] = useState(null) // { kind, entry }
+/** `loan` = a loanView row. `startForm` = open with this form ('receive' or 'return'). onChanged reloads the list; the window stays open. */
+export default function LoanDetailModal({ loan, startForm = null, canEdit, onClose, onEdit, onPrint, onChanged }) {
+  const [form, setForm] = useState(startForm && { kind: startForm }) // { kind, entry }
   const live = loan.status !== 'cancelled'
+  const action = loanAction(loan)
+  const rent = loanRent(loan, localToday())
   const lineOf = (id) => loan.stock_loan_items.find((l) => l.id === id)
   const returns = [...(loan.stock_loan_returns || [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
 
@@ -124,28 +130,23 @@ export default function LoanDetailModal({ loan, canEdit, onClose, onEdit, onChan
       no={loan.loan_no}
       status={<LoanStatus loan={loan} />}
       onClose={onClose}
-      actions={canEdit && live && !form && (
+      actions={!form && (
         <>
+          <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => onPrint(loan)}>พิมพ์</Button>
+          {canEdit && live && <>
           <Button variant="ghost" icon={<Ban className="h-4 w-4" />} disabled={loan.returned + loan.lost > 0} tooltip={loan.returned + loan.lost > 0 ? 'ต้องยกเลิกรายการคืนก่อน' : ''}
             onClick={() => cancel(`ยกเลิก ${loan.loan_no} และปรับสต็อกกลับ?`, (r) => cancelLoan(loan.id, r))}>ยกเลิกใบ</Button>
           <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => onEdit(loan)}>แก้ไข</Button>
-          {loan.status === 'waiting' && <Button icon={<ArrowDownToLine className="h-4 w-4" />} onClick={() => setForm({ kind: 'receive' })}>รับของ</Button>}
           {loan.owed > 0 && loan.direction === 'out' && <Button variant="secondary" onClick={() => setForm({ kind: 'lost' })}>ไม่ได้คืน</Button>}
-          {loan.owed > 0 && <Button icon={<RotateCcw className="h-4 w-4" />} onClick={() => setForm({ kind: 'return' })}>{loan.direction === 'in' ? 'คืนของ' : 'รับคืน'}</Button>}
+          {action && <Button icon={action.kind === 'receive' ? <ArrowDownToLine className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />} onClick={() => setForm({ kind: action.kind })}>{action.label}</Button>}
+          </>}
         </>
       )}
     >
-      <DetailSplit info={[
-        [loan.direction === 'in' ? 'ยืมจาก' : 'ให้ยืมแก่', loan.party_name],
-        ['วันที่ยืม', formatThaiDate(loan.loan_date)],
-        loan.direction === 'in' && ['วันที่รับของ', loan.received_date ? formatThaiDate(loan.received_date) : 'ยังไม่ได้รับ (สต็อกยังไม่เพิ่ม)'],
-        ['กำหนดคืน', loan.due_date ? formatThaiDate(loan.due_date) : 'ไม่ได้กำหนด'],
-        ['ค่ายืม', Number(loan.fee) > 0 ? `${baht(loan.fee)} บาท` : 'ไม่มี'],
-        loan.projects && ['โครงการ', `${loan.projects.project_code} ${loan.projects.project_name}`],
-        loan.notes && ['หมายเหตุ', loan.notes],
-        ['ผู้บันทึก', `${loan.creator?.full_name || '-'} · ${formatThaiDate(loan.created_at)}`],
-        !live && ['ยกเลิก', `${loan.cancel_reason} (${loan.canceller?.full_name || '-'} · ${formatThaiDate(loan.cancelled_at)})`],
-      ]} />
+      <p className="rounded-xl bg-[var(--primary-soft)] px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">{loanNextStep(loan)}</p>
+
+      {form?.kind === 'receive' && <ReceiveForm loan={loan} onCancel={() => setForm(null)} onDone={() => { setForm(null); onChanged() }} />}
+      {form && form.kind !== 'receive' && <ReturnForm key={form.entry?.id || form.kind} loan={loan} kind={form.kind} entry={form.entry} onCancel={() => setForm(null)} onDone={() => { setForm(null); onChanged() }} />}
 
       {loan.shortage > 0 && (
         <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
@@ -157,6 +158,7 @@ export default function LoanDetailModal({ loan, canEdit, onClose, onEdit, onChan
         <table className="w-full text-sm">
           <thead className="erp-thead"><tr>
             <th className="px-3 py-2 text-left">วัสดุ</th><th className="px-3 py-2 text-right">จำนวน</th><th className="px-3 py-2 text-right">คืนแล้ว</th><th className="px-3 py-2 text-right">ค้าง</th>
+            {rent.hasRate && <><th className="px-3 py-2 text-right">ค่าเช่า/วัน</th><th className="px-3 py-2 text-right">ค่าเช่า (บาท)</th></>}
           </tr></thead>
           <tbody>
             {loan.lines.map((l) => (
@@ -165,14 +167,36 @@ export default function LoanDetailModal({ loan, canEdit, onClose, onEdit, onChan
                 <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{formatIntQty(l.quantity)} {l.inventory_items?.unit}</td>
                 <td className="px-3 py-1.5 text-right tabular-nums">{formatIntQty(l.returned)}{l.lost > 0 && <span className="block text-xs text-rose-700 dark:text-rose-400">ไม่ได้คืน {formatIntQty(l.lost)}</span>}</td>
                 <td className="px-3 py-1.5 text-right font-bold tabular-nums">{formatIntQty(live ? l.owed : 0)}</td>
+                {rent.hasRate && <><td className="px-3 py-1.5 text-right tabular-nums">{baht(l.daily_rate)}</td><td className="px-3 py-1.5 text-right font-bold tabular-nums">{baht(rent.byLine[l.id])}</td></>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      {form?.kind === 'receive' && <ReceiveForm loan={loan} onCancel={() => setForm(null)} onDone={() => { setForm(null); onChanged() }} />}
-      {form && form.kind !== 'receive' && <ReturnForm key={form.entry?.id || form.kind} loan={loan} kind={form.kind} entry={form.entry} onCancel={() => setForm(null)} onDone={() => { setForm(null); onChanged() }} />}
+      {rent.hasRate && live && (
+        <div className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-slate-900 dark:text-slate-100">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="font-semibold">รวมค่าเช่า{loan.owed > 0 ? 'ถึงวันนี้' : ''}{Number(loan.fee) > 0 && ` (รายวัน ${baht(rent.daily)} + เหมา ${baht(loan.fee)})`}</span>
+            <b className="tabular-nums">{baht(rent.total)} บาท</b>
+          </p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            {loan.status === 'waiting' ? 'เริ่มนับเมื่อรับของ' : rent.perDay > 0 ? `ของที่ยังค้าง คิดเพิ่มวันละ ${baht(rent.perDay)} บาทจนกว่าจะคืน` : 'หยุดนับแล้ว'} · ไม่ลงบัญชี
+          </p>
+        </div>
+      )}
+
+      <DetailSplit info={[
+        [loan.direction === 'in' ? 'ยืมจาก' : 'ให้ยืมแก่', loan.party_name],
+        ['วันที่ยืม', formatThaiDate(loan.loan_date)],
+        loan.direction === 'in' && ['วันที่รับของ', loan.received_date ? formatThaiDate(loan.received_date) : 'ยังไม่ได้รับ (สต็อกยังไม่เพิ่ม)'],
+        ['กำหนดคืน', loan.due_date ? formatThaiDate(loan.due_date) : 'ไม่ได้กำหนด'],
+        ['ค่ายืมเหมา', Number(loan.fee) > 0 ? `${baht(loan.fee)} บาท` : 'ไม่มี'],
+        loan.projects && ['โครงการ', `${loan.projects.project_code} ${loan.projects.project_name}`],
+        loan.notes && ['หมายเหตุ', loan.notes],
+        ['ผู้บันทึก', `${loan.creator?.full_name || '-'} · ${formatThaiDate(loan.created_at)}`],
+        !live && ['ยกเลิก', `${loan.cancel_reason} (${loan.canceller?.full_name || '-'} · ${formatThaiDate(loan.cancelled_at)})`],
+      ]} />
 
       {returns.length > 0 && (
         <div className="space-y-1">
