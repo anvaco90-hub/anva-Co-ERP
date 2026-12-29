@@ -19,6 +19,7 @@ import { fetchPoExpense } from '../../lib/expensesApi'
 import { issueAfterReceipt } from '../../lib/autoIssue'
 import { apByPoPath } from '../../lib/apLinks'
 import StatusBadge from '../../components/common/StatusBadge'
+import StatusProgress, { CountBar } from '../../components/common/StatusProgress'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import AuditPanel from './AuditPanel'
@@ -1116,15 +1117,9 @@ export default function PODetail() {
 
                           {/* Stock Status Badge */}
                           <div className="flex items-center justify-between pt-1">
-                            <span className={`inline-flex items-center gap-1 text-sm font-bold ${isFullyReceivedItem
-                              ? 'text-emerald-800'
-                              : Number(i.qty_received) > 0
-                                ? 'text-amber-900'
-                                : 'text-slate-600'
-                              }`}>
-                              <span>{isFullyReceivedItem ? 'รับครบแล้ว' : Number(i.qty_received) > 0 ? 'รับบางส่วน' : 'รอรับของ'}</span>
-                              <span>({Math.round(Number(i.qty_received) || 0)} / {Math.round(Number(i.quantity) || 0)})</span>
-                            </span>
+                            <StatusProgress className="items-start" status={isFullyReceivedItem ? 'received' : Number(i.qty_received) > 0 ? 'partial' : 'pending_receipt'}>
+                              <CountBar done={i.qty_received} total={i.quantity} verb="รับแล้ว" unit={i.unit || 'ชิ้น'} />
+                            </StatusProgress>
 
                             {canReceive && !isFullyReceivedItem && (
                               <div className="flex items-center gap-1">
@@ -1206,14 +1201,7 @@ export default function PODetail() {
                               {baht(itemTotal)}
                             </td>
                             <td className="py-1.5 px-3 text-center">
-                              <span className={`inline-block text-sm font-bold ${isFullyReceivedItem
-                                ? 'text-emerald-800'
-                                : Number(i.qty_received) > 0
-                                  ? 'text-amber-900'
-                                  : 'text-slate-600'
-                                }`}>
-                                {Math.round(Number(i.qty_received) || 0)} / {Math.round(Number(i.quantity) || 0)}
-                              </span>
+                              <CountBar done={i.qty_received} total={i.quantity} verb="รับแล้ว" unit={i.unit || 'ชิ้น'} />
                             </td>
                             {canReceive && (
                               <td className="py-1.5 px-3 text-right tabular-nums bg-sky-50/50">

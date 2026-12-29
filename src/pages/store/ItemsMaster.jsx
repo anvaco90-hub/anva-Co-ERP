@@ -51,7 +51,6 @@ import {
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
-import StoreGuide from './StoreGuide'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
@@ -670,8 +669,6 @@ export default function ItemsMaster() {
           </>
         }
       />
-
-      <StoreGuide page="items" />
 
       <LoadError error={loadError} onRetry={load} loading={loading} />
 

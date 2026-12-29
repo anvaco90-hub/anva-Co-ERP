@@ -91,13 +91,13 @@ No journal is made, but a lot needs a unit cost:
 
 - Button "ประวัติ / พิมพ์" on the loans page, for everyone who can view. Two forms: every movement by date (borrowed, returned, not coming back, with its effect on stock), or one block per loan with what is owed and the rent.
 - Filters: period, direction, text, cancelled entries (hidden at first). Rent is up to the day of printing.
-- Button "พิมพ์" in the detail window prints one document with both tables and a place for both sides to sign.
-- Every store tab has a box, hidden until opened, that explains what it is for and what each step changes (`StoreGuide.jsx`).
+- Button "พิมพ์" in the detail window prints one document with both tables. Ticked rows are printed together with "พิมพ์ใบลงนาม", one sheet per loan; cancelled loans cannot be ticked. Signatures are only on this document: two people, lender and borrower. Columns that repeat the heading or are empty are left out. The combined report has none.
 
 ## Page layout (changed 2026-12-29)
 
-- Top to bottom: header, the guide (hidden until opened), three cards (all, borrowed, lent) that filter the list, the table.
-- One row = number and date, party and direction, items, returned of total, due date, rent, status, and the button of the next step. That button opens the detail window with its form ready.
+- The button "วิธีใช้" in the header opens the guide in a window (`LoanGuideModal.jsx`); it takes no room on the page.
+- Top to bottom: header, one filter card (status with counts and rent totals, direction and search, loan date), the table. Same layout as the input VAT filing page (`PoTaxFilingPage.jsx`).
+- One row = tick box, direction, number, date, party, items, owed, due date, rent, status with a strip of returned/total (`StatusProgress.jsx`, shared by every status that has a count), and the button of the next step. That button opens the detail window with its form ready.
 - Detail window: next step, form, items, rent, details, history. The form is in four numbered steps: who, what, dates and money, extras.
 
 ## Rule until the branch split

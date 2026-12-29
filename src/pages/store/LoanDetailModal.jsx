@@ -132,7 +132,7 @@ export default function LoanDetailModal({ loan, startForm = null, canEdit, onClo
       onClose={onClose}
       actions={!form && (
         <>
-          <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => onPrint(loan)}>พิมพ์</Button>
+          <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => onPrint(loan)}>{live ? 'พิมพ์ / ลงนาม' : 'พิมพ์'}</Button>
           {canEdit && live && <>
           <Button variant="ghost" icon={<Ban className="h-4 w-4" />} disabled={loan.returned + loan.lost > 0} tooltip={loan.returned + loan.lost > 0 ? 'ต้องยกเลิกรายการคืนก่อน' : ''}
             onClick={() => cancel(`ยกเลิก ${loan.loan_no} และปรับสต็อกกลับ?`, (r) => cancelLoan(loan.id, r))}>ยกเลิกใบ</Button>

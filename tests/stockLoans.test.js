@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { loanAction, loanErrorText, loanEvents, loanNextStep, loanStatusText, loanRent, loanView, owedByItem, loansOfTab } from '../src/lib/stockLoans.js'
+import { loanAction, loanErrorText, loanEvents, loanNextStep, loanStatusText, loanRent, loanSigners, loanView, owedByItem, loansOfTab } from '../src/lib/stockLoans.js'
 import { dedupeReceiptLots } from '../src/lib/receiptLotDedupe.js'
 
 const item = (id, item_id, quantity) => ({ id, item_id, quantity, inventory_items: { item_name: item_id, unit: 'ชิ้น' } })
@@ -60,6 +60,13 @@ test('the outstanding tab includes overdue loans', () => {
   assert.equal(loansOfTab(views, 'owed').length, 2)
   assert.equal(loansOfTab(views, 'overdue').length, 1)
   assert.equal(loansOfTab(views, 'all').length, 4)
+})
+
+test('two people sign: lender then borrower, swapped by direction; nobody signs a cancelled loan', () => {
+  const signers = (extra) => loanSigners(loanView(loan({ party_name: 'นาย ก', ...extra }), '2026-12-29'))
+  assert.deepEqual(signers({ direction: 'out' }), ['ผู้ให้ยืม (บริษัท)', 'ผู้ยืม (นาย ก)'])
+  assert.deepEqual(signers({ direction: 'in' }), ['ผู้ให้ยืม (นาย ก)', 'ผู้ยืม (บริษัท)'])
+  assert.deepEqual(signers({ cancelled_at: 'x' }), [])
 })
 
 test('borrowed goods are not in the receipts list', () => {
