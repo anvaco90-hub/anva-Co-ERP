@@ -1,16 +1,17 @@
--- 246: rent per day on borrowed and lent goods.
+-- 247: rent per day on borrowed and lent goods. Was 246 on branch fix-project-date; renumbered because 246_stock_loan_new_items
+--   was already on dev.
 -- Spec: docs/superpowers/specs/2026-12-29-stock-borrow-return-design.md ("Daily rent")
 -- What: stock_loan_items.daily_rate = baht per unit per day. The rent is calculated on the page from the rate, the quantities and
 --   the return dates, so it is not stored. Existing loans get 0. No journals, no effect on stock.
--- * save_stock_loan is the function of 245 plus the rate. Without the key daily_rate the saved rate is kept.
--- Needs 245. Run it before the frontend that reads daily_rate. Re-running is safe. Do not run 244 or 245 again after it.
--- Rollback: run save_stock_loan of 245 again, then drop the column (the rates are lost).
+-- * save_stock_loan is the function of 246 plus the rate. Without the key daily_rate the saved rate is kept.
+-- Needs 246. Run it before the frontend that reads daily_rate. Re-running is safe. Do not run 244, 245 or 246 again after it.
+-- Rollback: run save_stock_loan of 246 again, then drop the column (the rates are lost).
 begin;
 
 do $do$
 begin
-  if to_regprocedure('public.receive_stock_loan(uuid, date)') is null then
-    raise exception 'ต้องรัน migration 245 ก่อน 246 (ยังไม่ได้เปลี่ยนอะไร)';
+  if not exists (select 1 from pg_proc where oid = to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)') and prosrc like '%v_code%') then
+    raise exception 'ต้องรัน migration 246 (stock_loan_new_items) ก่อน 247 (ยังไม่ได้เปลี่ยนอะไร)';
   end if;
 end $do$;
 
@@ -36,14 +37,14 @@ declare
   v_rate numeric; -- null = the caller sent no rate, keep the saved one
   v_new boolean;
   v_recv date; -- null = borrowed goods that have not arrived, always null for lent goods
+  v_name text;
+  v_code text;
   r record;
 begin
   if v_dir is null or v_dir not in ('in', 'out') then raise exception 'กรุณาเลือกว่ายืมเข้าหรือให้ยืม'; end if;
   if v_type is null or v_type not in ('branch', 'contact', 'other') or v_party is null then raise exception 'กรุณาระบุว่ายืมกับใคร'; end if;
   if v_type = 'contact' and nullif(p_data->>'contact_id', '') is null then raise exception 'กรุณาเลือกรายชื่อจากทะเบียน'; end if;
   if v_date is null then raise exception 'กรุณาระบุวันที่ยืม'; end if;
-  if v_date > current_date then raise exception 'วันที่ยืมเป็นวันในอนาคตไม่ได้'; end if;
-  if v_due < v_date then raise exception 'กำหนดคืนต้องไม่ก่อนวันที่ยืม'; end if;
   if v_dir = 'in' then
     v_recv := case when p_data ? 'received_date' then nullif(p_data->>'received_date', '')::date
                    when p_id is null then v_date else v_loan.received_date end;
@@ -57,6 +58,23 @@ begin
     raise exception 'วันที่ยืมและวันที่รับของต้องไม่หลังวันที่คืน';
   end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) = 0 then raise exception 'กรุณาใส่วัสดุอย่างน้อย 1 รายการ'; end if;
+
+  -- borrowed goods that are not in the item register yet: add them, the same way a goods receipt does
+  for r in select e, n from jsonb_array_elements(p_items) with ordinality t(e, n) where nullif(e->>'item_id', '') is null order by n loop
+    v_name := nullif(btrim(r.e->>'item_name'), '');
+    if v_name is null then raise exception 'กรุณาเลือกวัสดุให้ครบทุกแถว'; end if;
+    if v_dir <> 'in' then raise exception 'ให้ยืมได้เฉพาะวัสดุที่มีในทะเบียน'; end if;
+    if exists (select 1 from inventory_items where lower(btrim(item_name)) = lower(v_name)) then
+      raise exception 'มีวัสดุชื่อ % ในทะเบียนแล้ว กรุณาเลือกจากรายการ (ถ้าปิดใช้งานอยู่ ให้เปิดใช้งานก่อน)', v_name;
+    end if;
+    loop
+      v_code := 'MAT-' || to_char(current_date, 'YY') || lpad(floor(random() * 90000 + 10000)::text, 5, '0');
+      exit when not exists (select 1 from inventory_items where item_code = v_code);
+    end loop;
+    insert into inventory_items (item_code, item_name, unit, qty_on_hand, avg_unit_cost)
+    values (v_code, v_name, coalesce(nullif(btrim(r.e->>'unit'), ''), 'ชิ้น'), 0, 0) returning * into v_item;
+    p_items := jsonb_set(p_items, array[(r.n - 1)::text, 'item_id'], to_jsonb(v_item.id::text));
+  end loop;
   if (select count(*) <> count(distinct e->>'item_id') from jsonb_array_elements(p_items) e) then
     raise exception 'วัสดุซ้ำหรือยังไม่ได้เลือกวัสดุ';
   end if;

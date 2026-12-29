@@ -50,7 +50,7 @@ export function loanRent(v, today) {
     const rate = Number(l.daily_rate) || 0
     if (none || !rate) return [l.id, 0]
     const back = (v.stock_loan_returns || []).filter((r) => !r.cancelled_at && r.loan_item_id === l.id)
-    const unitDays = sum(back, (r) => r.quantity * rentDays(start, r.return_date)) + (l.owed > 0 ? l.owed * rentDays(start, today) : 0)
+    const unitDays = sum(back, (r) => r.quantity * rentDays(start, r.return_date)) + (l.owed > 0 && start <= today ? l.owed * rentDays(start, today) : 0)
     return [l.id, Math.round(unitDays * rate * 100) / 100]
   }))
   const daily = Math.round(sum(Object.values(byLine), (x) => x) * 100) / 100
