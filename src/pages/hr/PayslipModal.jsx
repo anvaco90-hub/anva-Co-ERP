@@ -19,12 +19,13 @@ export default function PayslipModal({ entry, employee, onClose }) {
   const commission = Number(entry.commission || 0)
   const bonus = Number(entry.bonus || 0)
   const deptReport = Number(entry.dept_report_deduction || 0)
+  const salaryDeduction = Number(entry.salary_deduction || 0)
   const typeLabel = PAY_TYPE_LABEL[entry.pay_type] || PAY_TYPE_LABEL.salary
   const grossPay = Number(entry.gross_pay || baseSalary + otAmount + diligenceBonus + commission + bonus)
   const ssfEmp = Number(entry.ssf_employee || 0)
   const whtAmt = Number(entry.wht_amount || 0)
-  const netPay = Number(entry.net_pay || grossPay - ssfEmp - whtAmt - deptReport)
-  const totalDeduct = ssfEmp + whtAmt + deptReport
+  const netPay = Number(entry.net_pay || grossPay - ssfEmp - whtAmt - deptReport - salaryDeduction)
+  const totalDeduct = ssfEmp + whtAmt + deptReport + salaryDeduction
 
   const handlePrintPdf = () => printDoc(payslipHtml({ company, entry, employee, today: localToday() }))
 
@@ -61,9 +62,10 @@ export default function PayslipModal({ entry, employee, onClose }) {
 
             <div className="rounded-xl border border-slate-200 p-3 space-y-1.5">
               <div className="font-bold text-rose-700 border-b border-slate-100 pb-1">รายการหัก</div>
-              <div className="flex justify-between"><span>ประกันสังคม (5%)</span><span className="font-mono">{baht(ssfEmp)}</span></div>
+              <div className="flex justify-between"><span>ประกันสังคม</span><span className="font-mono">{baht(ssfEmp)}</span></div>
               <div className="flex justify-between"><span>ภาษี (ภ.ง.ด.1)</span><span className="font-mono">{baht(whtAmt)}</span></div>
               {deptReport > 0 && <div className="flex justify-between"><span>หักกรมรายงาน</span><span className="font-mono">{baht(deptReport)}</span></div>}
+              {salaryDeduction > 0 && <div className="flex justify-between"><span>หักเงินเดือน</span><span className="font-mono">{baht(salaryDeduction)}</span></div>}
               <div className="flex justify-between border-t border-slate-100 pt-1 font-bold"><span>รวมหัก</span><span className="font-mono">{baht(totalDeduct)}</span></div>
             </div>
           </div>

@@ -106,12 +106,13 @@ test('the monthly salary total leaves out daily rates', () => {
   assert.equal(computeHrExecutiveKpis({ employees: [monthly, daily] }).monthlySalaryExpense, 30000)
 })
 
-test('social security of daily staff paid several times a month stops at the monthly ceiling', () => {
+test('social security of daily staff paid several times a month is worked out on the whole month', () => {
   const paid = { emp_id: 'd', pay_type: 'salary', status: 'paid', pay_date: '2026-12-15', base_salary: 12000, ssf_employee: 600 }
   const top = (payrollHistory) => monthlyTopUpSso({ empId: 'd', wage: 12000, payDate: '2026-12-31', payrollHistory })
   assert.equal(top([]), 600)
-  assert.equal(top([paid]), 275) // 17,500 x 5% = 875
+  assert.equal(top([paid]), 600) // 24,000 x 5% - 600
   assert.equal(top([{ ...paid, status: 'cancelled' }]), 600)
+  assert.equal(monthlyTopUpSso({ empId: 'd', wage: 12000, payDate: '2026-12-31', payrollHistory: [{ ...paid, ssf_employee: 360 }], rate: 0.03 }), 360) // 720 - 360
 })
 
 test('work days are stored on the salary row only, and the column is not sent when nobody is paid by the day', async () => {

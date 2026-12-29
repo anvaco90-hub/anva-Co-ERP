@@ -31,3 +31,12 @@ test('the report can be limited to one person', () => {
   assert.equal(buildPayrollReport(rows, { person: 'name:ลาออก' }).rows.length, 1)
   assert.equal(buildPayrollReport(rows).rows.length, 4)
 })
+
+test('a salary deduction shows on the merged slip and in the report, and both add up', () => {
+  const rows = [pay(1, 'a', 'salary', { salary_deduction: 1000, net_pay: 18125 }), pay(2, 'a', 'ot')]
+  const [slip] = runPayslips(rows, run)
+  const out = payslipHtml({ company: {}, entry: slip, employee: null, today: '2026-12-28' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  assert.match(out, /หักเงินเดือน 1,000\.00.*รวมรายการหัก 1,875\.00.*19,625\.50/)
+  const { totals } = buildPayrollReport(rows)
+  assert.deepEqual([totals.salaryDeduction, totals.ssf + totals.salaryDeduction, totals.deduct], [1000, 1875, 1875])
+})

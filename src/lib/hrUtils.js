@@ -548,31 +548,34 @@ export function monthlyPitWithholding({ monthlyIncome = 0, monthlySso = 0 }) {
   return round2(tax / 12)
 }
 
-// กฎกระทรวงประกันสังคม (ให้ไว้ 11 ธ.ค. 2568): ฐานค่าจ้างขั้นต่ำ 1,650 เพดานตามช่วงวันที่ เรียงจากใหม่ไปเก่า
+// กฎกระทรวงประกันสังคม (ให้ไว้ 11 ธ.ค. 2568): เพดานตามช่วงวันที่ เรียงจากใหม่ไปเก่า ใช้จำกัดยอดลดหย่อนภาษีเท่านั้น
 const SSO_WAGE_CEILINGS = [
   ['2032-01-01', 23000],
   ['2029-01-01', 20000],
   ['2026-01-01', 17500],
   ['0000-01-01', 15000],
 ]
-const SSO_WAGE_FLOOR = 1650
-const SSO_RATE = 0.05
+export const SSO_RATE = 0.05
 
-/** เงินสมทบประกันสังคม ม.33 ส่วนลูกจ้าง (= ส่วนนายจ้าง) ของค่าจ้างเดือนนั้น ตามเพดานของวันที่จ่าย (YYYY-MM-DD) */
-export function ssoContribution({ wage = 0, payDate = '' }) {
-  const w = Number(wage) || 0
-  if (w <= 0) return 0
-  const ceiling = SSO_WAGE_CEILINGS.find(([from]) => String(payDate || '') >= from)?.[1] ?? 15000
-  return round2(Math.min(Math.max(w, SSO_WAGE_FLOOR), ceiling) * SSO_RATE)
+/** เพดานฐานค่าจ้างประกันสังคม ตามวันที่จ่าย (YYYY-MM-DD) */
+export const ssoWageCeiling = (payDate) => SSO_WAGE_CEILINGS.find(([from]) => String(payDate || '') >= from)?.[1] ?? 15000
+
+/**
+ * เงินประกันสังคมส่วนลูกจ้าง (= ส่วนนายจ้าง): เงินเดือนของพนักงานคนนั้น x อัตรา
+ * บริษัทเลือกคิดจากเงินเดือนเต็ม ไม่ใช้ฐานขั้นต่ำ/เพดานของกฎกระทรวง
+ */
+export function ssoContribution({ wage = 0, rate = SSO_RATE }) {
+  // พ.ร.บ.ประกันสังคม ม.46: เศษตั้งแต่ 50 สตางค์นับเป็น 1 บาท น้อยกว่านั้นปัดทิ้ง
+  return Math.round(round2(Math.max(0, Number(wage) || 0) * rate))
 }
 
-/** ประกันสังคมของพนักงานที่จ่ายหลายงวดในเดือนเดียว (รายวัน): คิดจากค่าจ้างทั้งเดือน ลบส่วนที่หักไปแล้ว ไม่เกินเพดานเดือน */
-export function monthlyTopUpSso({ empId, wage = 0, payDate = '', payrollHistory = [] }) {
+/** ประกันสังคมของพนักงานที่จ่ายหลายงวดในเดือนเดียว (รายวัน): คิดจากค่าจ้างทั้งเดือน ลบส่วนที่หักไปแล้ว */
+export function monthlyTopUpSso({ empId, wage = 0, payDate = '', payrollHistory = [], rate = SSO_RATE }) {
   if (!(wage > 0)) return 0
   const month = String(payDate).slice(0, 7)
   const paid = payrollHistory.filter((p) => p.emp_id === empId && p.status !== 'cancelled' && (p.pay_type || 'salary') === 'salary' && String(p.pay_date || '').slice(0, 7) === month)
   const sum = (k) => paid.reduce((s, p) => s + (Number(p[k]) || 0), 0)
-  return Math.max(0, round2(ssoContribution({ wage: round2(sum('base_salary') + wage), payDate }) - sum('ssf_employee')))
+  return Math.max(0, round2(ssoContribution({ wage: round2(sum('base_salary') + wage), rate }) - sum('ssf_employee')))
 }
 
 /** วันลาตามปฏิทินนับรวมวันแรกและวันสุดท้าย จากช่วงวันที่ (YYYY-MM-DD); 0 ถ้าช่วงวันที่ว่างหรือสิ้นสุดก่อนเริ่ม */
@@ -591,7 +594,9 @@ export function monthlyTopUpWithholding({ empId, income = 0, sso = 0, payDate = 
   const month = String(payDate).slice(0, 7)
   const paid = (payrollHistory || []).filter((p) => p.emp_id === empId && p.status !== 'cancelled' && payTypes.includes(p.pay_type || 'salary') && String(p.pay_date || '').slice(0, 7) === month)
   const sum = (k) => paid.reduce((s, p) => s + (Number(p[k]) || 0), 0)
-  const full = monthlyPitWithholding({ monthlyIncome: round2(sum('gross_pay') + income), monthlySso: round2(sum('ssf_employee') + sso) })
+  // ลดหย่อนประกันสังคมได้ไม่เกินเงินสมทบตามเพดานกฎหมาย แม้หักจริงมากกว่า
+  const monthlySso = Math.min(round2(sum('ssf_employee') + sso), round2(ssoWageCeiling(payDate) * SSO_RATE))
+  const full = monthlyPitWithholding({ monthlyIncome: round2(sum('gross_pay') + income), monthlySso })
   return Math.max(0, round2(full - sum('wht_amount')))
 }
 

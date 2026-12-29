@@ -23,6 +23,7 @@ import {
   savePayrollRun,
   splitPayrollEntry,
   deptReportDeduction,
+  DEPT_REPORT_RATE,
   payrollDeleteBlock,
   fetchPayrollHistory,
   cancelPayrollRun,
@@ -43,6 +44,7 @@ import {
   computeAbsentDeduction,
   sumPayrollOtHours,
   ssoContribution,
+  SSO_RATE,
   monthlyTopUpWithholding,
   capWht,
   leaveDaysBetween,
@@ -708,14 +710,20 @@ export default function HRDashboard() {
       const diligenceBonus = paySalary ? round2(Number(x.diligenceBonus || 0)) : 0
       const commission = paySalary ? round2(Number(x.commission || 0)) : 0
       const salaryPaid = paySalary ? effectiveBaseSalary : 0
+      // อัตรา % แก้รายคนได้เฉพาะรอบนี้ ว่าง = ค่าเริ่มต้น
+      const pct = (v, rate) => (typed(v) ? Math.min(100, Math.max(0, Number(v) || 0)) : Number((rate * 100).toFixed(4)))
+      const ssfPct = pct(x.ssfPct, SSO_RATE)
+      const deptReportPct = pct(x.deptReportPct, DEPT_REPORT_RATE)
       // รายวันอาจจ่ายหลายงวดในเดือนเดียว จึงคิดประกันสังคมและภาษีสะสมทั้งเดือน
       const autoSsf = !paySalary ? 0 : daily
-        ? monthlyTopUpSso({ empId: e.id, wage: effectiveBaseSalary, payDate: payrollForm.payDate, payrollHistory })
-        : ssoContribution({ wage: effectiveBaseSalary, payDate: payrollForm.payDate })
+        ? monthlyTopUpSso({ empId: e.id, wage: effectiveBaseSalary, payDate: payrollForm.payDate, payrollHistory, rate: ssfPct / 100 })
+        : ssoContribution({ wage: effectiveBaseSalary, rate: ssfPct / 100 })
       const ssfEmp = paySalary && typed(x.ssfEmployee) ? Math.max(0, round2(Number(x.ssfEmployee) || 0)) : autoSsf
       const ssfEmpr = autoSsf
-      const autoDeptReport = paySalary ? deptReportDeduction(effectiveBaseSalary) : 0
+      const autoDeptReport = paySalary ? deptReportDeduction(effectiveBaseSalary, deptReportPct / 100) : 0
       const deptReport = paySalary && typed(x.deptReport) ? Math.max(0, round2(Number(x.deptReport) || 0)) : autoDeptReport
+      // หักจากยอดโอนเท่านั้น ฐานประกันสังคมและภาษีไม่เปลี่ยน
+      const salaryDeduction = paySalary ? Math.max(0, round2(Number(x.salaryDeduction) || 0)) : 0
       const grossBeforeTax = round2(salaryPaid + otAmount + diligenceBonus + commission)
       // ภ.ง.ด.1 อัตราก้าวหน้า (ประมาณทั้งปี) แก้รายคนได้ในตาราง
       // แยกจ่ายคนละวัน: คิดภาษีจากรายได้ทั้งเดือน ลบภาษีที่หักไปแล้ว (รอบเงินเดือนนับเฉพาะ OT ที่จ่ายไปก่อน)
@@ -736,6 +744,7 @@ export default function HRDashboard() {
         ssfEmployee: ssfEmp,
         whtAmount,
         deptReport,
+        salaryDeduction,
       })
 
       return {
@@ -757,7 +766,10 @@ export default function HRDashboard() {
         commission,
         ssfEmp,
         ssfEmpr,
+        ssfPct,
         deptReport,
+        deptReportPct,
+        salaryDeduction,
         grossPay,
         whtAmount,
         autoWht,
@@ -859,6 +871,11 @@ export default function HRDashboard() {
     if (noDays.length > 0) {
       return setPayrollError(`พนักงานรายวันยังไม่มีวันทำงานในงวดนี้: ${noDays.map((r) => r.emp.full_name).join(', ')} กด "แก้ยอด" เพื่อใส่จำนวนวัน หรือเอาออกจากรอบ`)
     }
+    // OT บันทึกเป็นอีกรายการ ยอดหักจึงต้องไม่เกินยอดของรายการเงินเดือน
+    const overDeducted = payrollPreviewRows.filter((r) => r.salaryDeduction > 0 && round2(r.netPay - r.otAmount) < 0)
+    if (overDeducted.length > 0) {
+      return setPayrollError(`หักเงินเดือนเกินยอดที่จะได้รับ (ไม่รวม OT): ${overDeducted.map((r) => r.emp.full_name).join(', ')} กด "แก้ยอด" เพื่อลดยอดหัก`)
+    }
     const runCode = payrollForm.runCode.trim() || `PAY-${payrollForm.payPeriodEnd.slice(0, 7).replace('-', '')}`
 
     setPayrollSaving(true)
@@ -882,6 +899,7 @@ export default function HRDashboard() {
           ssfEmployee: row.ssfEmp,
           ssfEmployer: row.ssfEmpr,
           deptReport: row.deptReport,
+          salaryDeduction: row.salaryDeduction,
           // ภาษีทั้งก้อนอยู่กับรายการเงินเดือน ยกเว้นจ่าย OT อย่างเดียว
           whtAmount: mode === 'ot' ? 0 : row.whtAmount,
           otWhtAmount: mode === 'ot' ? row.whtAmount : 0,
@@ -985,6 +1003,11 @@ export default function HRDashboard() {
             {activeTab === 'payroll' && (
               <Button size="sm" variant="secondary" icon={<Printer className="h-3.5 w-3.5" />} tooltip="เลือกช่วงเวลา ดูรายการจ่ายทั้งหมด และพิมพ์ A4" onClick={() => setShowPayrollReport(true)}>
                 รายงานจ่ายเงินเดือน
+              </Button>
+            )}
+            {activeTab === 'payroll' && (
+              <Button as={Link} to="/accounting/daily-labor" size="sm" variant="secondary" icon={<ExternalLink className="h-3.5 w-3.5" />}>
+                จ่ายค่าแรงรายวัน / รายชั่วโมง
               </Button>
             )}
             {activeTab === 'payroll' && payrollSubTab === 'history' && (

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   monthlyPitWithholding,
   ssoContribution,
+  ssoWageCeiling,
   leaveDaysBetween,
   filterEmployees,
   calculateLeaveBalances,
@@ -267,14 +268,26 @@ test('monthlyPitWithholding: progressive annualized PIT', () => {
   assert.equal(monthlyPitWithholding({ monthlyIncome: 100000, monthlySso: 750 }), 10229.17)
 })
 
-test('ssoContribution: dated ceiling and 1,650 floor', () => {
-  assert.equal(ssoContribution({ wage: 30000, payDate: '2025-12-31' }), 750)
-  assert.equal(ssoContribution({ wage: 30000, payDate: '2026-01-01' }), 875)
-  assert.equal(ssoContribution({ wage: 16000, payDate: '2026-12-25' }), 800)
-  assert.equal(ssoContribution({ wage: 1000, payDate: '2026-12-25' }), 82.5)
-  assert.equal(ssoContribution({ wage: 0, payDate: '2026-12-25' }), 0)
-  assert.equal(ssoContribution({ wage: 50000, payDate: '2029-01-01' }), 1000)
-  assert.equal(ssoContribution({ wage: 50000, payDate: '2032-06-01' }), 1150)
+test('ssoContribution: 5% of the own salary, no ceiling or floor, whole baht', () => {
+  assert.equal(ssoContribution({ wage: 25000 }), 1250)
+  assert.equal(ssoContribution({ wage: 12000 }), 600)
+  assert.equal(ssoContribution({ wage: 1000 }), 50)
+  assert.equal(ssoContribution({ wage: 0 }), 0)
+  // Social Security Act s.46: 50 satang and up counts as 1 baht, less is dropped
+  assert.equal(ssoContribution({ wage: 12345 }), 617) // 617.25
+  assert.equal(ssoContribution({ wage: 12330 }), 617) // 616.50
+  assert.equal(ssoContribution({ wage: 30000, rate: 0.03 }), 900)
+  assert.equal(ssoContribution({ wage: 30000, rate: 0 }), 0)
+})
+
+test('ssoWageCeiling: follows the pay date', () => {
+  assert.deepEqual(['2025-12-31', '2026-12-25', '2029-01-01', ''].map(ssoWageCeiling), [15000, 17500, 20000, 15000])
+})
+
+test('tax relief for social security stops at the legal ceiling even when more is deducted', () => {
+  const tax = (sso) => monthlyTopUpWithholding({ empId: 'e1', income: 60000, sso, payDate: '2026-12-31' })
+  assert.equal(tax(3000), tax(875))
+  assert.ok(tax(500) > tax(875))
 })
 
 test('leaveDaysBetween: inclusive calendar days from the date range, 0 when the range is unusable', () => {

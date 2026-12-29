@@ -1,5 +1,7 @@
-// Daily / temporary labor sheets: days worked x daily rate per line.
+// Daily / temporary labor sheets: days or hours worked x rate per line (daily_rate = rate per pay_unit, 236).
 // A worker who moves between sites gets one line per site and date range.
+import { matchesAccountingDateFilter } from './accountingDateFilter.js'
+
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 /** Inclusive day count between two ISO dates; 0 when missing or reversed. */
@@ -14,7 +16,11 @@ export const nextDay = (iso) => (iso ? new Date(Date.parse(iso) + 86400000).toIS
 
 /** Days used for pay: a typed override (days off excluded) wins over the date range. */
 export const lineDays = (l) => (l.days !== '' && l.days != null ? Number(l.days) || 0 : workDays(l.start_date, l.end_date))
-export const lineAmount = (l) => r2(lineDays(l) * (Number(l.daily_rate) || 0))
+export const isHourly = (l) => l.pay_unit === 'hour'
+/** Paid quantity in the line's unit: hours or days. */
+export const lineQty = (l) => (isHourly(l) ? Number(l.hours) || 0 : lineDays(l))
+export const lineUnit = (l) => (isHourly(l) ? 'ชม.' : 'วัน')
+export const lineAmount = (l) => r2(lineQty(l) * (Number(l.daily_rate) || 0))
 
 /** Sheet totals; viaLead = lines paid in one transfer to the lead worker. */
 export function laborTotals(lines = []) {
@@ -38,8 +44,10 @@ export function validateLaborLines(lines = []) {
   if (lines.some((l) => !l.worker_name?.trim())) errors.push('กรุณาระบุชื่อทุกรายการ')
   if (lines.some((l) => !l.start_date || !l.end_date || workDays(l.start_date, l.end_date) === 0))
     errors.push('วันที่เริ่ม-สิ้นสุดไม่ถูกต้อง')
-  if (lines.some((l) => !(Number(l.daily_rate) > 0))) errors.push('ค่าแรงต่อวันต้องมากกว่า 0')
-  if (lines.some((l) => lineDays(l) > workDays(l.start_date, l.end_date))) errors.push('จำนวนวันทำงานเกินช่วงวันที่')
+  if (lines.some((l) => !(Number(l.daily_rate) > 0))) errors.push('อัตราค่าแรงต้องมากกว่า 0')
+  if (lines.some((l) => !isHourly(l) && lineDays(l) > workDays(l.start_date, l.end_date))) errors.push('จำนวนวันทำงานเกินช่วงวันที่')
+  if (lines.some((l) => isHourly(l) && !(lineQty(l) > 0))) errors.push('กรุณาระบุจำนวนชั่วโมง')
+  if (lines.some((l) => isHourly(l) && lineQty(l) > 24 * workDays(l.start_date, l.end_date))) errors.push('จำนวนชั่วโมงเกินช่วงวันที่')
   return { ok: errors.length === 0, errors }
 }
 
@@ -78,4 +86,21 @@ export function laborWht(lines = [], rate = 0) {
   const lead = r2(groups.reduce((s, g) => s + g.lead, 0))
   const leadWht = r2(groups.reduce((s, g) => s + (g.base ? r2((g.wht * g.lead) / g.base) : 0), 0))
   return { wht, net: r2(total - wht), leadNet: r2(lead - leadWht) }
+}
+
+/**
+ * Pay history: one row per line of the paid sheets, newest first, and the total before withholding tax.
+ * payDate = the sheet's paid date; sheets saved before 118 have none and use the line's last work day.
+ */
+export function laborHistory(sheets = [], { dateFilter, query = '', projectId = '', unit = '' } = {}) {
+  const t = query.trim().toLowerCase()
+  const rows = sheets
+    .filter((s) => s.status === 'จ่ายแล้ว')
+    .flatMap((s) => (s.daily_labor_lines || []).map((l) => ({ ...l, sheet: s, payDate: s.paid_date || l.end_date, paid: l.amount != null ? Number(l.amount) : lineAmount(l) })))
+    .filter((r) => matchesAccountingDateFilter(r.payDate, dateFilter)
+      && (!projectId || r.project_id === projectId)
+      && (!unit || (r.pay_unit || 'day') === unit)
+      && (!t || [r.worker_name, r.position, r.work_detail, r.sheet.title].some((v) => String(v || '').toLowerCase().includes(t))))
+    .sort((a, b) => String(b.payDate).localeCompare(String(a.payDate)) || a.worker_name.localeCompare(b.worker_name, 'th'))
+  return { rows, total: r2(rows.reduce((sum, r) => sum + r.paid, 0)), people: new Set(rows.map((r) => r.worker_name)).size }
 }
