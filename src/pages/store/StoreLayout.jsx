@@ -68,7 +68,7 @@ export default function StoreLayout() {
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      <ModuleTabsBar attached accent="amber" items={flatItems} />
+      <ModuleTabsBar attached items={flatItems} />
 
       {/* Main Page Content */ }
                 < div >

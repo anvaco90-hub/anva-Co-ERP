@@ -50,7 +50,7 @@ function InfoTip({ text }) {
 
 /** KPI card: the whole card is one link or button. */
 function Kpi({ icon: Icon, title, sub, tip, value, tone, note, action, to, onClick }) {
-  const cls = 'group flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition-colors hover:border-[var(--primary)]'
+  const cls = 'group erp-lift flex flex-col rounded-xl border border-slate-200 bg-white p-4 text-left dark:border-slate-800 dark:bg-slate-900'
   const body = (
     <>
       <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100"><Icon className="h-5 w-5 shrink-0 text-[var(--primary)]" /><span>{title}<InfoTip text={tip} /></span></span>
@@ -202,7 +202,7 @@ export default function ExpenseDashboardSection({
   return (
     <section
       id={id}
-      className={standalone ? 'space-y-5' : `${PANEL} space-y-6 p-5 sm:p-6`}
+      className={standalone ? 'space-y-3' : `${PANEL} scroll-mt-32 space-y-4 p-4`}
     >
       {/* Header & Global Controls (แยกแถวหัวข้อ-ปุ่มดำเนินการ และแถบกรองโครงการให้อ่านชัดไม่ถูกบีบ) */}
       <div className={standalone ? 'space-y-4' : 'space-y-4 border-b border-[var(--border)] pb-4'}>
@@ -357,7 +357,7 @@ export default function ExpenseDashboardSection({
           note={data.momChangePct !== null ? (
             <span className={`inline-flex items-center gap-1 font-semibold tabular-nums ${data.momChangePct > 0 ? TONE.alert : TONE.good}`}>
               {data.momChangePct > 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-              {data.momChangePct > 0 ? '+' : ''}{data.momChangePct}% จากเดือนก่อน
+              {data.momChangePct > 0 ? 'เพิ่ม ' : data.momChangePct < 0 ? 'ลด ' : ''}{Math.abs(data.momChangePct)}% จากเดือนก่อน
             </span>
           ) : `รวม VAT ${baht(data.totalGrossExpense)}`}
           action={`${data.expenseCount} เอกสาร`}
@@ -432,7 +432,7 @@ export default function ExpenseDashboardSection({
                         <div className="text-amber-300">รอชำระ: {baht(m.unpaid)}</div>
                       </div>
 
-                      <div className="w-full max-w-[24px] flex flex-col justify-end h-full rounded-t-md overflow-hidden">
+                      <div className="erp-col-grow w-full max-w-[24px] flex flex-col justify-end h-full rounded-t-md overflow-hidden">
                         {m.unpaid > 0 && (
                           <div
                             className="w-full bg-[#E0A84A] transition-all duration-300"

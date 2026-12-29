@@ -24,7 +24,7 @@ export default function AdjustmentDetailModal({ row, project, unitCost, onClose 
         unit="บาท (จำนวนตามหน่วยนับ)"
         amounts={[
           { label: 'ยอดก่อน', value: `${formatIntQty(row.qty_before)} ${unit}` },
-          { label: 'จำนวนปรับ', value: `${diff > 0 ? '+' : '-'}${formatIntQty(Math.abs(diff))} ${unit}` },
+          { label: 'จำนวนปรับ', value: `${diff > 0 ? 'เพิ่ม' : 'ลด'} ${formatIntQty(Math.abs(diff))} ${unit}` },
           { label: 'ยอดหลัง', value: `${formatIntQty(row.qty_after)} ${unit}` },
           { label: 'ราคา/หน่วย', value: baht(unitCost), rule: true },
           { label: 'มูลค่ารวม', value: baht(Math.abs(diff) * unitCost), total: true },

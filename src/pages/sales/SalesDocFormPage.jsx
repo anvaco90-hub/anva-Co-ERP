@@ -595,7 +595,7 @@ export default function SalesDocFormPage({ docType }) {
                 {unreferenced && (
                   <Field id="taxtype" title="ภาษีมูลค่าเพิ่ม (VAT) *">
                     <Select id="taxtype" value={form.taxType} onChange={(e) => set({ taxType: e.target.value })} className={input}>
-                      <option value="vat_excluded">ราคาแยก VAT +7%</option>
+                      <option value="vat_excluded">ราคาแยก VAT 7%</option>
                       <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
                       <option value="vat_exempt">ไม่มี VAT</option>
                     </Select>
@@ -629,7 +629,7 @@ export default function SalesDocFormPage({ docType }) {
                     {Number(form.discountAmount) > 0 && (
                       <div className="flex justify-between text-rose-600 dark:text-rose-400">
                         <span>ส่วนลดทั้งใบ:</span>
-                        <span className="font-sans tabular-nums font-bold">- {baht(form.discountAmount)} บาท</span>
+                        <span className="font-sans tabular-nums font-bold">{baht(form.discountAmount)} บาท</span>
                       </div>
                     )}
                     <div className="flex justify-between font-bold text-slate-800 dark:text-slate-100 border-t border-slate-200 dark:border-slate-700 pt-2">
@@ -639,7 +639,7 @@ export default function SalesDocFormPage({ docType }) {
                     <div className="flex justify-between text-slate-600 dark:text-slate-300">
                       <span>ภาษีมูลค่าเพิ่ม (VAT {form.taxType === 'vat_exempt' ? '0' : `${form.vatRate}`}%{form.taxType === 'vat_included' ? ' รวมในยอด' : ''}):</span>
                       <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">
-                        {form.taxType === 'vat_included' ? '' : '+ '}{baht(unreferencedTotals.vat_amount)} บาท
+                        {baht(unreferencedTotals.vat_amount)} บาท
                       </span>
                     </div>
                     <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
@@ -672,7 +672,7 @@ export default function SalesDocFormPage({ docType }) {
                     </div>
                     <div className="flex justify-between text-slate-600 dark:text-slate-300">
                       <span>ภาษีมูลค่าเพิ่ม (VAT):</span>
-                      <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">+ {baht(receiptAmounts.vat_amount)} บาท</span>
+                      <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">{baht(receiptAmounts.vat_amount)} บาท</span>
                     </div>
                     <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
                       <span>ยอดเงินรวมทั้งสิ้น (Grand Total):</span>

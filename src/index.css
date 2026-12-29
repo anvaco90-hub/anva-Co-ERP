@@ -1,5 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -102,6 +101,35 @@ html.dark, .dark {
   --line-800: 76 84 96;
 }
 
+/* สีประจำโมดูล (กำหนดว่าโมดูลไหนใช้สีไหนที่ src/lib/moduleTheme.js): โทนอัญมณีลดความสด เลี่ยงแดง/ส้ม/เขียวสดที่เป็นสีสถานะ
+   --mod-light ใช้บนพื้นสว่าง, --mod-dark ใช้โหมดกลางคืนและ Sidebar (เข้มเสมอ) */
+[data-module="home"] { --mod-light: #15803D; --mod-dark: #6CCB9F; }
+[data-module="project"] { --mod-light: #4650B5; --mod-dark: #A5AEF2; }
+[data-module="sales"] { --mod-light: #0B6BA3; --mod-dark: #7CC0EA; }
+[data-module="purchasing"] { --mod-light: #0F766E; --mod-dark: #6FCFC5; }
+[data-module="store"] { --mod-light: #8A5A2B; --mod-dark: #D9B48A; }
+[data-module="expense"] { --mod-light: #9D3A6C; --mod-dark: #E5A3C4; }
+[data-module="accounting"] { --mod-light: #7A3FA6; --mod-dark: #CBA6EC; }
+[data-module="hr"] { --mod-light: #5F6B1C; --mod-dark: #C3CC85; }
+[data-module="system"] { --mod-light: #475569; --mod-dark: #AEB8C4; }
+:root, [data-module] {
+  --mod: var(--mod-light, #15803D);
+  --mod-soft: color-mix(in srgb, var(--mod) 9%, var(--surface));
+  --mod-line: color-mix(in srgb, var(--mod) 32%, var(--surface));
+}
+html.dark, html.dark [data-module] {
+  --mod: var(--mod-dark, #6CCB9F);
+  --mod-soft: color-mix(in srgb, var(--mod) 14%, var(--surface));
+}
+/* เมนู Sidebar แต่ละโมดูลใช้สีของตัวเอง */
+aside [data-module] {
+  --sb-accent-text: var(--mod-dark);
+  --sb-accent-icon: var(--mod-dark);
+  --sb-accent-line: var(--mod-dark);
+  --sb-accent-bg: color-mix(in srgb, var(--mod-dark) 15%, transparent);
+  --sb-accent-ring: color-mix(in srgb, var(--mod-dark) 38%, transparent);
+}
+
 /* กระดาษพิมพ์ใช้เส้นบางแบบเดิม */
 @media print {
   :root, html.dark {
@@ -113,7 +141,7 @@ html.dark, .dark {
 }
 
 html {
-  font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Sarabun', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -141,14 +169,24 @@ html.dark body {
   to { opacity: 1; }
 }
 
+@keyframes erp-grow-x { from { transform: scaleX(0); } }
+@keyframes erp-grow-y { from { transform: scaleY(0); } }
+
 @layer components {
   /* เนื้อหาค่อยๆ ปรากฏเมื่อเปลี่ยนโมดูล; opacity อย่างเดียว เพราะ transform บน wrapper ทำให้ modal (position: fixed) วางผิดที่ */
   .erp-page-enter {
     /* backwards, not both: a kept opacity fill makes a stacking context, so the sticky top bar covered every modal */
     animation: erp-fade-in 220ms ease-out backwards;
   }
+  /* ลูกเล่นหน้าแดชบอร์ด: แถบยืดจากซ้าย แท่งกราฟโตจากล่าง การ์ดที่กดได้ยกขึ้นเล็กน้อยเมื่อชี้ (ตัวเลขเงินไม่ขยับ อ่านถูกตั้งแต่แรก) */
+  .erp-bar-grow { transform-origin: left; animation: erp-grow-x 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .erp-col-grow { transform-origin: bottom; animation: erp-grow-y 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .erp-lift { transition: transform 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out; }
+  .erp-lift:hover { transform: translateY(-2px); border-color: var(--mod); box-shadow: 0 10px 20px -14px rgba(6, 38, 27, 0.35); }
   @media (prefers-reduced-motion: reduce) {
-    .erp-page-enter { animation: none; }
+    .erp-page-enter, .erp-bar-grow, .erp-col-grow { animation: none; }
+    .erp-lift { transition: none; }
+    .erp-lift:hover { transform: none; }
   }
   .btn {
     @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm;

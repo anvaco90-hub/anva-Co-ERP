@@ -36,7 +36,7 @@ export default function PurchasingLayout() {
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      <ModuleTabsBar attached accent="emerald" items={items} />
+      <ModuleTabsBar attached items={items} />
 
       {/* Main Page Content */}
       <div>

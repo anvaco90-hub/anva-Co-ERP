@@ -141,7 +141,7 @@ export default function IssueDetailModal({
                       <td className="py-1.5 px-3 text-right tabular-nums font-mono text-slate-600 dark:text-slate-400">
                         {baht(it.unitCost)}
                       </td>
-                      <td className="py-1.5 pl-3 pr-4 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="py-1.5 pl-3 pr-4 text-right tabular-nums whitespace-nowrap font-mono font-bold text-slate-900 dark:text-white">
                         {baht(it.totalCost)} บ.
                       </td>
                     </tr>
@@ -164,14 +164,11 @@ export default function IssueDetailModal({
             {(isReturn || isAdjust) && record.qtyBefore !== undefined && (
               <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/60 p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="font-bold text-slate-700 dark:text-slate-300">
-                  สมการเปลี่ยนแปลงจำนวนสต็อกคงเหลือ:
+                  การเปลี่ยนแปลงจำนวนสต็อกคงเหลือ:
                 </span>
                 <div className="flex items-center gap-2 font-mono text-sm">
                   <span className="font-semibold">
                     ยอดก่อนทำรายการ: <b>{formatIntQty(record.qtyBefore)}</b> {record.items[0]?.unit}
-                  </span>
-                  <span className="font-bold text-slate-400 dark:text-slate-500">
-                    {isReturn ? '+' : '-'}
                   </span>
                   <span
                     className={`font-bold ${
@@ -180,10 +177,9 @@ export default function IssueDetailModal({
                         : 'text-rose-900 dark:text-rose-300'
                     }`}
                   >
-                    {isReturn ? `รับคืน: +${formatIntQty(record.diffQty)}` : `ปรับลด: -${formatIntQty(record.diffQty)}`}{' '}
+                    {isReturn ? `รับคืน: ${formatIntQty(record.diffQty)}` : `ปรับลด: ${formatIntQty(record.diffQty)}`}{' '}
                     {record.items[0]?.unit}
                   </span>
-                  <span className="font-bold text-slate-400 dark:text-slate-500">=</span>
                   <span className="text-slate-900 dark:text-white font-black">
                     ยอดสต็อกคงเหลือสุทธิ: {formatIntQty(record.qtyAfter)} {record.items[0]?.unit}
                   </span>

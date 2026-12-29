@@ -48,15 +48,42 @@ const toLine = (e, empCode) => ({
 
 const addTo = (sum, line) => SUM_KEYS.forEach((k) => { sum[k] = round2(sum[k] + line[k]) })
 
+const personKey = (e) => e.emp_id || `name:${e.emp_name}`
+const SLIP_KEYS = ['base_salary', 'ot_hours', 'ot_amount', 'diligence_bonus', 'commission', 'gross_pay', 'ssf_employee', 'wht_amount', 'dept_report_deduction', 'net_pay']
+
+/** One payslip per person for the run just paid: salary and OT are stored as two entries but belong on one paper. */
+export function runPayslips(payrollHistory = [], { runCode, payDate, empIds = [] }) {
+  const slips = new Map()
+  for (const e of payrollHistory) {
+    if (e.run_code !== runCode || e.pay_date !== payDate || !empIds.includes(e.emp_id)) continue
+    if (e.status === 'cancelled' || e.pay_type === 'bonus') continue
+    const slip = slips.get(e.emp_id)
+    if (!slip) slips.set(e.emp_id, { ...e })
+    else {
+      SLIP_KEYS.forEach((k) => { slip[k] = round2(n(slip[k]) + n(e[k])) })
+      slip.work_days = slip.work_days ?? e.work_days
+      if (slip.pay_type !== e.pay_type) slip.pay_type = 'salary_ot'
+    }
+  }
+  return [...slips.values()].sort((a, b) => String(a.emp_name).localeCompare(String(b.emp_name), 'th'))
+}
+
+/** People paid in these entries, for a picker: [{ key, name }]. */
+export function payrollPeople(entries = []) {
+  return [...new Map(entries.map((e) => [personKey(e), e.emp_name || '-']))]
+    .map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name, 'th'))
+}
+
 /**
  * Payroll register lines and their totals. by: 'entry' = one line per payment, 'employee' = one line per person.
+ * person = personKey of the only one to list, '' = everyone.
  * People are matched by emp_id; payroll of a deleted employee has none and is matched by name.
  */
-export function buildPayrollReport(entries = [], { by = 'entry', department = '', employees = [] } = {}) {
+export function buildPayrollReport(entries = [], { by = 'entry', department = '', person = '', employees = [] } = {}) {
   const empCode = new Map(employees.map((e) => [e.id, e.emp_code]))
   const lines = entries
-    .filter((e) => !department || e.department === department)
-    .map((e) => ({ ...toLine(e, empCode), person: e.emp_id || `name:${e.emp_name}` }))
+    .filter((e) => (!department || e.department === department) && (!person || personKey(e) === person))
+    .map((e) => ({ ...toLine(e, empCode), person: personKey(e) }))
   const totals = Object.fromEntries(SUM_KEYS.map((k) => [k, 0]))
   lines.forEach((l) => addTo(totals, l))
 

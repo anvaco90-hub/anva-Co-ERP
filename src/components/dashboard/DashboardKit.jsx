@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { baht } from '../../lib/projects'
+import FilterSelect from '../common/FilterSelect'
 
 // Dashboard palette: forest green for the main story, coral only for money that needs action.
 export const TONE = {
@@ -9,7 +10,8 @@ export const TONE = {
   alert: 'text-[#B93A12] dark:text-[#FF9B7D]',
 }
 
-export const PANEL = 'rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(6,38,27,0.04),0_10px_28px_-16px_rgba(6,38,27,0.14)]'
+// same card as PageHeader and the list pages
+export const PANEL = 'rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900'
 
 /** Headline figure: satang and unit stay small so the baht part reads first. */
 export function Money({ value, size = 'text-3xl', tone = 'plain', className = '' }) {
@@ -22,20 +24,50 @@ export function Money({ value, size = 'text-3xl', tone = 'plain', className = ''
   )
 }
 
+/** Section title inside a PANEL: same icon, title and one-line subtitle as PageHeader. */
+export function SectionHead({ icon: Icon, title, subtitle, actions = null }) {
+  return (
+    <div className="flex flex-col gap-2 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--mod-soft)] text-[color:var(--mod)] ring-1 ring-inset ring-[color:var(--mod-line)]"><Icon className="h-5 w-5" /></span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold leading-tight text-slate-900 dark:text-slate-100">{title}</h2>
+          {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+        </div>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{actions}</div>}
+    </div>
+  )
+}
+
+/** How many rows a dashboard list shows: '5' | '10' | '20' | 'all'. */
+export function RowLimit({ value, onChange }) {
+  return (
+    <FilterSelect
+      className="w-full sm:w-44"
+      buttonClassName="erp-field !h-9 !py-1"
+      ariaLabel="จำนวนรายการที่แสดง"
+      value={value}
+      onChange={onChange}
+      options={[...['5', '10', '20'].map((n) => ({ value: n, label: `แสดง ${n} รายการ` })), { value: 'all', label: 'แสดงทั้งหมด' }]}
+    />
+  )
+}
+
 /** Card: title and note, headline figure, detail, then one link at the bottom. */
 export function StatPanel({ icon: Icon, title, note, value, tone, size, to, href, linkLabel, children, className = '' }) {
-  const linkCls = 'group mt-5 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-[var(--primary-hover)] hover:underline'
+  const linkCls = 'group mt-3 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-[var(--primary-hover)] hover:underline'
   const linkBody = <>{linkLabel}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></>
   return (
-    <section className={`${PANEL} flex flex-col p-6 ${className}`}>
+    <section className={`${PANEL} erp-lift flex flex-col p-4 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
           <Icon className="h-5 w-5 shrink-0 text-[var(--primary)]" />{title}
         </h2>
         {note && <span className="shrink-0 text-sm text-[var(--text-muted)]">{note}</span>}
       </div>
-      <div className="mt-4"><Money value={value} tone={tone} size={size} /></div>
-      <div className="mt-5 flex-1">{children}</div>
+      <div className="mt-3"><Money value={value} tone={tone} size={size} /></div>
+      <div className="mt-4 flex-1">{children}</div>
       {to && <Link to={to} className={linkCls}>{linkBody}</Link>}
       {href && <a href={href} className={linkCls}>{linkBody}</a>}
     </section>
@@ -47,8 +79,10 @@ export function SplitBar({ parts }) {
   const total = parts.reduce((s, p) => s + Math.max(p.value, 0), 0)
   return (
     <div>
-      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
+      <div className="h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
+        <div className="erp-bar-grow flex h-full gap-0.5">
         {total > 0 && parts.map((p) => p.value > 0 && <div key={p.label} className={p.color} style={{ width: `${(p.value / total) * 100}%` }} />)}
+        </div>
       </div>
       <dl className="mt-3 space-y-2 text-sm">
         {parts.map((p) => (
@@ -65,8 +99,8 @@ export function SplitBar({ parts }) {
 /** Titled card around a SplitBar, for breakdowns that have no single headline figure. */
 export function SummaryPanel({ icon: Icon, title, footer, children }) {
   return (
-    <section className={`${PANEL} flex flex-col p-6`}>
-      <h2 className="mb-5 flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"><Icon className="h-5 w-5 shrink-0 text-[var(--primary)]" />{title}</h2>
+    <section className={`${PANEL} flex flex-col p-4`}>
+      <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"><Icon className="h-5 w-5 shrink-0 text-[var(--primary)]" />{title}</h2>
       <div className="flex-1">{children}</div>
       {footer && <div className="mt-4 flex justify-between gap-3 border-t border-[var(--border)] pt-3 text-sm text-[var(--text-muted)]">{footer}</div>}
     </section>

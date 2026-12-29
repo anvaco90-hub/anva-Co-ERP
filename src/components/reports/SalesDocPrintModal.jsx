@@ -185,7 +185,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
 
             <div className="ml-auto w-1/2 space-y-1.5 rounded border border-neutral-300 p-3">
               {(!doc.quotation_id || (!isMultiInstallment && Number(q?.discount_amount || 0) > 0)) && Number(doc.discount_amount || q?.discount_amount || 0) > 0 && (
-                <Row label="ส่วนลดท้ายบิล" value={`- ${baht(doc.discount_amount || q?.discount_amount)}`} />
+                <Row label="ส่วนลดท้ายบิล" value={baht(doc.discount_amount || q?.discount_amount)} />
               )}
               <Row label="มูลค่าก่อน VAT" value={baht(doc.subtotal)} />
               <Row label="ภาษีมูลค่าเพิ่ม" value={baht(doc.vat_amount)} />

@@ -11,9 +11,13 @@ import { baht, STATUS_LABELS } from '../lib/projects'
 import { isCancelledStatus } from '../lib/projectFinancials'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
 import { ROLE_LABELS } from '../lib/roles'
+import { moduleOf } from '../lib/moduleTheme'
 import LowStockAlert from '../components/LowStockAlert'
 import ExpenseDashboardSection from '../components/dashboard/ExpenseDashboardSection'
-import { Money, PANEL, SplitBar, StatPanel, TONE } from '../components/dashboard/DashboardKit'
+import { Money, PANEL, RowLimit, SectionHead, SplitBar, StatPanel, TONE } from '../components/dashboard/DashboardKit'
+import Button from '../components/common/Button'
+import PageHeader from '../components/common/PageHeader'
+import StatusTabs from '../components/common/StatusTabs'
 import {
   computeDashboardPaymentMetrics,
   dashboardCostRows,
@@ -54,6 +58,11 @@ import {
   BookOpen,
   Search,
   X,
+  Sun,
+  CloudSun,
+  Moon,
+  TrendingUp,
+  TrendingDown,
 } from 'lucide-react'
 import FilterSelect from '../components/common/FilterSelect'
 import StatusBadge from '../components/common/StatusBadge'
@@ -802,72 +811,26 @@ export default function Dashboard() {
     : periodPreset === 'custom' ? 'ช่วงที่กำหนดเอง'
       : periodPresets.find((p) => p.id === periodPreset)?.title || ''
 
+  const hour = new Date().getHours()
+  const [GreetIcon, greeting] = hour >= 5 && hour < 12 ? [Sun, 'สวัสดีตอนเช้า'] : hour >= 12 && hour < 17 ? [CloudSun, 'สวัสดีตอนบ่าย'] : [Moon, 'สวัสดีตอนเย็น']
+  const isLoss = netCashMargin < 0
+  const netCash = totalCollected - totalRefunded - totalPaymentsExecuted
+  const resultScale = Math.max(totalRevenueDoc, totalExpenseDoc, 1)
+
   return (
-    <div className="space-y-6 pb-14 font-sans text-slate-900 leading-normal dark:text-slate-100">
+    <div className="space-y-3 pb-10 font-sans text-slate-900 leading-normal dark:text-slate-100">
       {/* ------------------------------------------------------------------------ */}
-      {/* 1. Hero: ผลประกอบการของช่วงที่เลือก (ตัวเลขหลักของหน้า)                     */}
+      {/* 1. หัวหน้าเพจมาตรฐาน                                                        */}
       {/* ------------------------------------------------------------------------ */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#06261B] bg-[radial-gradient(90%_120%_at_100%_0%,#0E4A35_0%,#07382A_38%,#06261B_75%)] p-6 text-[#F5F4EC] shadow-[0_24px_48px_-28px_rgba(6,38,27,0.7)] sm:p-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold">สวัสดีคุณ {profile?.full_name || 'ผู้ใช้งาน'}</h1>
-            <p className="mt-1 text-sm text-[#A9C4B6]">{[company.name, ROLE_LABELS[profile?.role] || profile?.role].filter(Boolean).join(' · ')}</p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleDemoMode}
-              className={`h-10 rounded-lg border px-4 text-sm font-semibold transition-colors ${isDemoMode
-                ? 'border-[#FF7049] bg-[#FF7049] text-[#2A0E05] hover:bg-[#FF8565]'
-                : 'border-[#2B5F4B] text-[#F5F4EC] hover:bg-[#0E4A35]'}`}
-              title="สลับระหว่างข้อมูลจำลองกับข้อมูลจริงจากระบบ"
-            >
-              {isDemoMode ? 'ดูข้อมูลจริง' : 'ดูข้อมูลจำลอง'}
-            </button>
-            <button
-              type="button"
-              onClick={fetchDashboardData}
-              disabled={loading}
-              className="flex h-10 items-center gap-2 rounded-lg border border-[#2B5F4B] px-4 text-sm font-semibold transition-colors hover:bg-[#0E4A35] disabled:opacity-60"
-              title={`อัปเดตล่าสุด ${lastRefreshed.toLocaleTimeString('th-TH')} น.`}
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              {loading ? 'กำลังโหลด' : 'รีเฟรช'}
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1.3fr_1fr] lg:items-end">
-          <div className="min-w-0">
-            <p className="text-base text-[#A9C4B6]">{netCashMargin >= 0 ? 'กำไรตามเอกสาร' : 'ขาดทุนตามเอกสาร'} · {periodLabel}</p>
-            <div className="mt-3">
-              <Money value={netCashMargin} tone="hero" size="text-4xl sm:text-5xl xl:text-6xl" className={netCashMargin >= 0 ? 'text-[#F5F4EC]' : 'text-[#FF9B7D]'} />
-            </div>
-            <p className="mt-4 text-sm text-[#A9C4B6]">
-              คิดเป็น <span className="font-semibold text-[#8FD4B1]">{netMarginPct}%</span> ของรายได้ · เงินสดสุทธิรับจริง <span className="font-semibold tabular-nums text-[#F5F4EC]">{baht(totalCollected - totalRefunded - totalPaymentsExecuted)} บาท</span>
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#1D4D3A] bg-[#052016] p-5">
-            <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-[#0E4A35]">
-              <div className="bg-[#8FD4B1]" style={{ width: `${(totalRevenueDoc / (totalRevenueDoc + totalExpenseDoc || 1)) * 100}%` }} />
-              <div className="bg-[#FF7049]" style={{ width: `${(totalExpenseDoc / (totalRevenueDoc + totalExpenseDoc || 1)) * 100}%` }} />
-            </div>
-            <dl className="mt-4 space-y-3">
-              {[
-                ['รายได้', `${filteredRevenue.length} เอกสาร`, totalRevenueDoc, 'bg-[#8FD4B1]'],
-                ['ต้นทุนและค่าใช้จ่าย', `${filteredCosts.length} เอกสาร`, totalExpenseDoc, 'bg-[#FF7049]'],
-              ].map(([label, count, value, dot]) => (
-                <div key={label} className="flex items-baseline justify-between gap-3">
-                  <dt className="flex items-center gap-2 text-sm text-[#A9C4B6]"><span className={`h-2.5 w-2.5 rounded-full ${dot}`} />{label} <span className="text-[#7FA091]">({count})</span></dt>
-                  <dd className="text-lg font-semibold tabular-nums">{baht(value)}</dd>
-                </div>
-              ))}
-            </dl>
-            <a href="#monthly-trend" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#8FD4B1] hover:underline">ดูแนวโน้มรายเดือน<ArrowRight className="h-4 w-4" /></a>
-          </div>
-        </div>
-      </section>
+      <PageHeader
+        icon={GreetIcon}
+        title={`${greeting} คุณ ${profile?.full_name || 'ผู้ใช้งาน'}`}
+        subtitle={[company.name, ROLE_LABELS[profile?.role] || profile?.role, `อัปเดตล่าสุด ${lastRefreshed.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`].filter(Boolean).join(' · ')}
+        actions={<>
+          <Button size="sm" variant="secondary" tooltip="สลับระหว่างข้อมูลจำลองกับข้อมูลจริงจากระบบ" onClick={toggleDemoMode}>{isDemoMode ? 'ดูข้อมูลจริง' : 'ดูข้อมูลจำลอง'}</Button>
+          <Button size="sm" variant="secondary" disabled={loading} icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />} onClick={fetchDashboardData}>{loading ? 'กำลังโหลด' : 'รีเฟรช'}</Button>
+        </>}
+      />
 
       <LoadError error={loadError} onRetry={fetchDashboardData} loading={loading} />
 
@@ -883,55 +846,80 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 2. ตัวกรองช่วงเวลา (ติดขอบบนเมื่อเลื่อน)                                     */}
       {/* ------------------------------------------------------------------------ */}
-      <div className={`${PANEL} z-30 p-3 md:sticky md:top-0`}>
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--surface-2)] p-1" role="group" aria-label="ช่วงเวลา">
-            {[{ id: 'all', label: 'ทั้งหมด' }, ...periodPresets].map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={periodPreset === preset.id}
-                onClick={() => handlePresetChange(preset.id)}
-                className={`h-8 rounded-lg px-3 text-sm font-semibold transition-colors ${periodPreset === preset.id
-                  ? 'bg-[#07382A] text-[#F5F4EC] dark:bg-[#8FD4B1] dark:text-[#06261B]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'}`}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:w-[46rem]">
-            <FilterSelect
-              value={filterYear}
-              ariaLabel="เลือกปี"
-              onChange={(v) => { setFilterYear(v); setPeriodPreset('custom') }}
-              options={[{ value: 'all', label: 'ทุกปี' }, ...getAvailableAccountingYears(refYear).map((y) => ({ value: String(y), label: `พ.ศ. ${y + 543}${y === refYear ? ' (ปัจจุบัน)' : ''}` }))]}
-            />
-            <FilterSelect
-              value={filterMonth}
-              ariaLabel="เลือกเดือน"
-              onChange={(v) => { setFilterMonth(v); setPeriodPreset('custom') }}
-              options={[{ value: 'all', label: 'ทุกเดือน' }, ...THAI_MONTHS.map((m, idx) => ({ value: String(idx + 1), label: m }))]}
-            />
-            <input type="date" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่" className="erp-field dark:[color-scheme:dark]" value={customStartDate} onChange={(e) => { setCustomStartDate(e.target.value); setPeriodPreset('custom') }} />
-            <input type="date" aria-label="ถึงวันที่" title="ถึงวันที่" className="erp-field dark:[color-scheme:dark]" value={customEndDate} onChange={(e) => { setCustomEndDate(e.target.value); setPeriodPreset('custom') }} />
-          </div>
+      <div className={`${PANEL} z-30 flex flex-wrap items-center gap-2 p-2 md:sticky`} style={{ top: 'var(--erp-nav-h, 0px)' }}>
+        <StatusTabs
+          ariaLabel="ช่วงเวลา"
+          value={periodPreset}
+          onChange={handlePresetChange}
+          items={[{ id: 'all', label: 'ทั้งหมด' }, ...periodPresets].map((p) => ({ key: p.id, label: p.label }))}
+        />
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[10rem_10rem_9rem_9rem] xl:ml-auto">
+          <FilterSelect
+            buttonClassName="erp-field !h-9 !py-1"
+            value={filterYear}
+            ariaLabel="เลือกปี"
+            onChange={(v) => { setFilterYear(v); setPeriodPreset('custom') }}
+            options={[{ value: 'all', label: 'ทุกปี' }, ...getAvailableAccountingYears(refYear).map((y) => ({ value: String(y), label: `พ.ศ. ${y + 543}` }))]}
+          />
+          <FilterSelect
+            buttonClassName="erp-field !h-9 !py-1"
+            value={filterMonth}
+            ariaLabel="เลือกเดือน"
+            onChange={(v) => { setFilterMonth(v); setPeriodPreset('custom') }}
+            options={[{ value: 'all', label: 'ทุกเดือน' }, ...THAI_MONTHS.map((m, idx) => ({ value: String(idx + 1), label: m }))]}
+          />
+          <input type="date" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่" className="erp-field !h-9 !px-2 dark:[color-scheme:dark]" value={customStartDate} onChange={(e) => { setCustomStartDate(e.target.value); setPeriodPreset('custom') }} />
+          <input type="date" aria-label="ถึงวันที่" title="ถึงวันที่" className="erp-field !h-9 !px-2 dark:[color-scheme:dark]" value={customEndDate} onChange={(e) => { setCustomEndDate(e.target.value); setPeriodPreset('custom') }} />
         </div>
       </div>
 
       {/* ------------------------------------------------------------------------ */}
+      {/* 2.5 ผลประกอบการของช่วงที่เลือก: บอกกำไร/ขาดทุนเป็นคำ ไม่ใช้เครื่องหมายลบ            */}
+      {/* ------------------------------------------------------------------------ */}
+      <section aria-label="ผลประกอบการ" className={`${PANEL} relative grid gap-4 overflow-hidden p-4 pl-5 lg:grid-cols-[1fr_1.2fr] lg:items-center lg:gap-8 ${loading ? 'opacity-60' : ''}`}>
+        <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${isLoss ? 'bg-[#FF7049]' : 'bg-[#2E8B62]'}`} />
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            {isLoss ? <TrendingDown className={`h-5 w-5 ${TONE.alert}`} /> : <TrendingUp className={`h-5 w-5 ${TONE.good}`} />}
+            {isLoss ? 'ขาดทุนตามเอกสาร' : netCashMargin > 0 ? 'กำไรตามเอกสาร' : 'รายได้เท่ากับต้นทุนตามเอกสาร'} · {periodLabel}
+          </p>
+          <div className="mt-2"><Money value={Math.abs(netCashMargin)} tone={isLoss ? 'alert' : 'good'} size="text-3xl sm:text-4xl" /></div>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            {totalRevenueDoc > 0 && <>{isLoss ? 'ขาดทุน' : 'กำไร'}คิดเป็น {Math.abs(Number(netMarginPct)).toFixed(1)}% ของรายได้ · </>}
+            {Math.abs(netCash) < 0.005 ? 'เงินสดรับเข้าและจ่ายออกเท่ากัน' : <>{netCash < 0 ? 'เงินสดจ่ายออกมากกว่ารับเข้า' : 'เงินสดรับเข้ามากกว่าจ่ายออก'} <b className={`tabular-nums ${TONE.plain}`}>{baht(Math.abs(netCash))}</b> บาท</>}
+          </p>
+        </div>
+        <div className="space-y-3">
+          {[
+            ['รายได้', filteredRevenue.length, totalRevenueDoc, 'bg-[#2E8B62]'],
+            ['ต้นทุนและค่าใช้จ่าย', filteredCosts.length, totalExpenseDoc, 'bg-[#FF7049]'],
+          ].map(([label, count, value, color]) => (
+            <div key={label}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="text-slate-700 dark:text-slate-300">{label} <span className="text-xs text-[var(--text-muted)]">{count} เอกสาร</span></span>
+                <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(value)}</span>
+              </div>
+              <div className="mt-1 h-3 overflow-hidden rounded-full bg-[var(--surface-2)]">
+                <div className={`erp-bar-grow h-full rounded-full transition-[width] duration-500 ${color}`} style={{ width: `${Math.max(value / resultScale, 0) * 100}%` }} />
+              </div>
+            </div>
+          ))}
+          <a href="#monthly-trend" className="group inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--primary-hover)] hover:underline">ดูแนวโน้มรายเดือน<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></a>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------------------ */}
       {/* 3. เงินที่ต้องตาม (ใหญ่) แล้วตามด้วยเงินเข้า เงินออก และสินค้าขายดี              */}
       {/* ------------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-6">
-        <StatPanel className="lg:col-span-3" icon={Clock} title="ลูกหนี้ค้างรับ" note={`${arInvoicesCount} บิล`} value={totalArRemaining} size="text-3xl sm:text-4xl" to="/accounting/ar-aging" linkLabel="ดูอายุลูกหนี้">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-6">
+        <StatPanel className="lg:col-span-3" icon={Clock} title="ลูกหนี้ค้างรับ" note={`${arInvoicesCount} บิล`} value={totalArRemaining} size="text-2xl sm:text-3xl" to="/accounting/ar-aging" linkLabel="ดูอายุลูกหนี้">
           <SplitBar parts={[
             { label: 'ยังไม่ถึงกำหนด', value: arAging.current, text: `${baht(arAging.current)} บาท`, color: 'bg-[#2E8B62]' },
             { label: 'เกินกำหนด ต้องติดตาม', value: totalArRemaining - arAging.current, text: `${baht(totalArRemaining - arAging.current)} บาท`, color: 'bg-[#FF7049]', tone: totalArRemaining - arAging.current > 0 ? 'alert' : 'plain' },
           ]} />
         </StatPanel>
 
-        <StatPanel className="lg:col-span-3" icon={AlertCircle} title="เจ้าหนี้ค้างจ่าย" note={`${apCount} บิล`} value={totalApRemaining} size="text-3xl sm:text-4xl" to="/accounting/ap-aging" linkLabel="ดูกำหนดจ่ายเจ้าหนี้">
+        <StatPanel className="lg:col-span-3" icon={AlertCircle} title="เจ้าหนี้ค้างจ่าย" note={`${apCount} บิล`} value={totalApRemaining} size="text-2xl sm:text-3xl" to="/accounting/ap-aging" linkLabel="ดูกำหนดจ่ายเจ้าหนี้">
           <SplitBar parts={[
             { label: 'ยังไม่ครบกำหนด', value: Math.max(apCount - apUrgentCount - apWarningCount, 0), text: `${Math.max(apCount - apUrgentCount - apWarningCount, 0)} บิล`, color: 'bg-[#2E8B62]' },
             { label: 'ครบกำหนดใน 7 วัน', value: apWarningCount, text: `${apWarningCount} บิล`, color: 'bg-[#E0A84A]' },
@@ -941,7 +929,7 @@ export default function Dashboard() {
 
         <StatPanel className="lg:col-span-2" icon={CheckCircle2} title="เก็บเงินได้แล้ว" note={`${collectionRate}%`} value={totalCollected} tone="good" size="text-2xl sm:text-3xl">
           <div className="h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
-            <div className="h-full rounded-full bg-[#2E8B62]" style={{ width: `${Math.min(Number(collectionRate), 100)}%` }} />
+            <div className="erp-bar-grow h-full rounded-full bg-[#2E8B62]" style={{ width: `${Math.min(Number(collectionRate), 100)}%` }} />
           </div>
           <p className="mt-2 text-sm text-[var(--text-muted)]">จากยอดเรียกเก็บ {baht(totalInvoiced)} บาท</p>
           <dl className="mt-4 space-y-2 text-sm">
@@ -972,7 +960,7 @@ export default function Dashboard() {
                     <span className="line-clamp-1 min-w-0" title={p.name}>{p.name}</span>
                     <span className="shrink-0 font-semibold tabular-nums">{baht(p.totalAmount)}</span>
                   </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]"><div className="h-full rounded-full bg-[#2E8B62]" style={{ width: `${Math.min(Number(p.percent), 100)}%` }} /></div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]"><div className="erp-bar-grow h-full rounded-full bg-[#2E8B62]" style={{ width: `${Math.min(Number(p.percent), 100)}%` }} /></div>
                 </li>
               ))}
             </ol>
@@ -983,16 +971,16 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 4. ภาพรวมแต่ละฝ่าย (กดเพื่อเข้าโมดูล)                                         */}
       {/* ------------------------------------------------------------------------ */}
-      <nav aria-label="ภาพรวมแต่ละฝ่าย" className={`${PANEL} grid grid-cols-1 divide-y divide-[var(--border)] overflow-hidden sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x`}>
+      <nav aria-label="ภาพรวมแต่ละฝ่าย" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { to: '/purchasing', icon: ShoppingCart, name: 'จัดซื้อ', value: purchasingStats.totalAmount, unit: 'มูลค่าใบสั่งซื้อ', note: `${purchasingStats.count} ใบ · รอส่งมอบ ${purchasingStats.openCount} ใบ` },
           { to: '/store', icon: Boxes, name: 'คลังสินค้า', value: storeStats.totalInventoryValue, unit: 'มูลค่าสต็อก', note: `${storeStats.itemCount} รายการ · ใกล้หมด ${storeStats.lowStockCount}`, alert: storeStats.lowStockCount > 0 },
           { to: '/projects', icon: Briefcase, name: 'โครงการ', value: projectStats.totalContract, unit: 'มูลค่าสัญญา', note: `กำลังดำเนินงาน ${projectStats.activeCount} จาก ${projectStats.totalCount}` },
           { to: '/accounting/journals', icon: BookOpen, name: 'บัญชี', value: totalRevenueDoc, unit: 'รายได้ตามเอกสาร', note: 'สมุดรายวันและภาษี' },
         ].map(({ to, icon: Icon, name, value, unit, note, alert }) => (
-          <Link key={to} to={to} className="group p-5 transition-colors hover:bg-[var(--surface-2)]">
+          <Link key={to} to={to} data-module={moduleOf(to)} className={`${PANEL} erp-lift group p-4`}>
             <span className="flex items-center justify-between text-sm font-semibold">
-              <span className="flex items-center gap-2"><Icon className="h-5 w-5 text-[var(--primary)]" />{name}</span>
+              <span className="flex items-center gap-2"><Icon className="h-5 w-5 text-[color:var(--mod)]" />{name}</span>
               <ArrowRight className="h-4 w-4 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
             </span>
             <span className="mt-3 block"><Money value={value} size="text-xl" /></span>
@@ -1005,68 +993,24 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 5. Section 1: ยอดขายตามสินค้าและบริการ (Sales by Product / Project Table)  */}
       {/* ------------------------------------------------------------------------ */}
-      <div id="sales-by-product" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_10px_28px_-16px_rgba(6,38,27,0.14)] scroll-mt-6 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-hover)]">
-              <Package className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-                ยอดขายตามสินค้าและบริการ
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                วิเคราะห์สัดส่วนรายได้และปริมาณการขายแยกตามประเภทสินค้า วัสดุอุปกรณ์ และงานบริการ
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-center shrink-0">
-            {/* Toggle between Product View vs Project View */}
-            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-sm font-bold shrink-0">
-              <button
-                type="button"
-                onClick={() => setProductViewTab('products')}
-                className={`rounded-lg px-3 py-1.5 transition cursor-pointer ${productViewTab === 'products'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                  }`}
-              >
-                แยกตามสินค้า / วัสดุ ({salesByProduct.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setProductViewTab('projects')}
-                className={`rounded-lg px-3 py-1.5 transition cursor-pointer ${productViewTab === 'projects'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                  }`}
-              >
-                แยกตามโครงการ ({salesByProject.length})
-              </button>
-            </div>
-
-            {/* ปุ่มย่อ / ขยาย ตาราง */}
-            <button
-              type="button"
-              onClick={() => setSalesCollapsed(!salesCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
-              title={salesCollapsed ? 'ขยายตาราง' : 'ย่อตาราง'}
-            >
-              {salesCollapsed ? (
-                <>
-                  <ChevronDown className="h-3.5 w-3.5 text-amber-600" />
-                  <span>ขยายตาราง</span>
-                </>
-              ) : (
-                <>
-                  <ChevronUp className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                  <span>ย่อตาราง</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+      <div id="sales-by-product" className={`${PANEL} scroll-mt-32 space-y-3 p-4`}>
+        <SectionHead
+          icon={Package}
+          title="ยอดขายตามสินค้าและบริการ"
+          subtitle="ดูว่าสินค้าหรือโครงการไหนทำรายได้มากที่สุด"
+          actions={<>
+            <StatusTabs
+              ariaLabel="แยกยอดขายตาม"
+              value={productViewTab}
+              onChange={setProductViewTab}
+              items={[
+                { key: 'products', label: 'ตามสินค้า', count: salesByProduct.length },
+                { key: 'projects', label: 'ตามโครงการ', count: salesByProject.length },
+              ]}
+            />
+            <Button size="sm" variant="secondary" icon={salesCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />} onClick={() => setSalesCollapsed(!salesCollapsed)}>{salesCollapsed ? 'ขยายตาราง' : 'ย่อตาราง'}</Button>
+          </>}
+        />
 
         {/* แผงควบคุม ค้นหา และ เลือกจำนวนบรรทัดที่ต้องการให้แสดง (Search & Row Limit Bar) */}
         {!salesCollapsed && (
@@ -1094,28 +1038,7 @@ export default function Dashboard() {
             </div>
 
             {/* Row Limit Selector (เลือกจำนวนบรรทัดที่ต้องการแสดง) */}
-            <div className="flex flex-wrap items-center gap-1.5 text-sm sm:shrink-0 self-end sm:self-center">
-              <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs">แสดง:</span>
-              {[
-                { id: '5', label: '5 บรรทัด' },
-                { id: '10', label: '10 บรรทัด' },
-                { id: '20', label: '20 บรรทัด' },
-                { id: 'all', label: 'ทั้งหมด' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setSalesLimit(opt.id)}
-                  className={`rounded-lg px-2.5 py-1 text-sm font-semibold transition cursor-pointer ${
-                    salesLimit === opt.id
-                      ? 'bg-[var(--primary)] text-white shadow-2xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <RowLimit value={salesLimit} onChange={setSalesLimit} />
           </div>
         )}
 
@@ -1253,26 +1176,12 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 6. Section 2: รายได้และค่าใช้จ่ายตามเอกสาร (Revenue & Expenses by Doc) - อยู่เดี่ยวเต็มความกว้าง */}
       {/* ------------------------------------------------------------------------ */}
-      <div id="monthly-trend" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_10px_28px_-16px_rgba(6,38,27,0.14)] space-y-6 scroll-mt-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-hover)]">
-              <BarChart3 className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                รายได้และค่าใช้จ่ายรายเดือน
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                เปรียบเทียบผลประกอบการกระแสเงินสดและสัดส่วนต้นทุนจากเอกสารจริงตลอด 12 เดือน
-              </p>
-            </div>
-          </div>
-
-          <div className="text-sm font-bold text-slate-600 dark:text-slate-300 shrink-0">
-            ประจำปี พ.ศ. {monthlyTrend.targetYear + 543} ({monthlyTrend.targetYear})
-          </div>
-        </div>
+      <div id="monthly-trend" className={`${PANEL} scroll-mt-32 space-y-3 p-4`}>
+        <SectionHead
+          icon={BarChart3}
+          title="รายได้และค่าใช้จ่ายรายเดือน"
+          subtitle={`ตามเอกสารจริง 12 เดือน ปี พ.ศ. ${monthlyTrend.targetYear + 543} ชี้ที่แท่งเพื่อดูยอด`}
+        />
 
         {/* Visual SVG Bar Chart for 12 Months (เปรียบเทียบ รายได้ vs ค้างรับ vs ค่าใช้จ่าย) - กราฟเต็มจอ สบายตา */}
         <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-4">
@@ -1319,21 +1228,21 @@ export default function Dashboard() {
                   <div className="w-full flex items-end justify-center gap-0.5 sm:gap-1.5 h-44">
                     {/* Revenue Bar */}
                     <div
-                      className="flex-1 max-w-[16px] bg-[#07382A] dark:bg-[#3BB273] rounded-t transition-all duration-300 hover:brightness-110"
+                      className="erp-col-grow flex-1 max-w-[16px] bg-[#07382A] dark:bg-[#3BB273] rounded-t transition-all duration-300 hover:brightness-110"
                       style={{ height: `${Math.max(revHeight, 2)}%` }}
                       title={`รายได้: ${baht(m.revenue)} บ.`}
                     />
                     {/* Receivable Bar */}
                     {showReceivablesInChart && (
                       <div
-                        className="flex-1 max-w-[16px] bg-[#8FD4B1] rounded-t transition-all duration-300 hover:brightness-110"
+                        className="erp-col-grow flex-1 max-w-[16px] bg-[#8FD4B1] rounded-t transition-all duration-300 hover:brightness-110"
                         style={{ height: `${Math.max(recHeight, 2)}%` }}
                         title={`ยอดค้างรับ: ${baht(m.receivable)} บ.`}
                       />
                     )}
                     {/* Expense Bar */}
                     <div
-                      className="flex-1 max-w-[16px] bg-[#FF7049] rounded-t transition-all duration-300 hover:brightness-110"
+                      className="erp-col-grow flex-1 max-w-[16px] bg-[#FF7049] rounded-t transition-all duration-300 hover:brightness-110"
                       style={{ height: `${Math.max(expHeight, 2)}%` }}
                       title={`ต้นทุนและค่าใช้จ่าย: ${baht(m.expense)} บ.`}
                     />
@@ -1365,99 +1274,32 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 7. เอกสารล่าสุดในระบบ (Cross-Department Recent Documents Trace - อยู่เดี่ยวเต็มความกว้าง) */}
       {/* ------------------------------------------------------------------------ */}
-      <div id="recent-documents" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_10px_28px_-16px_rgba(6,38,27,0.14)] space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-hover)]">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                เอกสารล่าสุด
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                ติดตามการเคลื่อนไหวของเอกสารข้ามฝ่าย (ใบแจ้งหนี้, ใบสำคัญจ่าย, ใบสั่งซื้อ, เจ้าหนี้การค้า)
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              {recentDocuments.length} รายการ
-            </span>
-
-            {/* ปุ่มย่อ / ขยาย รายการเอกสาร */}
-            <button
-              type="button"
-              onClick={() => setRecentDocCollapsed(!recentDocCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
-              title={recentDocCollapsed ? 'ขยายรายการ' : 'ย่อรายการ'}
-            >
-              {recentDocCollapsed ? (
-                <>
-                  <ChevronDown className="h-3.5 w-3.5 text-sky-600" />
-                  <span>ขยายรายการ</span>
-                </>
-              ) : (
-                <>
-                  <ChevronUp className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                  <span>ย่อรายการ</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+      <div id="recent-documents" className={`${PANEL} scroll-mt-32 space-y-3 p-4`}>
+        <SectionHead
+          icon={FileText}
+          title="เอกสารล่าสุด"
+          subtitle="ใบแจ้งหนี้ ค่าใช้จ่าย ใบสั่งซื้อ และเจ้าหนี้ ที่เพิ่งเคลื่อนไหว"
+          actions={<>
+            <span className="text-sm text-[var(--text-muted)]">{recentDocuments.length} รายการ</span>
+            <Button size="sm" variant="secondary" icon={recentDocCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />} onClick={() => setRecentDocCollapsed(!recentDocCollapsed)}>{recentDocCollapsed ? 'ขยายรายการ' : 'ย่อรายการ'}</Button>
+          </>}
+        />
 
         {/* Search Bar, Row Limit, & Subtabs for Documents Feed (ตัวกรอง, ค้นหา, และเลือกจำนวนบรรทัด) */}
         {!recentDocCollapsed && (
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            {/* Subtabs for Documents Feed */}
-            <div className="flex items-center gap-1.5 text-sm font-bold flex-wrap">
-              <button
-                type="button"
-                onClick={() => setRecentDocTab('all')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'all' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
-              >
-                ทั้งหมด
-              </button>
-              <button
-                type="button"
-                onClick={() => setRecentDocTab('revenue')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'revenue' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'}`}
-              >
-                รายได้ (INV)
-              </button>
-              <button
-                type="button"
-                onClick={() => setRecentDocTab('receivables')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${recentDocTab === 'receivables'
-                  ? 'bg-[var(--primary)] text-white shadow-xs'
-                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
-                  }`}
-              >
-                <span>ค้างรับ (AR)</span>
-                {arInvoicesCount > 0 && (
-                  <span className={`px-1.5 py-0.2 rounded-full text-xs font-black ${recentDocTab === 'receivables' ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white' : 'bg-amber-200 text-amber-900 dark:bg-amber-950'
-                    }`}>
-                    {arInvoicesCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRecentDocTab('expenses')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'expenses' ? 'bg-rose-700 text-white shadow-xs' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100'}`}
-              >
-                รายจ่าย (EXP)
-              </button>
-              <button
-                type="button"
-                onClick={() => setRecentDocTab('purchasing')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'purchasing' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'}`}
-              >
-                จัดซื้อ (PO)
-              </button>
-            </div>
+            <StatusTabs
+              ariaLabel="ประเภทเอกสาร"
+              value={recentDocTab}
+              onChange={setRecentDocTab}
+              items={[
+                { key: 'all', label: 'ทั้งหมด' },
+                { key: 'revenue', label: 'รายได้ (INV)' },
+                { key: 'receivables', label: 'ค้างรับ (AR)', count: arInvoicesCount, tone: 'warning' },
+                { key: 'expenses', label: 'รายจ่าย (EXP)' },
+                { key: 'purchasing', label: 'จัดซื้อ (PO)' },
+              ]}
+            />
 
             <div className="flex items-center gap-3 flex-wrap">
               {/* Search Box in Recent Documents with proper pl-10 (Fix icon overlap) */}
@@ -1483,30 +1325,7 @@ export default function Dashboard() {
               </div>
 
               {/* Row Limit Selector (เลือกจำนวนบรรทัดที่ต้องการแสดง) */}
-              {recentDocuments.length > 5 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-sm sm:shrink-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs">แสดง:</span>
-                  {[
-                    { id: '5', label: '5 รายการ' },
-                    { id: '10', label: '10 รายการ' },
-                    { id: '20', label: '20 รายการ' },
-                    { id: 'all', label: 'ทั้งหมด' },
-                  ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setRecentDocLimit(opt.id)}
-                    className={`rounded-lg px-2.5 py-1 text-sm font-semibold transition cursor-pointer ${
-                      recentDocLimit === opt.id
-                        ? 'bg-[var(--primary)] text-white shadow-2xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-                </div>
-              )}
+              {recentDocuments.length > 5 && <RowLimit value={recentDocLimit} onChange={setRecentDocLimit} />}
             </div>
           </div>
         )}
@@ -1555,7 +1374,7 @@ export default function Dashboard() {
                       )}
                     </div>
                     <div className="text-right">
-                      <div className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
+                      <div className="shrink-0 whitespace-nowrap font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
                         {baht(doc.amount)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บ.</span>
                       </div>
                     </div>
@@ -1565,7 +1384,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="py-12 text-center text-slate-400 text-sm space-y-2 border border-dashed rounded-xl dark:text-slate-500">
-              <p>ไม่พบเอกสารที่ตรงกับคำค้นหา "{recentDocSearch}"</p>
+              <p>{recentDocSearch ? `ไม่พบเอกสารที่ตรงกับคำค้นหา "${recentDocSearch}"` : 'ยังไม่มีเอกสารในช่วงนี้'}</p>
               {recentDocSearch && (
                 <button
                   type="button"
@@ -1583,32 +1402,23 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 7. Section 3: AR & AP Aging Breakdown (วิเคราะห์อายุลูกหนี้ & หนี้เจ้าหนี้) */}
       {/* ------------------------------------------------------------------------ */}
-      <div className={`grid grid-cols-1 gap-6 ${apLimit === '5' ? 'lg:grid-cols-2' : ''}`}>
+      <div className={`grid grid-cols-1 gap-3 ${apLimit === '5' ? 'lg:grid-cols-2' : ''}`}>
         {/* Left: AR Aging Detail Card */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_10px_28px_-16px_rgba(6,38,27,0.14)]">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-700">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-hover)]">
-                <Clock className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm dark:text-slate-100">การกระจายอายุลูกหนี้ค้างรับ</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">ยอดค้างรับทั้งหมด {baht(totalArRemaining)} บาท</p>
-              </div>
-            </div>
-            <Link to="/accounting/ar-aging" className="text-sm font-bold text-amber-700 hover:underline flex items-center gap-1">
-              <span>รายงานฉบับเต็ม</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
+        <div className={`${PANEL} p-4`}>
+          <SectionHead
+            icon={Clock}
+            title="อายุลูกหนี้ค้างรับ"
+            subtitle={`ยอดค้างรับทั้งหมด ${baht(totalArRemaining)} บาท`}
+            actions={<Link to="/accounting/ar-aging" className="group inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--primary-hover)] hover:underline">รายงานฉบับเต็ม<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></Link>}
+          />
 
           <div className="mt-4 space-y-3">
             {[
-              { label: 'ยังไม่ถึงกำหนดชำระ (Current)', amount: arAging.current, color: 'bg-emerald-500' },
-              { label: 'เกินกำหนด 1 - 30 วัน', amount: arAging.days1_30, color: 'bg-amber-400' },
-              { label: 'เกินกำหนด 31 - 60 วัน', amount: arAging.days31_60, color: 'bg-amber-500' },
-              { label: 'เกินกำหนด 61 - 90 วัน', amount: arAging.days61_90, color: 'bg-orange-500' },
-              { label: 'เกินกำหนดมากกว่า 90 วัน (ค้างนาน)', amount: arAging.over90, color: 'bg-rose-500' },
+              { label: 'ยังไม่ถึงกำหนดชำระ (Current)', amount: arAging.current, color: 'bg-[#2E8B62]' },
+              { label: 'เกินกำหนด 1 - 30 วัน', amount: arAging.days1_30, color: 'bg-[#E0A84A]' },
+              { label: 'เกินกำหนด 31 - 60 วัน', amount: arAging.days31_60, color: 'bg-[#E08A3C]' },
+              { label: 'เกินกำหนด 61 - 90 วัน', amount: arAging.days61_90, color: 'bg-[#FF7049]' },
+              { label: 'เกินกำหนดมากกว่า 90 วัน (ค้างนาน)', amount: arAging.over90, color: 'bg-[#D9434E]' },
             ].map((b) => {
               const pct = totalArRemaining > 0 ? ((b.amount / totalArRemaining) * 100).toFixed(1) : 0
               return (
@@ -1617,11 +1427,11 @@ export default function Dashboard() {
                     <span className="font-medium text-slate-700 dark:text-slate-300">{b.label}</span>
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{baht(b.amount)} บ.</span>
-                      <span className="text-xs text-slate-400 font-mono w-10 text-right dark:text-slate-500">({pct}%)</span>
+                      <span className="text-xs text-slate-400 tabular-nums w-14 text-right dark:text-slate-500">({pct}%)</span>
                     </div>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div className={`h-full ${b.color} transition-all duration-300`} style={{ width: `${pct}%` }} />
+                    <div className={`erp-bar-grow h-full rounded-full ${b.color} transition-all duration-300`} style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               )
@@ -1630,50 +1440,19 @@ export default function Dashboard() {
         </div>
 
         {/* Right: AP Urgency & Vendor Creditors Detail */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_10px_28px_-16px_rgba(6,38,27,0.14)]">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3 dark:border-slate-700">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-hover)]">
-                <AlertCircle className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm dark:text-slate-100">การกระจายสถานะหนี้เจ้าหนี้การค้า</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">ยอดค้างจ่ายทั้งหมด {baht(totalApRemaining)} บาท</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 flex-wrap">
-              {filteredApList.length > 5 && (
-                <div className="flex flex-wrap items-center gap-1 text-sm">
-                  <span className="text-slate-500 font-semibold text-xs dark:text-slate-400">แสดง:</span>
-                  {[
-                    { id: '5', label: '5 รายการ' },
-                    { id: '10', label: '10 รายการ' },
-                    { id: '20', label: '20 รายการ' },
-                    { id: 'all', label: 'ทั้งหมด' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setApLimit(opt.id)}
-                      className={`rounded-md px-2 py-1 text-xs font-semibold transition cursor-pointer ${
-                        apLimit === opt.id
-                          ? 'bg-rose-600 text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:text-slate-400 dark:bg-slate-800'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <Link to="/accounting/ap-aging" className="text-sm font-bold text-rose-700 hover:underline flex items-center gap-1 shrink-0">
-                <span>รายงานฉบับเต็ม</span>
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
-          </div>
+        <div className={`${PANEL} p-4`}>
+          <SectionHead
+            icon={AlertCircle}
+            title="เจ้าหนี้ค้างจ่ายรายบิล"
+            subtitle={`ยอดค้างจ่ายทั้งหมด ${baht(totalApRemaining)} บาท`}
+            actions={<>
+              {filteredApList.length > 5 && <RowLimit value={apLimit} onChange={setApLimit} />}
+              <Link to="/accounting/ap-aging" className="group inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--primary-hover)] hover:underline">รายงานฉบับเต็ม<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></Link>
+            </>}
+          />
 
           <div className="mt-4 space-y-3">
+            {filteredApList.length === 0 && <p className="erp-empty">ไม่มีเจ้าหนี้ค้างจ่ายในช่วงนี้</p>}
             {(apLimit === 'all' ? filteredApList : filteredApList.slice(0, Number(apLimit))).map((ap) => (
               <div key={ap.id} className="flex items-center justify-between rounded-xl border border-slate-100 p-3 hover:bg-slate-50 transition dark:border-slate-700">
                 <div className="min-w-0 pr-3">
@@ -1699,11 +1478,11 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 8. Quick Navigation to Specialized Departments & Accounting Modules        */}
       {/* ------------------------------------------------------------------------ */}
-      <nav aria-label="ทางลัด" className="flex flex-col gap-4 rounded-2xl bg-[#06261B] p-6 text-[#F5F4EC] md:flex-row md:items-center md:justify-between">
-        <h3 className="text-base font-semibold">ไปตรวจเอกสารต่อ</h3>
+      <nav aria-label="ทางลัด" className={`${PANEL} flex flex-col gap-2 p-3 md:flex-row md:items-center md:justify-between`}>
+        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">ไปตรวจเอกสารต่อ</h2>
         <div className="flex flex-wrap gap-2">
           {[['/purchasing', 'จัดซื้อ'], ['/store', 'คลังสินค้า'], ['/projects', 'โครงการ'], ['/accounting/journals', 'สมุดรายวัน'], ['/accounting/expenses', 'ค่าใช้จ่าย'], ['/accounting/tax-reports', 'ภาษี ภ.พ.30']].map(([to, label]) => (
-            <Link key={to} to={to} className="rounded-lg border border-[#2B5F4B] px-4 py-2 text-sm font-semibold transition-colors hover:bg-[#0E4A35]">{label}</Link>
+            <Button key={to} as={Link} to={to} size="sm" variant="secondary">{label}</Button>
           ))}
         </div>
       </nav>

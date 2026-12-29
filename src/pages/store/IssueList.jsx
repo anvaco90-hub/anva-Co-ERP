@@ -1224,9 +1224,6 @@ export default function IssueList() {
                         <span className="text-slate-700 dark:text-slate-300 font-semibold">
                           เดิม: {formatIntQty(r.qtyBefore)} {r.items[0]?.unit}
                         </span>
-                        <span className="font-bold text-slate-400 dark:text-slate-500">
-                          {isReturn ? '+' : '-'}
-                        </span>
                         <span
                           className={`font-bold ${
                             isReturn
@@ -1234,10 +1231,9 @@ export default function IssueList() {
                               : 'text-rose-900 dark:text-rose-300'
                           }`}
                         >
-                          {isReturn ? `คืน: +${formatIntQty(r.diffQty)}` : `ลด: -${formatIntQty(r.diffQty)}`}{' '}
+                          {isReturn ? `คืน: ${formatIntQty(r.diffQty)}` : `ลด: ${formatIntQty(r.diffQty)}`}{' '}
                           {r.items[0]?.unit}
                         </span>
-                        <span className="font-bold text-slate-400 dark:text-slate-500">=</span>
                         <span className="font-bold text-slate-900 dark:text-white">
                           คงเหลือ: {formatIntQty(r.qtyAfter)} {r.items[0]?.unit}
                         </span>

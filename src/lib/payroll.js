@@ -26,7 +26,7 @@ export const DEPT_REPORT_RATE = 0.00025
 export const deptReportDeduction = (baseSalary) => round2((Number(baseSalary) || 0) * DEPT_REPORT_RATE)
 
 const OT_ZERO = { otHours: 0, otRate: 0 }
-const SALARY_ZERO = { baseSalary: 0, diligenceBonus: 0, commission: 0, bonus: 0, ssfEmployee: 0, ssfEmployer: 0, deptReport: 0 }
+const SALARY_ZERO = { baseSalary: 0, diligenceBonus: 0, commission: 0, bonus: 0, ssfEmployee: 0, ssfEmployer: 0, deptReport: 0, workDays: undefined }
 
 /**
  * แยกแถวพรีวิวของพนักงาน 1 คนเป็นรายการตามประเภทการจ่าย
@@ -71,6 +71,8 @@ const toRow = (e) => {
     net_pay: netPay,
     status: 'paid',
     notes: e.notes || '',
+    // ส่งเฉพาะพนักงานรายวัน ฐานข้อมูลที่ยังไม่ได้รัน 229 จึงบันทึกคนรายเดือนได้ตามปกติ
+    ...(e.workDays != null && { work_days: e.workDays }),
   }
 }
 

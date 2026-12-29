@@ -13,7 +13,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"IBM Plex Sans Thai"', '"Noto Sans Thai"', 'system-ui', 'sans-serif'],
+        sans: ['Sarabun', 'system-ui', 'sans-serif'],
+        // ตัวเลขและเลขเอกสาร (font-mono ทั้งระบบ) ใช้ฟอนต์เดียวกับข้อความ อ่านง่ายกว่าฟอนต์แบบพิมพ์ดีด หลักยังตรงกันด้วย tabular-nums ที่ body
+        mono: ['Sarabun', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         button: '8px',

@@ -497,7 +497,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
             {hasLead && <div className="flex justify-between"><span>รวมโอนให้หัวหน้าช่าง ({totals.viaLeadCount} คน)</span><span className="font-semibold">{baht(totals.viaLead)}</span></div>}
             {hasLead && <div className="flex justify-between"><span>จ่ายแยกรายคน</span><span className="font-semibold">{baht(totals.direct)}</span></div>}
             <div className="flex justify-between font-bold"><span>ค่าแรงรวมทั้งหมด</span><span>{baht(totals.total)}</span></div>
-            {wht.wht > 0 && <div className="flex justify-between text-rose-600 dark:text-rose-400"><span>หัก ณ ที่จ่าย {whtParsed.rate}%</span><span>-{baht(wht.wht)}</span></div>}
+            {wht.wht > 0 && <div className="flex justify-between text-rose-600 dark:text-rose-400"><span>หัก ณ ที่จ่าย {whtParsed.rate}%</span><span>{baht(wht.wht)}</span></div>}
             <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5 text-base font-bold text-emerald-700 dark:text-emerald-400"><span>ยอดโอนสุทธิ</span><span>{baht(wht.net)}</span></div>
           </div>
         </div>

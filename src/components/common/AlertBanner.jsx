@@ -7,7 +7,7 @@ const TONE = {
   sky: { bar: 'from-sky-600 to-blue-600', action: 'text-sky-700 hover:bg-sky-50' },
 }
 
-/** แถบแจ้งเตือนงานค้างบรรทัดเดียว: หัวข้อ + รายละเอียด (ซ้าย) · ปุ่มไปทำงาน (ขวา) ใช้ to หรือ onClick อย่างใดอย่างหนึ่ง */
+/** แถบแจ้งเตือนงานค้างบรรทัดเดียว: หัวข้อ + รายละเอียด (ซ้าย) · ปุ่มไปทำงาน (ขวา) ใช้ to หรือ onClick อย่างใดอย่างหนึ่ง ไม่ใส่ actionLabel = ไม่มีปุ่ม */
 export default function AlertBanner({ tone = 'purple', title, detail, actionLabel, to, onClick }) {
   const t = TONE[tone]
   const cls = `inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${t.action}`
@@ -19,7 +19,7 @@ export default function AlertBanner({ tone = 'purple', title, detail, actionLabe
         <strong>{title}</strong>
         {detail && <span className="opacity-90"> · {detail}</span>}
       </span>
-      {to ? <Link to={to} className={cls}>{label}</Link> : <button type="button" onClick={onClick} className={cls}>{label}</button>}
+      {actionLabel && (to ? <Link to={to} className={cls}>{label}</Link> : <button type="button" onClick={onClick} className={cls}>{label}</button>)}
     </div>
   )
 }

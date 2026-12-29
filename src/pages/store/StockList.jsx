@@ -812,18 +812,21 @@ export default function StockList() {
                         </td>
 
                         {/* คงเหลือ */}
-                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold">
-                          <span
-                            className={
-                              isItemOut
-                                ? 'text-rose-600 dark:text-rose-400 font-black'
-                                : isItemLow
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-slate-900 dark:text-slate-100'
-                            }
-                          >
-                            {formatIntQty(i.qty_on_hand)}
-                          </span>
+                        <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap font-mono font-bold">
+                          {/* ยอด 0 แสดงแค่ป้าย "หมด" ส่วนยอดติดลบยังต้องเห็นตัวเลข */}
+                          {Number(i.qty_on_hand || 0) !== 0 && (
+                            <span
+                              className={
+                                isItemOut
+                                  ? 'text-rose-600 dark:text-rose-400 font-black'
+                                  : isItemLow
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-slate-900 dark:text-slate-100'
+                              }
+                            >
+                              {formatIntQty(i.qty_on_hand)}
+                            </span>
+                          )}
                           {isItemOut ? (
                             <StatusBadge group="danger" className="ml-1" label="หมด" />
                           ) : isItemLow ? (
@@ -842,17 +845,17 @@ export default function StockList() {
                         </td>
 
                         {/* ราคา/หน่วย */}
-                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-800 dark:text-slate-300">{lastPriceOf(i) > 0 ? `${baht(lastPriceOf(i))} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
+                        <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap font-mono text-sm text-slate-800 dark:text-slate-300">{lastPriceOf(i) > 0 ? `${baht(lastPriceOf(i))} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
                           <span className="text-slate-500" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น)">{baht(lastPrices.get(lastPriceKey(i.item_name)))} บ. <span className="text-[11px] font-semibold">PO ล่าสุด</span></span>
                         ) : <span className="text-slate-400">ยังไม่มีราคา</span>}</td>
 
                         {/* มูลค่า */}
-                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
                           {baht(i.stock_value)} บ.
                         </td>
 
                         {/* จุดเตือน */}
-                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-400 dark:text-slate-500">
+                        <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap font-mono text-sm text-slate-400 dark:text-slate-500">
                           {i.reorder_point ? formatIntQty(i.reorder_point) : '-'}
                         </td>
 

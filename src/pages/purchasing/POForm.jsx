@@ -1624,7 +1624,7 @@ export default function POForm() {
                     onChange={(e) => setTaxType(e.target.value)}
                     disabled={hasReceived}
                   >
-                    <option value="vat_excluded">ราคาแยกภาษีมูลค่าเพิ่ม +7% (VAT Excluded)</option>
+                    <option value="vat_excluded">ราคาแยกภาษีมูลค่าเพิ่ม 7% (VAT Excluded)</option>
                     <option value="vat_included">ราคารวมภาษีมูลค่าเพิ่ม 7% แล้ว (VAT Included)</option>
                     <option value="vat_exempt">ไม่มีภาษี / ยกเว้นภาษี (VAT Exempt 0%)</option>
                   </Select>

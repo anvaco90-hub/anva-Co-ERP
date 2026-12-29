@@ -12,7 +12,7 @@ import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import { getFileUrl, uploadFile } from '../../lib/files'
 import { can, requireWrite, errorMessage } from '../../lib/permissions'
 import { toast } from '../../lib/toast'
-import { promptDialog } from '../../lib/confirmDialog'
+import { confirmDanger, promptDialog } from '../../lib/confirmDialog'
 import { callAdminUsers } from '../../lib/userAccounts'
 import UserAccounts from './UserAccounts'
 import R2Image, { FileLink } from '../../components/R2Image'
@@ -28,7 +28,6 @@ import {
   cancelPayrollRun,
 } from '../../lib/payroll'
 import {
-  LEAVE_TYPE_LABELS,
   LEAVE_STATUS_META,
   DEFAULT_HR_DEPARTMENTS,
   getActiveEmployees,
@@ -47,14 +46,25 @@ import {
   monthlyTopUpWithholding,
   capWht,
   leaveDaysBetween,
+  leaveSpan,
+  otHourlyRate,
+  countWorkDays,
+  isDailyWage,
+  wageUnit,
+  withResignation,
+  payrollCandidates,
+  findResignation,
+  monthlyTopUpSso,
 } from '../../lib/hrUtils'
+import LeaveTypeCard from './LeaveTypeCard'
+import { LEAVE_TYPES, LEAVE_TYPE_OPTIONS, leaveTypeMeta } from './leaveTypes'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
 import PayslipModal from './PayslipModal'
 import BonusPanel from './BonusPanel'
 import PayPeriodPicker from './PayPeriodPicker'
 import { NAV_ITEMS } from '../../lib/roles'
-import { payrollPeriod, payPeriodLabel } from '../../lib/payrollReport'
+import { payrollPeriod, payPeriodLabel, runPayslips } from '../../lib/payrollReport'
 import PayrollPreviewList from './PayrollPreviewList'
 import PayrollReportModal from './PayrollReportModal'
 import HrAssetModal from './HrAssetModal'
@@ -90,7 +100,6 @@ import {
   Search,
   MapPin,
   FileText,
-  HeartPulse,
   ShieldCheck,
   Printer,
   Download,
@@ -110,7 +119,6 @@ import {
 import Modal from '../../components/common/Modal'
 import { localToday } from '../../lib/dates'
 
-const OT_MULT = 1.5
 const PAY_TYPE_LABEL = { salary: 'เงินเดือน', ot: 'OT', bonus: 'โบนัส' }
 const SEARCH_INPUT = 'h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800'
 const ASSET_CATEGORIES = [
@@ -127,7 +135,6 @@ const LEAVE_TABS = [
 ]
 // an old leave its manager had passed is still waiting for HR
 const leaveTab = (l) => (l.status === 'manager_approved' ? 'pending' : l.status)
-const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT)
 
 // page names come from the menu, so the sidebar, tabs and breadcrumb stay the same
 const HR_PAGES = NAV_ITEMS.find((i) => i.path === '/hr').children
@@ -225,6 +232,7 @@ export default function HRDashboard() {
   const [payrollSaving, setPayrollSaving] = useState(false)
   const [payrollError, setPayrollError] = useState('')
   const [payrollSuccess, setPayrollSuccess] = useState('')
+  const [lastRun, setLastRun] = useState(null) // { runCode, payDate, empIds } ของรอบที่เพิ่งจ่าย ใช้พิมพ์สลิปรายคนต่อทันที
 
   // A failure stays inside the accounts tab, so the rest of HR works before the function is deployed.
   async function loadAccounts() {
@@ -261,7 +269,8 @@ export default function HRDashboard() {
       if (failed) toast(errorMessage(failed.error), 'error')
       setLoadError(failed ? errorMessage(failed.error) : '')
       const empList = empRes.data || []
-      setEmployees(empList)
+      // lambda: map ส่ง index เป็นอาร์กิวเมนต์ที่ 2 ซึ่งเป็นวันที่
+      setEmployees(empList.map((e) => withResignation(e)))
       if ((deptRes.data || []).length > 0) setDepartmentsList(deptRes.data)
       setAttendance(attRes.data || [])
       setLeaves(levRes.data || [])
@@ -308,6 +317,9 @@ export default function HRDashboard() {
   const kpiYearBe = Number(kpis.yearPrefix || new Date().getFullYear()) + 543
 
   const activeEmployees = useMemo(() => getActiveEmployees(employees), [employees])
+  // คอลัมน์ของ migration 229 มีหรือยัง: ยังไม่มี = ซ่อนพนักงานรายวันและลาออก ไม่ให้บันทึกแล้วพังหรืออนุมัติแล้วไม่มีผล
+  const wageReady = employees.some((e) => 'resign_date' in e)
+  const payrollEmployees = useMemo(() => payrollCandidates(employees, payrollForm.payPeriodStart), [employees, payrollForm.payPeriodStart])
 
   const departments = useMemo(
     () => [...new Set([...departmentsList.map((d) => d.dept_name), ...employees.map((e) => e.department)].filter(Boolean))],
@@ -371,6 +383,8 @@ export default function HRDashboard() {
       return [p.run_code, p.emp_name, p.pay_date, p.department].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
     })
   }, [payrollHistory, payrollSearch, dateFilter])
+
+  const lastRunSlips = useMemo(() => (lastRun ? runPayslips(payrollHistory, lastRun) : []), [payrollHistory, lastRun])
 
   const filteredAssets = useMemo(() => {
     const q = assetSearch.trim().toLowerCase()
@@ -486,14 +500,19 @@ export default function HRDashboard() {
     })
   }, [employees, leaves, leaveForm.emp_id, leaveForm.leave_type, leaveForm.start_date, leaveForm.end_date])
 
+  const isResign = leaveForm.leave_type === 'resign'
+  const existingResign = isResign ? findResignation({ empId: leaveForm.emp_id, date: leaveForm.start_date, leaves }) : null
+  const resignTaken = existingResign && `ปี ${Number(existingResign.start_date.slice(0, 4)) + 543} มีคำขอลาออกแล้ว (${leaveSpan(existingResign, formatThaiDate)}) ลาออกได้ปีละ 1 ครั้ง`
+
   const leaveOverlapCheck = useMemo(() => {
+    if (leaveForm.leave_type === 'resign') return { hasOverlap: false, message: '' }
     return findOverlappingLeave({
       empId: leaveForm.emp_id,
       startDate: leaveForm.start_date,
       endDate: leaveForm.end_date,
       leaves,
     })
-  }, [leaveForm.emp_id, leaveForm.start_date, leaveForm.end_date, leaves])
+  }, [leaveForm.emp_id, leaveForm.leave_type, leaveForm.start_date, leaveForm.end_date, leaves])
 
   // Leave submit, then one approval: HR's is final
   async function handleSubmitLeave(e) {
@@ -501,8 +520,10 @@ export default function HRDashboard() {
     if (!leaveForm.emp_id) return toast('กรุณาเลือกพนักงาน', 'error')
     if (!leaveForm.leave_type) return toast('กรุณาเลือกประเภทการลา', 'error')
     // วันลานับจากช่วงวันที่เสมอ (ช่องจำนวนวันเป็นแค่ทางลัดที่เลื่อนวันสิ้นสุด) กันโควตาถูกหักไม่ตรงกับวันที่ลาจริง
-    const intDays = leaveDaysBetween(leaveForm.start_date, leaveForm.end_date)
-    if (!intDays) return toast('ช่วงวันที่ลาไม่ถูกต้อง (วันสิ้นสุดต้องไม่ก่อนวันเริ่ม)', 'error')
+    const intDays = isResign ? 0 : leaveDaysBetween(leaveForm.start_date, leaveForm.end_date)
+    if (isResign && !leaveForm.start_date) return toast('กรุณาระบุวันที่ลาออกมีผล', 'error')
+    if (existingResign) return toast(resignTaken, 'error')
+    if (!isResign && !intDays) return toast('ช่วงวันที่ลาไม่ถูกต้อง (วันสิ้นสุดต้องไม่ก่อนวันเริ่ม)', 'error')
     if (!leaveQuotaCheck.valid) return toast(leaveQuotaCheck.message, 'error')
     if (leaveOverlapCheck.hasOverlap) return toast(leaveOverlapCheck.message, 'error')
     setLeaveSaving(true)
@@ -513,7 +534,7 @@ export default function HRDashboard() {
         emp_name: emp?.full_name || '',
         leave_type: leaveForm.leave_type,
         start_date: leaveForm.start_date,
-        end_date: leaveForm.end_date,
+        end_date: isResign ? leaveForm.start_date : leaveForm.end_date,
         days: intDays,
         reason: leaveForm.reason.trim() || '-',
         status: 'pending',
@@ -536,6 +557,12 @@ export default function HRDashboard() {
   }
 
   async function handleLeaveAction(leave, nextStatus, reasonText = '') {
+    if (leave.leave_type === 'resign' && nextStatus === 'approved') {
+      const ok = await confirmDanger(`อนุมัติให้ ${leave.emp_name} ลาออก มีผลวันที่ ${formatThaiDate(leave.start_date)}? ตั้งแต่วันนั้นสถานะจะเป็น "พ้นสภาพ"`, {
+        title: 'อนุมัติลาออก', confirmLabel: 'อนุมัติลาออก', cancelLabel: 'ปิด',
+      })
+      if (!ok) return
+    }
     const actor = profile?.full_name || 'HR Admin'
     const baseUpd = { status: nextStatus, approver: actor }
     const extUpd =
@@ -635,8 +662,8 @@ export default function HRDashboard() {
 
   // Payroll Preview & Posting
   const selectedEmployees = useMemo(
-    () => employees.filter((e) => payrollForm.selectedEmpIds.includes(e.id)),
-    [employees, payrollForm.selectedEmpIds]
+    () => payrollEmployees.filter((e) => payrollForm.selectedEmpIds.includes(e.id)),
+    [payrollEmployees, payrollForm.selectedEmpIds]
   )
 
   const payrollPreviewRows = useMemo(() => {
@@ -650,33 +677,41 @@ export default function HRDashboard() {
       })
 
       // salaryManual: HR พิมพ์เงินเดือนเองแทนฐานเงินเดือนในทะเบียน
-      const salary = empExtras[e.id]?.salaryManual
-        ? Math.max(0, round2(Number(empExtras[e.id].salary || 0)))
-        : Number(e.salary || 0)
+      const x = empExtras[e.id] || {}
+      const typed = (v) => v !== undefined && v !== ''
+      const daily = isDailyWage(e)
+      const wageRate = Number(e.salary || 0)
+      // รายวัน: วันทำงานนับจากการลงเวลา HR พิมพ์ทับได้
+      const autoWorkDays = daily ? countWorkDays({ empId: e.id, attendance, payPeriodStart: payrollForm.payPeriodStart, payPeriodEnd: payrollForm.payPeriodEnd }) : null
+      const workDays = daily && typed(x.workDays) ? Math.max(0, Number(x.workDays) || 0) : autoWorkDays
+      const salary = daily
+        ? round2(workDays * wageRate)
+        : x.salaryManual ? Math.max(0, round2(Number(x.salary || 0))) : wageRate
       const absentInfo = computeAbsentDeduction({
         employee: e,
         attendance,
+        leaves,
         payPeriodStart: payrollForm.payPeriodStart,
         payPeriodEnd: payrollForm.payPeriodEnd,
+        deductAbsent: payrollForm.deductAbsent,
       })
-      const autoAbsentDed = payrollForm.deductAbsent ? absentInfo.deductionAmount : 0
-      const absentDeduction =
-        empExtras[e.id]?.absentDeduction !== undefined
-          ? Math.min(salary, round2(Number(empExtras[e.id].absentDeduction || 0)))
-          : autoAbsentDed
-      const effectiveBaseSalary = Math.max(0, round2(salary - absentDeduction))
-      const x = empExtras[e.id] || {}
-      const typed = (v) => v !== undefined && v !== ''
+      // เงินเดือนที่พิมพ์เองอาจน้อยกว่ายอดหัก
+      const absentDeduction = Math.min(salary, absentInfo.absentAmount)
+      const sickDeduction = Math.min(round2(salary - absentDeduction), absentInfo.sickAmount)
+      const effectiveBaseSalary = round2(salary - absentDeduction - sickDeduction)
       // ประเภทที่จ่ายรอบนี้: ส่วนที่ไม่จ่ายเป็น 0 ในยอดพรีวิว
       const paySalary = payrollForm.payMode !== 'ot'
       const payOt = payrollForm.payMode !== 'salary'
       const otHoursPaid = typed(x.otHours) ? Math.max(0, Number(x.otHours) || 0) : otHours
-      const otRate = typed(x.otRate) ? Math.max(0, round2(Number(x.otRate) || 0)) : calcOtRate(salary)
+      const otRate = typed(x.otRate) ? Math.max(0, round2(Number(x.otRate) || 0)) : otHourlyRate(daily ? wageRate : salary, e.employment_type)
       const otAmount = payOt ? round2(otHoursPaid * otRate) : 0
       const diligenceBonus = paySalary ? round2(Number(x.diligenceBonus || 0)) : 0
       const commission = paySalary ? round2(Number(x.commission || 0)) : 0
       const salaryPaid = paySalary ? effectiveBaseSalary : 0
-      const autoSsf = paySalary ? ssoContribution({ wage: effectiveBaseSalary, payDate: payrollForm.payDate }) : 0
+      // รายวันอาจจ่ายหลายงวดในเดือนเดียว จึงคิดประกันสังคมและภาษีสะสมทั้งเดือน
+      const autoSsf = !paySalary ? 0 : daily
+        ? monthlyTopUpSso({ empId: e.id, wage: effectiveBaseSalary, payDate: payrollForm.payDate, payrollHistory })
+        : ssoContribution({ wage: effectiveBaseSalary, payDate: payrollForm.payDate })
       const ssfEmp = paySalary && typed(x.ssfEmployee) ? Math.max(0, round2(Number(x.ssfEmployee) || 0)) : autoSsf
       const ssfEmpr = autoSsf
       const autoDeptReport = paySalary ? deptReportDeduction(effectiveBaseSalary) : 0
@@ -690,7 +725,7 @@ export default function HRDashboard() {
         sso: ssfEmp,
         payDate: payrollForm.payDate,
         payrollHistory,
-        payTypes: paySalary ? ['ot'] : ['salary', 'ot'],
+        payTypes: paySalary && !daily ? ['ot'] : ['salary', 'ot'],
       })
       const whtAmount = capWht(typed(x.whtAmount) ? x.whtAmount : autoWht, grossBeforeTax)
       const { grossPay, netPay } = computePayrollTotals({
@@ -708,6 +743,11 @@ export default function HRDashboard() {
         salary,
         absentDays: absentInfo.absentDays,
         absentDeduction,
+        sickDays: absentInfo.sickDays,
+        sickDeduction,
+        daily,
+        workDays,
+        wageRate,
         effectiveBaseSalary,
         otHours: otHoursPaid,
         otUnapprovedHours,
@@ -724,7 +764,7 @@ export default function HRDashboard() {
         netPay,
       }
     })
-  }, [selectedEmployees, attendance, payrollForm, empExtras, payrollHistory])
+  }, [selectedEmployees, attendance, leaves, payrollForm, empExtras, payrollHistory])
 
   const previewTotal = useMemo(
     () => payrollPreviewRows.reduce((s, r) => s + r.netPay, 0),
@@ -743,7 +783,7 @@ export default function HRDashboard() {
   function selectAllEmps() {
     setPayrollForm((f) => ({
       ...f,
-      selectedEmpIds: f.selectedEmpIds.length === activeEmployees.length ? [] : activeEmployees.map((e) => e.id),
+      selectedEmpIds: selectedEmployees.length === payrollEmployees.length ? [] : payrollEmployees.map((e) => e.id),
     }))
   }
 
@@ -801,6 +841,7 @@ export default function HRDashboard() {
     e.preventDefault()
     setPayrollError('')
     setPayrollSuccess('')
+    setLastRun(null)
     if (!requireWrite(profile?.role, 'hr')) return
     // the duplicate-pay check reads the history: an unloaded history would let a period be paid twice
     if (!payrollHistoryReady) return setPayrollError('ยังตรวจการจ่ายซ้ำไม่ได้ เพราะประวัติเงินเดือนยังโหลดไม่สำเร็จ กด "ลองใหม่" ที่แถบด้านบนก่อน')
@@ -813,6 +854,10 @@ export default function HRDashboard() {
     if (payrollForm.payPeriodEnd < payrollForm.payPeriodStart) return setPayrollError('งวดไม่ถูกต้อง: "ถึงวันที่" อยู่ก่อน "ตั้งแต่วันที่"')
     if (payrollDuplicateCheck.hasDuplicates) {
       return setPayrollError(payrollDuplicateCheck.message)
+    }
+    const noDays = payrollForm.payMode === 'ot' ? [] : payrollPreviewRows.filter((r) => r.daily && !(r.workDays > 0))
+    if (noDays.length > 0) {
+      return setPayrollError(`พนักงานรายวันยังไม่มีวันทำงานในงวดนี้: ${noDays.map((r) => r.emp.full_name).join(', ')} กด "แก้ยอด" เพื่อใส่จำนวนวัน หรือเอาออกจากรอบ`)
     }
     const runCode = payrollForm.runCode.trim() || `PAY-${payrollForm.payPeriodEnd.slice(0, 7).replace('-', '')}`
 
@@ -829,6 +874,7 @@ export default function HRDashboard() {
           department: row.emp.department,
           projectId: payrollForm.projectId || null,
           baseSalary: row.effectiveBaseSalary,
+          workDays: row.daily ? row.workDays : undefined,
           otHours: row.otHours,
           otRate: row.otRate,
           diligenceBonus: row.diligenceBonus,
@@ -840,15 +886,19 @@ export default function HRDashboard() {
           whtAmount: mode === 'ot' ? 0 : row.whtAmount,
           otWhtAmount: mode === 'ot' ? row.whtAmount : 0,
           otNotes: payrollForm.notes,
-          notes:
-            row.absentDeduction > 0 && mode !== 'ot'
-              ? `${payrollForm.notes ? `${payrollForm.notes} · ` : ''}หักขาดงาน ${row.absentDays} วัน (-${baht(row.absentDeduction)} บ.)`
-              : payrollForm.notes,
+          notes: [
+            payrollForm.notes,
+            row.daily && `รายวัน ${row.workDays} วัน วันละ ${baht(row.wageRate)} บ.`,
+            row.absentDeduction > 0 && `หักขาดงาน ${row.absentDays} วัน (${baht(row.absentDeduction)} บ.)`,
+            row.sickDeduction > 0 && `หักลาป่วยเกินสิทธิ์ ${row.sickDays} วัน (${baht(row.sickDeduction)} บ.)`,
+          ].filter(Boolean).join(' · '),
         }, mode))
       if (entries.length === 0) return setPayrollError('ไม่มียอดที่จะจ่าย (OT ของพนักงานที่เลือกเป็น 0)')
       await savePayrollRun(entries)
       setPayrollSuccess(`บันทึกรอบจ่าย ${runCode} จำนวน ${payrollPreviewRows.length} คน (${entries.length} รายการ) สำเร็จ`)
+      setLastRun({ runCode, payDate: payrollForm.payDate, empIds: payrollPreviewRows.map((row) => row.emp.id) })
       setPayrollForm((f) => ({ ...f, selectedEmpIds: [], runCode: '', notes: '' }))
+      setEmpExtras({})
       await loadPayrollHistory()
     } catch (err) {
       setPayrollError(errorMessage(err) || 'เกิดข้อผิดพลาดในการบันทึกเงินเดือน')
@@ -905,7 +955,6 @@ export default function HRDashboard() {
     <div className="space-y-3 pb-12 text-slate-900 dark:text-slate-100">
       <ModuleTabsBar
         attached
-        accent="sky"
         activeKey={activeTab}
         onSelect={selectHrTab}
         items={visibleTabs.map(({ key, label, Icon, badge }) => ({
@@ -1061,7 +1110,7 @@ export default function HRDashboard() {
                   <th className="px-3 py-2">แผนก / ตำแหน่ง</th>
                   <th className="px-3 py-2">วันเริ่มงาน</th>
                   <th className="px-3 py-2">เบอร์ติดต่อ</th>
-                  <th className="px-3 py-2 text-right">เงินเดือน (บาท)</th>
+                  <th className="px-3 py-2 text-right">ค่าจ้าง</th>
                   <th className="px-3 py-2 text-center">สถานะ</th>
                   <th className="px-3 py-2 text-center">เอกสาร / รายละเอียด</th>
                 </tr>
@@ -1112,11 +1161,12 @@ export default function HRDashboard() {
                     <td className="px-3 py-1.5 font-mono whitespace-nowrap">{emp.start_date}</td>
                     <td className="px-3 py-1.5 whitespace-nowrap">{emp.phone || '-'}</td>
                     <td className="px-3 py-1.5 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                      {canEdit ? baht(emp.salary) : '***'}
+                      {canEdit ? <>{baht(emp.salary)} <span className="text-xs font-normal text-slate-500">{wageUnit(emp)}</span></> : '***'}
                     </td>
                     <td className="px-3 py-1.5 text-center whitespace-nowrap">
                       <div className="inline-flex flex-col items-center gap-1">
                         <StatusBadge group={emp.status === 'inactive' ? 'danger' : 'success'} label={emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'} />
+                        {emp.resign_date && <span className="text-xs text-slate-500">ลาออกมีผล {formatThaiDate(emp.resign_date)}</span>}
                         {emp.status === 'inactive' && inactiveHeldAssetMap.get(emp.id) > 0 && (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
                             ค้างคืนทรัพย์สิน {inactiveHeldAssetMap.get(emp.id)} ชิ้น
@@ -1288,6 +1338,15 @@ export default function HRDashboard() {
 
       {/* TAB 3: Leave Requests */}
       {activeTab === 'leaves' && (
+        <section aria-labelledby="leave-rules-title" className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <h2 id="leave-rules-title" className="text-sm font-bold text-slate-900">สิทธิ์ลาต่อคนต่อปี</h2>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+            {LEAVE_TYPES.map((type) => <LeaveTypeCard key={type} type={type} />)}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'leaves' && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <FilterBar
             search={leaveSearch}
@@ -1316,9 +1375,7 @@ export default function HRDashboard() {
                 onChange={(v) => { setLeaveTypeFilter(v || 'ALL'); setPage('leaves', 1) }}
                 options={[
                   { value: 'ALL', label: 'ทุกประเภทการลา', icon: FileText },
-                  { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
-                  { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
-                  { value: 'personal', label: 'ลากิจ', icon: Clock },
+                  ...LEAVE_TYPE_OPTIONS,
                 ]}
               />
             </div>
@@ -1340,6 +1397,7 @@ export default function HRDashboard() {
                 <TableState cols={7} loading={loading} error={loadError} onRetry={loadAll} isEmpty={filteredLeaves.length === 0} emptyText="ไม่พบใบลาตามเงื่อนไขที่เลือก">
                 {paginate(filteredLeaves, 'leaves').map((l) => {
                   const meta = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
+                  const type = leaveTypeMeta(l.leave_type)
                   return (
                     <tr
                       key={l.id}
@@ -1349,19 +1407,13 @@ export default function HRDashboard() {
                     >
                       <td className="px-3 py-1.5 font-semibold text-slate-900">{l.emp_name}</td>
                       <td className="px-3 py-1.5 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 font-semibold ${
-                          l.leave_type === 'sick'
-                            ? 'text-rose-800'
-                            : l.leave_type === 'annual'
-                              ? 'text-sky-800'
-                              : 'text-amber-800'
-                        }`}>
-                          {l.leave_type === 'sick' ? <HeartPulse className="h-3 w-3" /> : <Calendar className="h-3 w-3" />}
-                          <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                        <span className={`inline-flex items-center gap-1 font-semibold ${type.tone}`}>
+                          <type.icon className="h-3 w-3" />
+                          <span>{type.label}</span>
                         </span>
                       </td>
-                      <td className="px-3 py-1.5 font-mono whitespace-nowrap">{l.start_date} ถึง {l.end_date}</td>
-                      <td className="px-3 py-1.5 text-center font-bold whitespace-nowrap">{l.days} วัน</td>
+                      <td className="px-3 py-1.5 font-mono whitespace-nowrap">{leaveSpan(l)}</td>
+                      <td className="px-3 py-1.5 text-center font-bold whitespace-nowrap">{l.leave_type === 'resign' ? '' : `${l.days} วัน`}</td>
                       <td className="px-3 py-1.5 max-w-[260px]">
                         <div className="line-clamp-2" title={l.reason || ''}>{l.reason || '-'}</div>
                         {l.status === 'rejected' && l.reject_reason && (
@@ -1436,9 +1488,9 @@ export default function HRDashboard() {
                   <div key={l.id} className="rounded-xl border border-slate-200 p-2.5 space-y-1.5">
                     <div className="flex justify-between font-bold text-slate-800">
                       <span>{l.emp_name}</span>
-                      <span className="text-purple-700">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type} ({l.days} วัน)</span>
+                      <span className="text-purple-700">{leaveTypeMeta(l.leave_type).label}{l.leave_type !== 'resign' && ` (${l.days} วัน)`}</span>
                     </div>
-                    <div className="text-xs text-slate-500">{l.start_date} – {l.end_date}</div>
+                    <div className="text-xs text-slate-500">{leaveSpan(l)}</div>
                     {/* เหตุผลแยกบรรทัด อ่านได้ครบก่อนกดอนุมัติ; ฟอร์มยื่นลาบันทึก '-' เมื่อไม่กรอก */}
                     <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line break-words">
                       <span className="text-xs font-semibold text-slate-500">เหตุผล: </span>
@@ -1530,6 +1582,21 @@ export default function HRDashboard() {
             <form onSubmit={handlePostPayroll} className="space-y-3 text-sm">
               {payrollError && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-rose-700 font-semibold">{payrollError}</div>}
               {payrollSuccess && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-emerald-700 font-semibold">{payrollSuccess}</div>}
+              {lastRun && lastRunSlips.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <h3 className="font-bold text-slate-900 dark:text-slate-100">พิมพ์สลิปรายคนของรอบ {lastRun.runCode}</h3>
+                  <p className="text-xs text-slate-500">1 คน 1 ใบ รวมเงินเดือนกับ OT พิมพ์ภายหลังได้ที่แท็บ ประวัติจ่าย & สลิป PDF</p>
+                  <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+                    {lastRunSlips.map((slip) => (
+                      <li key={slip.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                        <span className="min-w-0 flex-1 font-semibold text-slate-900 dark:text-slate-100">{slip.emp_name}</span>
+                        <span className="tabular-nums text-slate-700 dark:text-slate-300">{baht(slip.net_pay)} บาท</span>
+                        <Button size="sm" variant="secondary" icon={<Printer className="h-3.5 w-3.5" />} onClick={() => setPayslipEntry(slip)}>พิมพ์สลิป</Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Step 1: Period */}
               <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
@@ -1539,7 +1606,11 @@ export default function HRDashboard() {
                 </div>
                 <PayPeriodPicker
                   form={payrollForm}
-                  onChange={(patch) => setPayrollForm((f) => ({ ...f, ...patch }))}
+                  onChange={(patch) => {
+                    setPayrollForm((f) => ({ ...f, ...patch }))
+                    // วันทำงาน ชั่วโมง OT และยอดที่พิมพ์ไว้เป็นของงวดเดิม
+                    if ('payPeriodStart' in patch || 'payPeriodEnd' in patch) setEmpExtras({})
+                  }}
                   monthLabel="จ่ายของเดือน"
                   autoCode={`PAY-${payrollForm.payPeriodEnd.slice(0, 7).replace('-', '')}`}
                 >
@@ -1569,20 +1640,20 @@ export default function HRDashboard() {
               <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="font-bold text-slate-900 text-sm">
-                    ขั้นที่ 2: เลือกพนักงานที่จะจ่าย ({payrollForm.selectedEmpIds.length}/{activeEmployees.length} คน)
+                    ขั้นที่ 2: เลือกพนักงานที่จะจ่าย ({selectedEmployees.length}/{payrollEmployees.length} คน)
                   </span>
                   <button type="button" onClick={selectAllEmps} className="text-[#1E88E5] font-semibold hover:underline cursor-pointer">
-                    {payrollForm.selectedEmpIds.length === activeEmployees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทุกคน'}
+                    {selectedEmployees.length === payrollEmployees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทุกคน'}
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                  {activeEmployees.map((e) => {
+                  {payrollEmployees.map((e) => {
                     const checked = payrollForm.selectedEmpIds.includes(e.id)
                     return (
                       <label key={e.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 cursor-pointer transition ${checked ? 'border-[#1E88E5] bg-sky-50 ring-1 ring-[#1E88E5]/30' : 'border-slate-200 hover:bg-slate-50'}`}>
                         <input type="checkbox" checked={checked} onChange={() => toggleEmp(e.id)} />
                         <span className="min-w-0 flex-1 font-semibold text-slate-900 truncate" title={e.full_name}>{e.full_name}</span>
-                        <span className="text-xs text-slate-500 tabular-nums">{baht(e.salary)}</span>
+                        <span className="text-xs text-slate-500 tabular-nums">{baht(e.salary)}{isDailyWage(e) && ' /วัน'}</span>
                       </label>
                     )
                   })}
@@ -1614,7 +1685,7 @@ export default function HRDashboard() {
                           checked={payrollForm.deductAbsent}
                           onChange={(e) => setPayrollForm((f) => ({ ...f, deductAbsent: e.target.checked }))}
                         />
-                        <span>หักขาดงานอัตโนมัติ (วันละ ฐาน/26)</span>
+                        <span>หักขาดงานอัตโนมัติ (วันละ เงินเดือน/30)</span>
                       </label>
                     )}
                   </div>
@@ -1867,35 +1938,48 @@ export default function HRDashboard() {
                     placeholder="เลือกประเภทการลา..."
                     onChange={(v) => setLeaveForm({ ...leaveForm, leave_type: v })}
                     options={[
-                      { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
-                      { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
-                      { value: 'personal', label: 'ลากิจ', icon: Clock },
+                      ...LEAVE_TYPE_OPTIONS.filter((o) => o.value !== 'resign' || wageReady),
                     ]}
                   />
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">จำนวนวัน (จำนวนเต็ม) *</label>
-                  <input
-                    type="number"
-                    step="1"
-                    min="1"
-                    value={leaveForm.days}
-                    onChange={(e) => handleLeaveDaysChange(e.target.value)}
-                    placeholder="ระบุจำนวนวัน"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono"
-                  />
-                </div>
+                {isResign ? (
+                  <div>
+                    <label htmlFor="resign-date" className="block font-semibold text-slate-700 mb-1">วันที่ลาออกมีผล *</label>
+                    <input id="resign-date" type="date" value={leaveForm.start_date} onChange={(e) => handleLeaveStartChange(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">จำนวนวัน (จำนวนเต็ม) *</label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="1"
+                      value={leaveForm.days}
+                      onChange={(e) => handleLeaveDaysChange(e.target.value)}
+                      placeholder="ระบุจำนวนวัน"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono"
+                    />
+                  </div>
+                )}
               </div>
+              {isResign && (
+                <div className={`rounded-xl border px-3 py-2 text-xs font-semibold ${existingResign ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-amber-300 bg-amber-50 text-amber-800'}`}>
+                  {existingResign
+                    ? resignTaken
+                    : 'เมื่อ HR อนุมัติ พนักงานจะพ้นสภาพตั้งแต่วันที่มีผล'}
+                </div>
+              )}
               {leaveQuotaCheck.remaining !== null && (
                 <div className={`rounded-xl border px-3 py-2 text-xs font-semibold flex items-center justify-between ${
-                  leaveQuotaCheck.valid
-                    ? 'border-sky-200 bg-sky-50/70 text-sky-800'
-                    : 'border-rose-300 bg-rose-50 text-rose-700'
+                  !leaveQuotaCheck.valid
+                    ? 'border-rose-300 bg-rose-50 text-rose-700'
+                    : leaveQuotaCheck.overDays
+                      ? 'border-amber-300 bg-amber-50 text-amber-800'
+                      : 'border-sky-200 bg-sky-50/70 text-sky-800'
                 }`}>
                   <span>
-                    {leaveQuotaCheck.valid
-                      ? `สิทธิ์คงเหลือ (${LEAVE_TYPE_LABELS[leaveForm.leave_type]}): ${leaveQuotaCheck.remaining} วัน (จากโควตา ${leaveQuotaCheck.quota} วัน)`
-                      : leaveQuotaCheck.message}
+                    {leaveQuotaCheck.message
+                      || `สิทธิ์คงเหลือ (${leaveTypeMeta(leaveForm.leave_type).label}): ${leaveQuotaCheck.remaining} วัน (จากโควตา ${leaveQuotaCheck.quota} วัน)`}
                   </span>
                 </div>
               )}
@@ -1904,7 +1988,7 @@ export default function HRDashboard() {
                   {leaveOverlapCheck.message}
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className={isResign ? 'hidden' : 'grid grid-cols-2 gap-3'}>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">ตั้งแต่วันที่</label>
                   <input type="date" value={leaveForm.start_date} onChange={(e) => handleLeaveStartChange(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
@@ -1947,7 +2031,7 @@ export default function HRDashboard() {
               )}
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onClick={() => setShowLeaveModal(false)} className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">ยกเลิก</button>
-                <button type="submit" disabled={leaveSaving || !leaveForm.days || Number(leaveForm.days) < 1 || !leaveQuotaCheck.valid || leaveOverlapCheck.hasOverlap} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <button type="submit" disabled={leaveSaving || (isResign ? !leaveForm.start_date || Boolean(existingResign) : !(Number(leaveForm.days) >= 1)) || !leaveQuotaCheck.valid || leaveOverlapCheck.hasOverlap} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                   {leaveSaving ? 'กำลังส่ง...' : 'ส่งคำขอลา'}
                 </button>
               </div>
@@ -2016,6 +2100,7 @@ export default function HRDashboard() {
           leaves={leaves}
           assets={assets}
           canEdit={canEdit}
+          wageReady={wageReady}
           onClose={() => setEditingEmp(null)}
           onSaved={loadAll}
           onRequestDelete={(emp) => {
@@ -2153,7 +2238,7 @@ export default function HRDashboard() {
                 <div className="font-bold text-slate-900">{rejectTarget.item?.emp_name}</div>
                 {rejectTarget.type === 'leave' ? (
                   <div className="text-xs text-slate-500 mt-0.5">
-                    {LEAVE_TYPE_LABELS[rejectTarget.item?.leave_type] || rejectTarget.item?.leave_type} · {rejectTarget.item?.start_date} ถึง {rejectTarget.item?.end_date} ({rejectTarget.item?.days} วัน)
+                    {leaveTypeMeta(rejectTarget.item?.leave_type).label} · {leaveSpan(rejectTarget.item)}{rejectTarget.item?.leave_type !== 'resign' && ` (${rejectTarget.item?.days} วัน)`}
                   </div>
                 ) : (
                   <div className="text-xs text-slate-500 mt-0.5">

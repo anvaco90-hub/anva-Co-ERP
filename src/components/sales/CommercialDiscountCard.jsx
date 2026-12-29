@@ -63,7 +63,7 @@ export default function CommercialDiscountCard({
       )}
       {discountAmount > 0 && (
         <span className="ml-auto font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-          -{baht(discountAmount)} {unitLabel}
+          ส่วนลด {baht(discountAmount)} {unitLabel}
         </span>
       )}
     </div>

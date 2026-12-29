@@ -325,7 +325,7 @@ export default function ExpenseDetailPage() {
         </section>
 
         <section className="lg:col-span-5 xl:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/60 px-4 py-3 text-xs space-y-1 shadow-2xs">
-          {num(e.discount_amount) > 0 && <Row k="ส่วนลด" v={`- ${baht(e.discount_amount)}`} />}
+          {num(e.discount_amount) > 0 && <Row k="ส่วนลด" v={baht(e.discount_amount)} />}
           <Row k="ยอดก่อน VAT" v={baht(e.subtotal)} />
           <Row k={`VAT${e.tax_type === 'vat_exempt' ? '' : ` ${num(e.vat_rate ?? 7)}%`}`} v={baht(e.vat_amount)} />
           <Row k="ยอดรวมทั้งสิ้น" v={baht(e.total_amount)} strong />

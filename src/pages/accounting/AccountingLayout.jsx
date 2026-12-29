@@ -14,7 +14,7 @@ export default function AccountingLayout() {
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      <ModuleTabsBar attached accent={section === '/expenses' ? 'sky' : 'amber'} items={moduleTabs(section, location)} />
+      <ModuleTabsBar attached items={moduleTabs(section, location)} />
 
       {/* Main Page Content */}
       <div>

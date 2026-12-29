@@ -350,7 +350,7 @@ export default function BackfillBillingItemsModal({
               <span>
                 {sumMatches
                   ? 'ยอดรวมรายการตรงกับเอกสารเดิมพอดี (ไม่กระทบสมุดรายวันและลูกหนี้)'
-                  : `ยอดรวมรายการยังไม่ตรงกับเอกสารเดิม (${diff > 0 ? `เกิน +${baht(diff)}` : `ขาด ${baht(Math.abs(diff))}`} บาท)`}
+                  : `ยอดรวมรายการยังไม่ตรงกับเอกสารเดิม (${diff > 0 ? `เกิน ${baht(diff)}` : `ขาด ${baht(Math.abs(diff))}`} บาท)`}
               </span>
             </div>
             <div className="font-sans tabular-nums text-sm">

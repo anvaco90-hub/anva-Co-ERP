@@ -209,10 +209,10 @@ export default function QuotationItemsSection({
 
         <div className="w-full space-y-1 md:max-w-sm">
           <SumLine label={vatIncluded ? 'รวมเป็นเงิน (รวม VAT)' : 'รวมเป็นเงิน'} value={baht(subtotal)} />
-          {Number(quotation.discount_amount || 0) > 0 && !isProject && <SumLine label="ส่วนลด" value={`-${baht(quotation.discount_amount)}`} tone="text-rose-600 dark:text-rose-400" />}
+          {Number(quotation.discount_amount || 0) > 0 && !isProject && <SumLine label="ส่วนลด" value={baht(quotation.discount_amount)} tone="text-rose-600 dark:text-rose-400" />}
           {Math.abs(afterDiscount - subtotal) >= 0.01 && <SumLine label={vatIncluded ? 'หลังหักส่วนลด (รวม VAT)' : 'หลังหักส่วนลด'} value={baht(afterDiscount)} />}
           <SumLine label={taxType === 'vat_exempt' ? 'ไม่มี VAT' : `VAT ${vatRate}%${vatIncluded ? ' (รวมในยอดแล้ว)' : ''}`} value={baht(quotation.vat_amount || 0)} />
-          {Number(quotation.wht_amount || 0) > 0 && <SumLine label={`หัก ณ ที่จ่าย ${quotation.wht_rate}%`} value={`-${baht(quotation.wht_amount)}`} tone="text-amber-700 dark:text-amber-400" />}
+          {Number(quotation.wht_amount || 0) > 0 && <SumLine label={`หัก ณ ที่จ่าย ${quotation.wht_rate}%`} value={baht(quotation.wht_amount)} tone="text-amber-700 dark:text-amber-400" />}
           <div className="flex items-baseline justify-between gap-4 border-t-2 border-slate-800 pt-1.5 dark:border-slate-300">
             <span className="font-bold">ยอดรวมทั้งสิ้น</span>
             <span className="text-xl font-bold tabular-nums whitespace-nowrap text-sky-800 dark:text-sky-300">{baht(quotation.grand_total || 0)} <span className="text-sm">{currency}</span></span>

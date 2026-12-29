@@ -7,7 +7,7 @@ import { printDoc } from '../../lib/printDoc'
 import { Printer, X } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 
-const PAY_TYPE_LABEL = { salary: 'เงินเดือน', ot: 'OT', bonus: 'โบนัส' }
+const PAY_TYPE_LABEL = { salary: 'เงินเดือน', ot: 'OT', bonus: 'โบนัส', salary_ot: 'เงินเดือน + OT' }
 
 export default function PayslipModal({ entry, employee, onClose }) {
   const company = useCompanyProfile()
@@ -51,7 +51,7 @@ export default function PayslipModal({ entry, employee, onClose }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-xl border border-slate-200 p-3 space-y-1.5">
               <div className="font-bold text-emerald-700 border-b border-slate-100 pb-1">รายการได้</div>
-              <div className="flex justify-between"><span>เงินเดือนประจำ</span><span className="font-mono">{baht(baseSalary)}</span></div>
+              <div className="flex justify-between"><span>{Number(entry.work_days) > 0 ? `ค่าจ้างรายวัน (${Number(entry.work_days)} วัน)` : 'เงินเดือนประจำ'}</span><span className="font-mono">{baht(baseSalary)}</span></div>
               <div className="flex justify-between"><span>ค่า OT ({entry.ot_hours || 0} ชม.)</span><span className="font-mono">{baht(otAmount)}</span></div>
               <div className="flex justify-between"><span>เบี้ยขยัน</span><span className="font-mono">{baht(diligenceBonus)}</span></div>
               <div className="flex justify-between"><span>ค่าคอมมิชชั่น</span><span className="font-mono">{baht(commission)}</span></div>

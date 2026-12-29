@@ -1825,7 +1825,7 @@ export default function QuotationForm() {
             <div className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/20 p-3 text-sm text-amber-900 dark:text-amber-300">
               <div className="font-bold">ใบเสนอราคารับงาน (BOQ · QT-P)</div>
               <div className="text-xs mt-0.5">
-                ใช้ราคาเสนอขายสุทธิจาก BOQ (Markup +{pricing.markupPercent}%) และไม่มีส่วนลดในเอกสาร
+                ใช้ราคาเสนอขายสุทธิจาก BOQ (Markup {pricing.markupPercent}%) และไม่มีส่วนลดในเอกสาร
               </div>
             </div>
           )}
@@ -1851,7 +1851,7 @@ export default function QuotationForm() {
                     value={taxType}
                     onChange={(e) => setTaxType(e.target.value)}
                   >
-                    <option value="vat_excluded">ราคาแยก VAT +7%</option>
+                    <option value="vat_excluded">ราคาแยก VAT 7%</option>
                     <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
                     <option value="vat_exempt">ไม่มี VAT</option>
                   </Select>
@@ -1881,7 +1881,7 @@ export default function QuotationForm() {
                   <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <div className="font-bold text-rose-700 dark:text-rose-300">
-                      คำเตือน: ราคาหลังหักส่วนลดต่ำกว่าต้นทุนรวม (-{baht(pricing.belowCostAmount)} {currency})
+                      คำเตือน: ราคาหลังหักส่วนลดต่ำกว่าต้นทุนรวม ({baht(pricing.belowCostAmount)} {currency})
                     </div>
                     <div className="text-xs text-amber-900 dark:text-amber-300">
                       ระบบอนุญาตให้ออกใบได้โดยไม่ต้องขออนุมัติ แต่จะบันทึกผู้ออกใบเสนอราคา:{' '}
@@ -1911,7 +1911,7 @@ export default function QuotationForm() {
                 {totalDiscount > 0 && (
                   <div className="flex justify-between text-rose-600 dark:text-rose-400">
                     <span>ส่วนลดรวม ({discountMode === 'whole_bill' ? 'ทั้งใบ' : 'ต่อรายการ'}):</span>
-                    <span className="font-sans tabular-nums font-bold">- {baht(totalDiscount)} {currency}</span>
+                    <span className="font-sans tabular-nums font-bold">{baht(totalDiscount)} {currency}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100 border-t border-slate-100 dark:border-slate-800 pt-2">
@@ -1929,7 +1929,7 @@ export default function QuotationForm() {
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>ภาษีมูลค่าเพิ่ม (VAT {taxType === 'vat_exempt' ? '0' : '7'}%{taxType === 'vat_included' ? ' รวมในยอด' : ''}):</span>
                   <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">
-                    {taxType === 'vat_included' ? '' : '+ '}{baht(vatAmount)} {currency}
+                    {baht(vatAmount)} {currency}
                   </span>
                 </div>
                 {whtParsed.rate > 0 && (
