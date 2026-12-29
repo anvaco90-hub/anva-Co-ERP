@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs'
 const read = (f) => readFileSync(new URL(`../src/pages/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const between = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)))
 
-test('site log month is not deleted, nor posted, before the saved rows were loaded', () => {
+test('site log month is not deleted before the saved rows were loaded, and office cost is not posted on a partial load', () => {
   const src = read('accounting/SiteAllocationPage.jsx')
   assert.match(between(src, 'const save = async', ".rpc('replace_site_logs'"), /if \(!logsReady\) return/)
   assert.doesNotMatch(src, /from\('staff_site_logs'\)\s*\.(delete|insert)\(/) // 221: a failed insert after the delete lost the month
-  assert.match(between(src, 'const post = async', 'postModuleJvs('), /if \(!logsReady\) return/)
+  // office cost is shared by contract value: a source that failed to load must stop the posting, not shrink the split
+  assert.match(between(src, 'const post = async', 'postModuleJvs('), /fetchContractProjects\(\)/)
+  assert.match(between(src, 'const fetchContractProjects', 'function AllocTab'), /if \(warn\.length\) throw/)
   assert.match(src, /fetchAll\(\(\) => supabase\.from\('staff_site_logs'\)/) // over 1,000 rows the newest month was cut
 })
 

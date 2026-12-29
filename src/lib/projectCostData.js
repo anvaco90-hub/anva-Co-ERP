@@ -2,7 +2,7 @@
 import { retentionPaymentCosts } from './retention.js'
 import { buildJobCostSheet } from './jobCostSheet.js'
 import { fetchAll, supabase as defaultSupabase } from './supabase.js'
-import { OFFICE_EXPENSE_COLUMNS, allocateOfficeCost, allocateSalaries, officeCost } from './siteAllocation.js'
+import { OFFICE_EXPENSE_COLUMNS, allocateOfficeCost, allocateSalaries, officeCost, officeShareValues, runsInMonth } from './siteAllocation.js'
 
 // one source failing (e.g. a migration not applied yet) must not blank the whole sheet;
 // paged, so a source past 1000 rows is read whole instead of cut short (audit G4)
@@ -33,32 +33,45 @@ const retentionRows = (rows) => rows.flatMap((r) => {
   return (r.retention_payments || []).map((p, n) => ({ ...p, amount: costs[n], id: `${r.id}-${n}`, retention_no: r.retention_no, contractor_name: r.contractor_name }))
 })
 
-// office cost and salaries shared by site days: project id -> { office, salary }, over the months each project has.
-// Only those months are read: every project's logs there (the split base) and office expenses dated in them.
-async function officeShares(client, siteMonths, projectIds, warn) {
-  const shares = new Map(projectIds.map((id) => [id, { office: 0, salary: 0, months: {} }]))
-  const monthsOf = new Map(projectIds.map((id) => [id, new Set(siteMonths.filter((l) => l.project_id === id).map((l) => l.month))]))
-  const months = [...new Set([...monthsOf.values()].flatMap((m) => [...m]))].sort()
-  if (!months.length) return shares
-  const [y, last] = months[months.length - 1].split('-').map(Number)
-  const after = last === 12 ? `${y + 1}-01-01` : `${y}-${String(last + 1).padStart(2, '0')}-01`
-  const [logs, officeExp, sal] = await Promise.all([
-    safe('ลงหน้างาน', () => client.from('staff_site_logs').select('staff_id, month, project_id, days').in('month', months), warn),
-    safe('ค่าใช้จ่ายออฟฟิศ', () => client.from('expenses').select(OFFICE_EXPENSE_COLUMNS).is('project_id', null).gte('expense_date', `${months[0]}-01`).lt('expense_date', after), warn),
-    safe('เงินเดือนออฟฟิศ', () => client.from('staff_salaries').select('staff_id, month, amount').in('month', months), warn),
+/** Every project with its quotations: what officeShareValues needs. */
+export async function loadContractProjects(client, warn) {
+  const [projects, quotations] = await Promise.all([
+    safe('โครงการ', () => client.from('projects').select('id, project_code, project_name, status, start_date, end_date, contract_extension_end, contract_amount, contract_quotation_id'), warn),
+    safe('ใบเสนอราคา', () => client.from('quotations').select('id, project_id, quotation_no, status, tax_type, subtotal, after_discount, vat_amount, issue_date, created_at'), warn),
   ])
-  for (const m of months) {
-    const monthLogs = logs.filter((l) => l.month === m)
-    const office = allocateOfficeCost(officeCost(officeExp.filter((e) => String(e.expense_date).startsWith(m))).byAccount, monthLogs)
-    const salary = allocateSalaries(Object.fromEntries(sal.filter((x) => x.month === m).map((x) => [x.staff_id, x.amount])), monthLogs)
-    for (const [id, share] of shares) {
-      if (!monthsOf.get(id).has(m)) continue
-      const o = office.find((r) => r.key === id)?.amount || 0
-      const s = salary.find((r) => r.key === id)?.amount || 0
-      share.office += o
-      share.salary += s
-      share.months[m] = o + s
-    }
+  return projects.map((p) => ({ ...p, quotations: quotations.filter((q) => q.project_id === p.id) }))
+}
+
+// project id -> { office, salary, months }. Office cost is shared by contract value over the projects running in each
+// month; salaries by each person's site days, over the months the project has any.
+async function officeShares(client, siteMonths, projectIds, warn, canSeeOffice) {
+  const shares = new Map(projectIds.map((id) => [id, { office: 0, salary: 0, months: {} }]))
+  if (!canSeeOffice || !projectIds.length) return shares
+  const add = (id, kind, month, amount) => {
+    const share = shares.get(id)
+    if (!share || !amount) return
+    share[kind] += amount
+    share.months[month] = (share.months[month] || 0) + amount
+  }
+
+  const contracts = await loadContractProjects(client, warn)
+  const mine = contracts.filter((p) => shares.has(p.id) && p.start_date)
+  const logMonths = [...new Set(siteMonths.filter((l) => shares.has(l.project_id)).map((l) => l.month))].sort()
+  const [officeExp, logs, sal] = await Promise.all([
+    // only from the first month one of these projects runs; months after their end drop out below
+    mine.length ? safe('ค่าใช้จ่ายออฟฟิศ', () => client.from('expenses').select(OFFICE_EXPENSE_COLUMNS).is('project_id', null)
+      .gte('expense_date', `${mine.map((p) => p.start_date.slice(0, 7)).sort()[0]}-01`), warn) : [],
+    logMonths.length ? safe('ลงหน้างาน', () => client.from('staff_site_logs').select('staff_id, month, project_id, days').in('month', logMonths), warn) : [],
+    logMonths.length ? safe('เงินเดือนออฟฟิศ', () => client.from('staff_salaries').select('staff_id, month, amount').in('month', logMonths), warn) : [],
+  ])
+  for (const m of new Set(officeExp.map((e) => String(e.expense_date).slice(0, 7)))) {
+    if (!mine.some((p) => runsInMonth(p, m))) continue
+    const rows = officeExp.filter((e) => String(e.expense_date).startsWith(m))
+    for (const r of allocateOfficeCost(officeCost(rows).byAccount, officeShareValues(contracts, m).values)) add(r.key, 'office', m, r.amount)
+  }
+  for (const m of logMonths) {
+    const salaries = Object.fromEntries(sal.filter((x) => x.month === m).map((x) => [x.staff_id, x.amount]))
+    for (const r of allocateSalaries(salaries, logs.filter((l) => l.month === m))) add(r.key, 'salary', m, r.amount)
   }
   return shares
 }
@@ -78,7 +91,7 @@ export async function loadSiteCosts({ client = defaultSupabase, canSeeOffice = f
     safe('รับเข้าสโตร์ตรง', () => client.from(COST.stockIns[0]).select(`project_id, ${COST.stockIns[1]}`).eq('reference_type', 'STK-IN'), warnings),
     canSeeOffice && projectIds.length ? safe('ลงหน้างาน', () => client.from('staff_site_logs').select('id, project_id, month'), warnings) : [],
   ])
-  const officeByProject = await officeShares(client, siteMonths, projectIds, warnings)
+  const officeByProject = await officeShares(client, siteMonths, projectIds, warnings, canSeeOffice)
   return {
     warnings,
     stockIns,
@@ -110,7 +123,7 @@ export async function loadProjectTotals(projects, { client = defaultSupabase, ca
     safe('stock_issue_lot_usage', () => client.from('stock_issue_lot_usage').select('id, issue_item_id, qty, lot_unit_cost, lot_type, source_project_id, stock_issues(id, project_id, issue_date, approval_status)'), warn),
     canSeeOffice ? safe('staff_site_logs', () => client.from('staff_site_logs').select('id, project_id, month'), warn) : [],
   ])
-  const shares = await officeShares(client, siteMonths, projects.map((p) => p.id), warn)
+  const shares = await officeShares(client, siteMonths, projects.map((p) => p.id), warn, canSeeOffice)
   const by = (rows, keyOf = (r) => r.project_id) => {
     const map = new Map()
     for (const r of rows) {
@@ -186,7 +199,7 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
   const pay = canSeeOffice ? await safe('สถานะจ่าย', eq('expenses_with_payment', 'id, pay_status, remaining_amount'), warn) : []
   const payById = Object.fromEntries(pay.map((r) => [r.id, r]))
 
-  const share = (await officeShares(client, siteMonths, [projectId], warn)).get(projectId)
+  const share = (await officeShares(client, siteMonths, [projectId], warn, canSeeOffice)).get(projectId)
 
   return {
     warnings: warn,

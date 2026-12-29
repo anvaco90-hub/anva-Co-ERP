@@ -6,7 +6,7 @@ import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { OFFICE, OFFICE_EXPENSE_COLUMNS, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, personShares } from '../../lib/siteAllocation'
+import { OFFICE, OFFICE_EXPENSE_COLUMNS, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, officeShareValues, personShares } from '../../lib/siteAllocation'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -14,6 +14,7 @@ import { loadErrorOf } from '../../lib/loadError'
 import CurrencyInput from '../../components/CurrencyInput'
 import StatusBadge from '../../components/common/StatusBadge'
 import { allocationEntries, allocPrefix } from '../../lib/moduleJournal'
+import { loadContractProjects } from '../../lib/projectCostData'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import InlineNote from '../../components/common/InlineNote'
 import FilterSelect from '../../components/common/FilterSelect'
@@ -33,9 +34,9 @@ const MonthField = ({ month, setMonth }) => (
 const rowCls = 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
 // Steps in the order a user works through a month
 const TABS = [
-  { key: 'log', step: 1, icon: ClipboardList, label: 'บันทึกวันลงหน้างาน', desc: 'ใครไปหน้างานไหนกี่วันในเดือนนี้' },
+  { key: 'log', step: 1, icon: ClipboardList, label: 'บันทึกวันลงหน้างาน', desc: 'ใช้ปันส่วนเงินเดือน' },
   { key: 'report', step: 2, icon: PieChart, label: 'ดูสัดส่วน % หน้างาน', desc: 'ตรวจสัดส่วนวันทำงานรายคน' },
-  { key: 'alloc', step: 3, icon: Building2, label: 'ปันส่วนค่าใช้จ่ายออฟฟิศ', desc: 'กระจายค่าใช้จ่ายส่วนกลางเข้าหน้างาน' },
+  { key: 'alloc', step: 3, icon: Building2, label: 'ปันส่วนค่าใช้จ่ายออฟฟิศ', desc: 'แบ่งตามมูลค่าสัญญาของโครงการ' },
   { key: 'salary', step: 4, icon: Wallet, label: 'ปันส่วนเงินเดือน', desc: 'กรอกเงินเดือนแล้วแบ่งเข้าหน้างาน' },
 ]
 const thaiMonth = (m) => {
@@ -89,7 +90,7 @@ export default function SiteAllocationPage() {
       <PageHeader
         icon={MapPin}
         title="ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ"
-        subtitle="บันทึกวันที่แต่ละคนลงหน้างานต่อเดือน แล้วปันส่วนค่าใช้จ่ายออฟฟิศเข้าต้นทุนหน้างานตาม % วันทำงาน"
+        subtitle="บันทึกวันที่แต่ละคนลงหน้างานต่อเดือน ปันส่วนเงินเดือนตามวันทำงาน และค่าใช้จ่ายออฟฟิศตามมูลค่าสัญญา"
       />
       <LoadError error={loadError} onRetry={load} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -119,8 +120,8 @@ export default function SiteAllocationPage() {
       )}
       {tab === 'log' && <LogTab {...{ staff, projects, logs, month, setMonth, canWrite, logsReady, reload: load }} />}
       {tab === 'report' && <ReportTab {...{ staff, logs, siteName }} />}
-      {tab === 'alloc' && <PostAllocationBar {...{ logs, logsReady, month, canPost: () => requireWrite(profile?.role, 'accounting') }} />}
-      {tab === 'alloc' && <AllocTab {...{ logs, month, setMonth, siteName }} />}
+      {tab === 'alloc' && <PostAllocationBar {...{ month, canPost: () => requireWrite(profile?.role, 'accounting') }} />}
+      {tab === 'alloc' && <AllocTab {...{ month, siteName }} />}
       {tab === 'salary' && <SalaryTab {...{ staff, logs, month, setMonth, siteName, canWrite }} />}
     </div>
   )
@@ -329,8 +330,20 @@ const fetchOfficeExpenses = (month) =>
   fetchAll(() => supabase.from('expenses').select(OFFICE_EXPENSE_COLUMNS).is('project_id', null)
     .gte('expense_date', `${month}-01`).lt('expense_date', nextMonthStart(month)))
 
-function AllocTab({ logs, month, setMonth, siteName }) {
+/** Projects with their contract value; throws when a source fails, because a missing project would change every share. */
+const fetchContractProjects = async () => {
+  const warn = []
+  const projects = await loadContractProjects(supabase, warn)
+  if (warn.length) throw new Error(warn.join(' · '))
+  return projects
+}
+
+function AllocTab({ month, siteName }) {
   const [expenses, setExpenses] = useState([])
+  const [contracts, setContracts] = useState([])
+  useEffect(() => {
+    fetchContractProjects().then(setContracts).catch((e) => toast(`โหลดมูลค่าสัญญาไม่สำเร็จ: ${e.message}`, 'error'))
+  }, [])
   const [loading, setLoading] = useState(false)
   useEffect(() => {
     let alive = true
@@ -346,13 +359,19 @@ function AllocTab({ logs, month, setMonth, siteName }) {
   }, [month])
 
   const { total: cost, byAccount, count, unposted } = useMemo(() => officeCost(expenses), [expenses])
-  const rows = useMemo(() => allocateOfficeCost(byAccount, logs.filter((l) => l.month === month)), [byAccount, logs, month])
-  const charged = rows.filter((r) => r.key !== OFFICE).reduce((s, r) => s + r.amount, 0)
+  const { values, skipped } = useMemo(() => officeShareValues(contracts, month), [contracts, month])
+  const rows = useMemo(() => allocateOfficeCost(byAccount, values), [byAccount, values])
+  const charged = rows.reduce((s, r) => s + r.amount, 0)
 
   return (
     <div className={`${card} space-y-3 p-4 text-sm`}>
       <SectionTitle icon={Building2}>ปันส่วนค่าใช้จ่ายออฟฟิศ · {thaiMonth(month)}</SectionTitle>
-      <Hint>ค่าใช้จ่ายที่ไม่ระบุโครงการในเดือนนี้ เฉพาะส่วนที่ลงบัญชีต้นทุน/ค่าใช้จ่าย (หมวด 5) แล้ว จะถูกแบ่งเข้าแต่ละหน้างานตาม % วันทำงานจากขั้นที่ 1{unposted > 0 && ` · ไม่รวม ${unposted} ใบที่ไม่มีรายการบัญชีที่อนุมัติแล้ว`}</Hint>
+      <Hint>ค่าใช้จ่ายที่ไม่ระบุโครงการในเดือนนี้ เฉพาะส่วนที่ลงบัญชีต้นทุน/ค่าใช้จ่าย (หมวด 5) แล้ว จะถูกแบ่งตามมูลค่าสัญญาก่อน VAT เข้าโครงการที่วันเริ่มและวันสิ้นสุดครอบเดือนนี้{unposted > 0 && ` · ไม่รวม ${unposted} ใบที่ไม่มีรายการบัญชีที่อนุมัติแล้ว`}</Hint>
+      {skipped.length > 0 && (
+        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          ยังไม่ได้รับส่วนแบ่ง {skipped.length} โครงการ เพราะไม่มีวันเริ่ม/วันสิ้นสุด หรือไม่มีมูลค่าสัญญา: {skipped.map((p) => p.project_code || p.project_name).join(', ')}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Kpi label={`ค่าใช้จ่ายออฟฟิศ (${count} รายการ)`} value={loading ? '...' : baht(cost)} />
         <Kpi label="ปันเข้าต้นทุนหน้างาน" value={baht(charged)} accent />
@@ -360,14 +379,14 @@ function AllocTab({ logs, month, setMonth, siteName }) {
       </div>
       <table className="w-full text-sm">
         <thead className="erp-thead">
-          <tr><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2 text-right">วันทำงานรวม</th><th className="px-3 py-2 text-right">%</th><th className="px-3 py-2 text-right">ค่าใช้จ่ายที่ปันส่วน</th></tr>
+          <tr><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2 text-right">มูลค่าสัญญา (ก่อน VAT)</th><th className="px-3 py-2 text-right">%</th><th className="px-3 py-2 text-right">ค่าใช้จ่ายที่ปันส่วน</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-          {rows.length === 0 && <tr><td colSpan={4} className="erp-empty">ยังไม่มีการลงหน้างานหรือค่าใช้จ่ายออฟฟิศในเดือนนี้</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={4} className="erp-empty">ยังไม่มีค่าใช้จ่ายออฟฟิศ หรือไม่มีโครงการที่ดำเนินการในเดือนนี้</td></tr>}
           {rows.map((r) => (
             <tr key={r.key} className={rowCls}>
-              <td className="px-3 py-1.5">{siteName(r.key)}{r.key === OFFICE && <span className="ml-1 text-slate-400">(ไม่ปันเข้างาน)</span>}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{r.days}</td>
+              <td className="px-3 py-1.5">{siteName(r.key)}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums">{baht(r.value)}</td>
               <td className="px-3 py-1.5 text-right tabular-nums">{r.pct.toFixed(2)}%</td>
               <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
             </tr>
@@ -482,7 +501,7 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
 
 // Posts one JV per project for the month: its office cost share (office's own share is not moved).
 // Salaries are report only: payroll posts no journal, so there is no salary balance to move.
-function PostAllocationBar({ logs, logsReady, month, canPost }) {
+function PostAllocationBar({ month, canPost }) {
   const [isPosted, setIsPosted] = useState(false)
   const [busy, setBusy] = useState(false)
   const refresh = useCallback(() => postedKeys(allocPrefix(month)).then((k) => setIsPosted(k.size > 0)), [month])
@@ -490,13 +509,14 @@ function PostAllocationBar({ logs, logsReady, month, canPost }) {
 
   const post = async () => {
     if (!canPost()) return
-    if (!logsReady) return toast('ข้อมูลวันลงหน้างานยังโหลดไม่สำเร็จ จึงยังลงบัญชีไม่ได้ กดลองใหม่ก่อน', 'error')
     setBusy(true)
     try {
-      const { data, error } = await fetchOfficeExpenses(month)
+      const [{ data, error }, contracts] = await Promise.all([fetchOfficeExpenses(month), fetchContractProjects()])
       if (error) return toast(errorMessage(error), 'error')
-      const entries = allocationEntries(month, allocateOfficeCost(officeCost(data).byAccount, logs.filter((l) => l.month === month)))
+      const entries = allocationEntries(month, allocateOfficeCost(officeCost(data).byAccount, officeShareValues(contracts, month).values))
       if (await postModuleJvs(allocPrefix(month), entries, `ปันส่วนเดือน ${month}`)) refresh()
+    } catch (e) {
+      toast(errorMessage(e), 'error')
     } finally {
       setBusy(false)
     }

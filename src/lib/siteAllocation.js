@@ -1,6 +1,7 @@
-// Staff site days per month -> % per person per site, and office-cost allocation to projects.
+// Staff site days per month -> % per person per site (salaries), and office-cost allocation to projects by contract value.
 // A log row: { staff_id, month: 'YYYY-MM', project_id (null = office), days }.
 import { isCancelledStatus } from './projectFinancials.js'
+import { contractOf } from './jobCostSheet.js'
 
 export const STAFF_DIVISIONS = ['โยธา', 'โซล่าเซลล์', 'ออฟฟิศ']
 export const OFFICE = 'office'
@@ -18,11 +19,6 @@ export function personShares(logs = []) {
   }
   for (const p of Object.values(out)) for (const s of Object.values(p.sites)) s.pct = p.total ? r2((s.days / p.total) * 100) : 0
   return out
-}
-
-/** All staff together: { total, sites: { [siteKey]: { days, pct } } } */
-export function siteShares(logs = []) {
-  return personShares(logs.map((l) => ({ ...l, staff_id: 'all' }))).all || { total: 0, sites: {} }
 }
 
 /** Columns officeCost needs from `expenses`. */
@@ -52,20 +48,48 @@ export function officeCost(expenses = []) {
   return { total: r2(Object.values(byAccount).reduce((s, n) => s + n, 0)), byAccount, count, unposted }
 }
 
+/** The project's own dates cover some day of the month ('YYYY-MM'). An extension of the contract moves its end. */
+export function runsInMonth(project, month) {
+  const end = [project.end_date, project.contract_extension_end].filter(Boolean).sort().at(-1)
+  return Boolean(project.start_date && end) && project.start_date.slice(0, 7) <= month && end.slice(0, 7) >= month
+}
+
 /**
- * Splits each account's cost over sites by staff-day share. Office days keep their part (not charged to a project).
- * Rounding remainder goes to the largest share so the parts of an account sum to its cost.
- * byAccount: officeCost().byAccount. Returns [{ key, days, pct, amount, accounts: { [code]: amount } }].
+ * Who shares the office cost of a month: projects running in it, weighted by contract value before VAT (owner decision 2026-12-29).
+ * projects: rows with their `quotations`. Returns { values: [{ key, value }], skipped: [project] };
+ * skipped = projects that would share but miss their dates (while in progress) or their contract value.
  */
-export function allocateOfficeCost(byAccount = {}, logs = []) {
-  const { total, sites } = siteShares(logs)
+export function officeShareValues(projects = [], month) {
+  const values = []
+  const skipped = []
+  for (const p of projects) {
+    if (isCancelledStatus(p.status)) continue
+    const dated = Boolean(p.start_date && (p.end_date || p.contract_extension_end))
+    if (!runsInMonth(p, month)) {
+      if (!dated && p.status === 'in_progress') skipped.push(p)
+      continue
+    }
+    const value = contractOf(p, p.quotations).subtotal
+    if (value > 0) values.push({ key: p.id, value })
+    else skipped.push(p)
+  }
+  return { values, skipped }
+}
+
+/**
+ * Splits each account's cost over projects by value. All of it goes to projects; with no project it stays in the office.
+ * Rounding remainder goes to the largest share so the parts of an account sum to its cost.
+ * byAccount: officeCost().byAccount. values: officeShareValues().values. Returns [{ key, value, pct, amount, accounts: { [code]: amount } }].
+ */
+export function allocateOfficeCost(byAccount = {}, values = []) {
+  const total = values.reduce((s, v) => s + v.value, 0)
   const costs = Object.entries(byAccount).filter(([, cost]) => cost)
   if (!total || !costs.length) return []
-  const rows = Object.entries(sites)
-    .map(([key, s]) => ({ key, days: s.days, pct: s.pct, amount: 0, accounts: {} }))
-    .sort((a, b) => b.days - a.days)
+  const rows = values
+    .map(({ key, value }) => ({ key, value, pct: r2((value / total) * 100), amount: 0, accounts: {} }))
+    .sort((a, b) => b.value - a.value)
   for (const [code, cost] of costs) {
-    for (const r of rows) r.accounts[code] = r2((cost * r.days) / total)
+    for (const r of rows) r.accounts[code] = r2((cost * r.value) / total)
     const diff = r2(cost - rows.reduce((s, r) => s + r.accounts[code], 0))
     rows[0].accounts[code] = r2(rows[0].accounts[code] + diff)
   }

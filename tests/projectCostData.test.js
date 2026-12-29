@@ -99,22 +99,29 @@ test('each table lands in its own input key', async () => {
   assert.equal(input.laborLines[0].table, 'daily_labor_lines')
 })
 
-// G4: office share reads only the months this project has site days, and every source is paged
-test('office allocation reads logs and office expenses of the project site months only', async () => {
+test('office cost is shared by contract value over the months the project runs; salaries by site days', async () => {
   const calls = []
+  const exp = (expense_date, debit) => ({ expense_date, status: 'จ่ายเงินแล้ว', project_id: null, journal_entries: { accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit, credit: 0, chart_of_accounts: { account_code: '5270-01' } }] } })
+  const data = {
+    projects: [
+      { id: 'p1', status: 'in_progress', start_date: '2026-11-15', end_date: '2026-12-31', contract_amount: 1070 },
+      { id: 'p2', status: 'in_progress', start_date: '2026-12-01', end_date: '2027-03-31', contract_amount: 3210 },
+    ],
+    staff_site_logs: [{ staff_id: 's', month: '2026-12', project_id: 'p1', days: 1 }],
+    staff_salaries: [{ staff_id: 's', month: '2026-12', amount: 500 }],
+  }
   const client = {
     from(table) {
-      const q = { then: (ok) => ok({ data: table === 'staff_site_logs' ? [{ staff_id: 's', month: '2026-12', project_id: 'p1', days: 1 }] : [], error: null }) }
-      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = (...a) => { calls.push([table, m, ...a]); return q }
+      let office = false
+      const q = { then: (ok) => ok({ data: table === 'expenses' && office ? [exp('2026-11-20', 100), exp('2026-12-05', 400), exp('2027-01-05', 900)] : data[table] || [], error: null }) }
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = (...a) => { if (m === 'is') office = true; calls.push([table, m, ...a]); return q }
       return q
     },
   }
-  await loadProjectCost('p1', { client, canSeeOffice: true })
-  const has = (t, m, ...a) => calls.some((c) => c[0] === t && c[1] === m && JSON.stringify(c.slice(2)) === JSON.stringify(a))
-  assert.ok(has('staff_site_logs', 'eq', 'project_id', 'p1'))
-  assert.ok(has('staff_site_logs', 'in', 'month', ['2026-12']))
-  assert.ok(has('expenses', 'gte', 'expense_date', '2026-12-01'))
-  assert.ok(has('expenses', 'lt', 'expense_date', '2027-01-01'))
+  const { input } = await loadProjectCost('p1', { client, canSeeOffice: true })
+  assert.equal(input.officeAllocated, 200) // all of November, a quarter of December, nothing after its end
+  assert.equal(input.salaryAllocated, 500)
+  assert.ok(calls.some((c) => c[0] === 'expenses' && c[1] === 'gte' && c[3] === '2026-11-01'))
 })
 
 test('a source past 1000 rows is read in full', async () => {

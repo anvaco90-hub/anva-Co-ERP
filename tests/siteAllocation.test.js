@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { personShares, siteShares, allocateOfficeCost, officeCost, allocateSalaries, OFFICE } from '../src/lib/siteAllocation.js'
+import { personShares, allocateOfficeCost, officeCost, officeShareValues, runsInMonth, allocateSalaries, OFFICE } from '../src/lib/siteAllocation.js'
 
 const logs = [
   { staff_id: 'a', project_id: 'p1', days: 15 },
@@ -15,13 +15,30 @@ describe('siteAllocation', () => {
     assert.deepEqual(s.a.sites, { p1: { days: 15, pct: 75 }, p2: { days: 5, pct: 25 } })
     assert.equal(s.b.sites[OFFICE].pct, 50)
   })
-  it('all staff shares', () => {
-    assert.deepEqual(siteShares(logs), { total: 40, sites: { p1: { days: 25, pct: 62.5 }, p2: { days: 5, pct: 12.5 }, [OFFICE]: { days: 10, pct: 25 } } })
+  it('a project shares a month its own dates touch; an extension moves the end', () => {
+    const p = { start_date: '2026-03-31', end_date: '2026-05-01' }
+    assert.deepEqual(['2026-02', '2026-03', '2026-04', '2026-05', '2026-06'].map((m) => runsInMonth(p, m)), [false, true, true, true, false])
+    assert.equal(runsInMonth({ ...p, contract_extension_end: '2026-06-10' }, '2026-06'), true)
+    assert.equal(runsInMonth({ start_date: '2026-03-01' }, '2026-04'), false)
   })
-  it('allocates cost by staff-days and sums exactly', () => {
-    const rows = allocateOfficeCost({ '5270-01': 1000 }, logs)
-    assert.deepEqual(rows.map((r) => [r.key, r.amount]), [['p1', 625], [OFFICE, 250], ['p2', 125]])
-    const odd = allocateOfficeCost({ '5270-01': 100 }, [{ staff_id: 'a', project_id: 'x', days: 1 }, { staff_id: 'a', project_id: 'y', days: 1 }, { staff_id: 'a', project_id: 'z', days: 1 }])
+  it('weights are contract values before VAT; projects that miss dates or value are named', () => {
+    const run = { status: 'in_progress', start_date: '2026-01-01', end_date: '2026-12-31' }
+    const { values, skipped } = officeShareValues([
+      { id: 'a', ...run, contract_amount: 1070 },
+      { id: 'b', ...run, contract_amount: 9999, quotations: [{ id: 'q', status: 'อนุมัติแล้ว', subtotal: 3000, vat_amount: 210 }] },
+      { id: 'no-value', ...run },
+      { id: 'no-dates', status: 'in_progress', contract_amount: 1070 },
+      { id: 'cancelled', ...run, status: 'cancelled', contract_amount: 1070 },
+      { id: 'over', ...run, end_date: '2026-02-28', contract_amount: 1070 },
+    ], '2026-06')
+    assert.deepEqual(values, [{ key: 'a', value: 1000 }, { key: 'b', value: 3000 }])
+    assert.deepEqual(skipped.map((p) => p.id), ['no-value', 'no-dates'])
+  })
+  it('allocates all of the cost by value and sums exactly', () => {
+    const rows = allocateOfficeCost({ '5270-01': 1000 }, [{ key: 'a', value: 1000 }, { key: 'b', value: 3000 }])
+    assert.deepEqual(rows.map((r) => [r.key, r.pct, r.amount]), [['b', 75, 750], ['a', 25, 250]])
+    assert.deepEqual(allocateOfficeCost({ '5270-01': 1000 }, []), [])
+    const odd = allocateOfficeCost({ '5270-01': 100 }, ['x', 'y', 'z'].map((key) => ({ key, value: 1 })))
     assert.equal(odd.reduce((s, r) => s + r.amount, 0).toFixed(2), '100.00')
   })
   const line = (account_code, debit, credit = 0) => ({ debit, credit, chart_of_accounts: { account_code } })
@@ -40,7 +57,7 @@ describe('siteAllocation', () => {
   })
   it('the parts of each account sum to exactly what was booked in it', () => {
     const byAccount = { '5270-01': 100, '5110-01': 0.01, '5120-01': 33.34 }
-    const rows = allocateOfficeCost(byAccount, ['x', 'y', 'z'].map((project_id) => ({ staff_id: 'a', project_id, days: 1 })))
+    const rows = allocateOfficeCost(byAccount, ['x', 'y', 'z'].map((key) => ({ key, value: 1 })))
     for (const [code, cost] of Object.entries(byAccount)) assert.equal(rows.reduce((s, r) => s + r.accounts[code], 0).toFixed(2), cost.toFixed(2))
     assert.equal(rows.reduce((s, r) => s + r.amount, 0).toFixed(2), '133.35')
   })
