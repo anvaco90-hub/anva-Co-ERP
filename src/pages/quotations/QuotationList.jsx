@@ -429,7 +429,7 @@ export default function QuotationList() {
             className="w-52"
             buttonClassName="erp-field !h-9 !py-1"
           />
-          <div className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5">
+          <div className="erp-field-box flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5">
             <Calendar className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
             <FilterSelect
               value={datePreset}

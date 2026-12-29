@@ -14,10 +14,10 @@
 /* ANVA & CO. SOLAR ERP DESIGN TOKENS (LIGHT & DARK THEMES)      */
 /* ============================================================== */
 :root {
-  --bg: #F6F8F7;
+  --bg: #F3F8F5;
   --surface: #FFFFFF;
   --surface-2: #EEF3F0;
-  --border: #AEBBB4;
+  --border: #CBD8D1;
   --text: #14201A;
   --text-muted: #5B6B63;
   --primary: #16A34A;
@@ -27,8 +27,8 @@
   --danger: #DC2626;
   --info: #0284C7;
 
-  /* Sidebar (เข้มเสมอทั้งสองธีม): กลางวันค่าเดิม */
-  --sb-bg: #0B111E;
+  /* Sidebar (เข้มเสมอทั้งสองธีม): เขียวเข้มนุ่ม */
+  --sb-bg: #12352A;
   --sb-strong: #FFFFFF;
   --sb-accent-text: #6EE7B7;
   --sb-accent-icon: #34D399;
@@ -49,11 +49,20 @@
   --slate-900: 15 23 42;
   --slate-950: 2 6 23;
 
-  /* สีเส้นทั้งระบบ (border-slate-*, divide-slate-*) เข้มกว่าสเกลพื้นหนึ่งขั้นให้เห็นชัด เลขที่ไม่กำหนดใช้ค่า --slate-* */
-  --line-100: 203 213 225;
-  --line-200: 168 180 198;
-  --line-300: 148 163 184;
-  --line-400: 120 136 158;
+  /* สีเส้นทั้งระบบ (border-slate-*, divide-slate-*): เส้นการ์ดและตารางจาง ช่องกรอกใช้ --line-field ที่ชัดกว่า เลขที่ไม่กำหนดใช้ค่า --slate-* */
+  --line-100: 232 239 235;
+  --line-200: 217 227 222;
+  --line-300: 200 213 206;
+  --line-400: 160 176 168;
+  --line-field: 134 152 143;
+}
+
+/* ช่องที่ผู้ใช้กรอกหรือเลือก (erp-field-box = กล่องที่มีเส้นแทนช่องข้างใน): เปลี่ยนค่าตัวแปรที่ตัวช่องเอง สีตอน focus และสีแดงตอนกรอกผิดจึงยังทำงาน */
+@media screen {
+  html:not(.dark) :is(input, select, textarea, .erp-field, .erp-field-box, .input, button[aria-haspopup="menu"]) {
+    --line-200: var(--line-field);
+    --line-300: var(--line-field);
+  }
 }
 
 /* โหมดกลางคืนถนอมสายตา: พื้นไม่ดำสนิท, ชั้นพื้นแยกชัด (bg < card < ยกขึ้น), ตัวอักษรไม่ขาวจ้า, สีเน้นลดความสด */
@@ -69,7 +78,7 @@ html.dark, .dark {
   --primary-soft: #1B3326;
 
   /* Sidebar กลางคืน: เข้มกว่าพื้นเนื้อหาเล็กน้อยเพื่อแยกระดับ, ตัวอักษรไม่ขาวจ้า, เขียว pastel ชุดเดียวกับระบบ */
-  --sb-bg: #0D1014;
+  --sb-bg: #0E1814;
   --sb-strong: #E2E6EA;
   --sb-accent-text: #8BD6B2;
   --sb-accent-icon: #6CCB9F;
@@ -92,13 +101,13 @@ html.dark, .dark {
   --slate-900: 25 29 35;
   --slate-950: 17 20 25;
 
-  --line-100: 76 84 96;
-  --line-200: 76 84 96;
+  --line-100: 52 59 69;
+  --line-200: 60 68 79;
   --line-300: var(--slate-300);
   --line-400: var(--slate-400);
   --line-600: 92 101 114;
-  --line-700: 76 84 96;
-  --line-800: 76 84 96;
+  --line-700: 60 68 79;
+  --line-800: 52 59 69;
 }
 
 /* สีประจำโมดูล (กำหนดว่าโมดูลไหนใช้สีไหนที่ src/lib/moduleTheme.js): โทนอัญมณีลดความสด เลี่ยงแดง/ส้ม/เขียวสดที่เป็นสีสถานะ
@@ -251,7 +260,7 @@ html.dark select,
 html.dark textarea {
   color: rgb(var(--slate-100)) !important;
   background-color: rgb(var(--slate-900));
-  border-color: rgb(var(--line-700));
+  border-color: rgb(var(--line-600));
 }
 
 input::placeholder, textarea::placeholder {
