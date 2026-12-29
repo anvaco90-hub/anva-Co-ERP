@@ -20,11 +20,16 @@ import {
 } from 'lucide-react'
 
 import { isCancelledStatus } from '../../lib/projectFinancials'
+import { receiptNosByBilling } from '../../lib/salesDocuments'
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
+
+const isCreditNoteRow = (r) => Number(r.base_amount) < 0 || Boolean(r.document_no?.startsWith('CN-'))
+// VAT booked at the billing note is listed under the BL number; the receipt number follows it
+const outputDocNo = (r) => (r.receipt_nos ? `${r.document_no} (${r.receipt_nos})` : r.document_no)
 
 export default function TaxReportsPage() {
   const { profile } = useAuth()
@@ -132,6 +137,12 @@ export default function TaxReportsPage() {
         })
       }
 
+      const outputNos = (taxList || []).filter((r) => r.tax_type === 'OUTPUT_VAT' && !isCreditNoteRow(r)).map((r) => r.document_no)
+      const billRes = outputNos.length > 0
+        ? await fetchAll(() => supabase.from('sales_invoices').select('id, invoice_no, tax_receipts(receipt_no, status)').in('invoice_no', outputNos))
+        : { data: [] }
+      const receiptNos = receiptNosByBilling(billRes.data || [])
+
       const contactIds = [
         ...new Set([
           ...(taxList || []).map((r) => r.contact_id).filter(Boolean),
@@ -160,7 +171,7 @@ export default function TaxReportsPage() {
           : { data: [] },
       ])
 
-      setLoadError(loadErrorOf({ error: cnErr }, { error: qtItemsErr }, contactsRes, vendorsRes, customersRes, projectsRes))
+      setLoadError(loadErrorOf({ error: cnErr }, { error: qtItemsErr }, billRes, contactsRes, vendorsRes, customersRes, projectsRes))
 
       const contactMap = {}
       for (const v of vendorsRes.data || []) {
@@ -198,6 +209,7 @@ export default function TaxReportsPage() {
           company_name: contactMap[r.contact_id].company_name || contactMap[r.contact_id].business_name,
         } : (r.party_name ? { company_name: r.party_name } : null),
         projects: projectMap[r.project_id] || null,
+        receipt_nos: r.tax_type === 'OUTPUT_VAT' ? receiptNos[r.document_no] || '' : '',
       }))
 
       setTaxRecords(mapped)
@@ -257,10 +269,11 @@ export default function TaxReportsPage() {
   // Search narrows the tables on screen only; totals and exports always cover the whole tax period.
   const qText = searchQuery.trim().toLowerCase()
   const bySearch = (list) => (!qText ? list : list.filter((r) =>
-    [r.document_no, r.source_doc_no, r.vendor_tax_invoice_no, r.tax_invoice_no, r.cn_no, r.doc_no, r.party_name, r.contacts?.company_name, r.projects?.project_code, r.projects?.project_name]
+    [r.document_no, r.receipt_nos, r.source_doc_no, r.vendor_tax_invoice_no, r.tax_invoice_no, r.cn_no, r.doc_no, r.party_name, r.contacts?.company_name, r.projects?.project_code, r.projects?.project_name]
       .some((v) => String(v || '').toLowerCase().includes(qText))))
 
   // Totals calculations
+  const outputCnCount = outputVatRows.filter(isCreditNoteRow).length
   const totalOutputBase = outputVatRows.reduce((s, r) => s + Number(r.base_amount || 0), 0)
   const totalOutputVat = outputVatRows.reduce((s, r) => s + Number(r.vat_amount || 0), 0)
 
@@ -309,7 +322,7 @@ export default function TaxReportsPage() {
     const rows = outputVatRows.map((r, i) => [
       i + 1,
       r.document_date,
-      r.document_no,
+      outputDocNo(r),
       r.contacts?.company_name || 'ลูกค้าทั่วไป',
       r.projects?.project_code || '-',
       r.contacts?.tax_id || '-',
@@ -406,7 +419,7 @@ export default function TaxReportsPage() {
       {/* VAT Summary Comparison Bar (ภ.พ.30 Net): ขาย - ซื้อ - เครดิตยกมา = ต้องชำระ */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 shadow-2xs">
-          <span className="text-xs font-medium text-sky-700">ภาษีขาย<span className="block text-slate-500">{outputVatRows.length} ใบกำกับ</span></span>
+          <span className="text-xs font-medium text-sky-700">ภาษีขาย<span className="block text-slate-500">{outputVatRows.length - outputCnCount} ใบกำกับ{outputCnCount > 0 && ` · ${outputCnCount} ใบลดหนี้`}</span></span>
           <span className="text-lg font-bold text-sky-900 tabular-nums">{formatBaht(totalOutputVat)}</span>
         </div>
         <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 shadow-2xs">
@@ -538,10 +551,10 @@ export default function TaxReportsPage() {
                       <td className="px-3 py-1.5 whitespace-nowrap">{formatThaiDate(row.document_date)}</td>
                       <td className="px-3 py-1.5 font-mono font-bold whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span className={Number(row.base_amount) < 0 || row.document_no?.startsWith('CN-') ? 'text-rose-700' : 'text-sky-800'}>
-                            {row.document_no}
+                          <span className={isCreditNoteRow(row) ? 'text-rose-700' : 'text-sky-800'}>
+                            {outputDocNo(row)}
                           </span>
-                          {(Number(row.base_amount) < 0 || row.document_no?.startsWith('CN-')) && (
+                          {isCreditNoteRow(row) && (
                             <span className="text-[11px] text-rose-800 font-bold">
                               ใบลดหนี้
                             </span>
@@ -995,7 +1008,7 @@ function TaxRecordDetailModal({ row, onClose }) {
           <DetailHeader
             icon={FileText}
             title="รายการภาษี"
-            no={row.document_no}
+            no={outputDocNo(row)}
             sub={`วันที่เอกสาร: ${formatThaiDate(row.document_date)} · งวดภาษี ${THAI_MONTHS[row.tax_month - 1]} ${Number(row.tax_year) + 543}`}
             onClose={onClose}
             badges={<span className="text-xs font-medium text-slate-700 dark:text-slate-200">{badgeText}</span>}
@@ -1017,7 +1030,7 @@ function TaxRecordDetailModal({ row, onClose }) {
                 </Link>
               ) : row.projects?.project_code || 'ส่วนกลางบริษัท'],
               row.source_doc_no && ['เอกสารต้นทาง', <span className="font-mono">{row.source_doc_no}</span>],
-              ['ใบกำกับ / อ้างอิง', <span className="font-mono">{row.vendor_tax_invoice_no || row.document_no}</span>],
+              ['ใบกำกับ / อ้างอิง', <span className="font-mono">{row.vendor_tax_invoice_no || outputDocNo(row)}</span>],
               row.vendor_tax_invoice_no && ['เลขภายใน', <span className="font-mono">{row.document_no}</span>],
             ]}
             amounts={[

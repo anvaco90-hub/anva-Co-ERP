@@ -16,10 +16,21 @@ import {
   isQuotationBillingLocked,
   installmentStatus,
   revenueAccountCode,
+  receiptNosByBilling,
 } from '../src/lib/salesDocuments.js'
 
 const pct = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'percent', amount_value: value })
 const baht = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'amount', amount_value: value })
+
+describe('receipts of a billing note', () => {
+  it('lists every live receipt and leaves out the cancelled ones', () => {
+    assert.deepEqual(receiptNosByBilling([
+      { invoice_no: 'BL1', tax_receipts: [{ receipt_no: 'IV2', status: 'ออกแล้ว' }, { receipt_no: 'IV1', status: 'ออกแล้ว' }] },
+      { invoice_no: 'BL2', tax_receipts: [{ receipt_no: 'IV3', status: 'ยกเลิก' }] },
+      { invoice_no: 'BL3', tax_receipts: [] },
+    ]), { BL1: 'IV1, IV2' })
+  })
+})
 
 describe('VAT point', () => {
   it('defaults: project → inv, product → bl', () => {

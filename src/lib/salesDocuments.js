@@ -23,6 +23,13 @@ export function effectiveVatPoint(billing) {
   return billing?.is_legacy || billing?.vat_point == null ? 'bl' : billing.vat_point
 }
 
+/** Receipts issued for each billing note: { BL number: 'IV1, IV2' }. Cancelled receipts are left out. */
+export function receiptNosByBilling(billings = []) {
+  return Object.fromEntries(billings
+    .map((b) => [b.invoice_no, (b.tax_receipts || []).filter((r) => !isCancelledStatus(r.status)).map((r) => r.receipt_no).sort().join(', ')])
+    .filter(([, nos]) => nos))
+}
+
 /** Printed title: BL by own vat_point, INV and CN fixed. */
 export function printTitle(docType, doc) {
   if (docType === 'CN') return 'ใบลดหนี้/ใบกำกับภาษี'
