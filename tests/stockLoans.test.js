@@ -5,7 +5,7 @@ import { dedupeReceiptLots } from '../src/lib/receiptLotDedupe.js'
 
 const item = (id, item_id, quantity) => ({ id, item_id, quantity, inventory_items: { item_name: item_id, unit: 'ชิ้น' } })
 const back = (loan_item_id, quantity, extra = {}) => ({ id: `${loan_item_id}-${quantity}`, loan_item_id, quantity, kind: 'return', cancelled_at: null, ...extra })
-const loan = (extra = {}) => ({ id: 'L', direction: 'in', due_date: '2027-01-15', cancelled_at: null, stock_loan_items: [item('a', 'A', 10)], stock_loan_returns: [], stock_loan_lots: [], ...extra })
+const loan = (extra = {}) => ({ id: 'L', direction: 'in', received_date: '2026-12-20', due_date: '2027-01-15', cancelled_at: null, stock_loan_items: [item('a', 'A', 10)], stock_loan_returns: [], stock_loan_lots: [], ...extra })
 
 test('owed = borrowed - returned - lost; a cancelled return does not count; a removed line is hidden', () => {
   const v = loanView(loan({
@@ -42,6 +42,17 @@ test('stock page: each direction apart, cancelled and settled loans left out', (
     loan({ cancelled_at: 'x' }),
     loan({ stock_loan_returns: [back('a', 10)] }),
   ]), { A: { in: 6, out: 2 } })
+})
+
+test('borrowed goods that have not arrived are waiting: never owed or overdue; lent goods never wait', () => {
+  const waiting = loan({ received_date: null })
+  const v = loanView(waiting, '2030-01-01')
+  assert.deepEqual([v.status, v.qty, v.owed], ['waiting', 10, 0])
+  assert.deepEqual(owedByItem([waiting]), {})
+  assert.equal(loansOfTab([v], 'owed').length, 0)
+  assert.equal(loansOfTab([v], 'waiting').length, 1)
+  assert.equal(loanView(loan({ received_date: null, cancelled_at: 'x' }), '2030-01-01').status, 'cancelled')
+  assert.equal(loanView(loan({ direction: 'out', received_date: null }), '2026-12-29').status, 'open')
 })
 
 test('the outstanding tab includes overdue loans', () => {

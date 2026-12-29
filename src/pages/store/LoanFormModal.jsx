@@ -35,6 +35,8 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     contact_id: loan?.contact_id || '',
     party_name: loan?.party_type === 'other' ? loan.party_name : '',
     loan_date: loan?.loan_date || localToday(),
+    received: Boolean(loan?.received_date),
+    received_date: loan?.received_date || localToday(),
     due_date: loan?.due_date || '',
     fee: loan?.fee ?? '',
     project_id: loan?.project_id || '',
@@ -64,6 +66,7 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
   })
   useEffect(() => { load() }, [])
 
+  const hasReturns = lines.some((l) => l.settled > 0)
   const itemOf = (id) => items.find((i) => i.id === id)
   const needsPrice = (l) => dir === 'in' && !l.saved && l.item_id && !(lastPriceOf(itemOf(l.item_id)) > 0)
 
@@ -71,6 +74,7 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     if (form.party_type === 'contact' && !form.contact_id) return 'กรุณาเลือกรายชื่อจากทะเบียน'
     if (form.party_type === 'other' && !form.party_name.trim()) return 'กรุณาพิมพ์ชื่อที่ยืม-คืนด้วย'
     if (!form.loan_date) return 'กรุณาระบุวันที่ยืม'
+    if (dir === 'in' && form.received && (!form.received_date || form.received_date < form.loan_date)) return 'วันที่รับของต้องไม่ก่อนวันที่ยืม'
     if (form.due_date && form.due_date < form.loan_date) return 'กำหนดคืนต้องไม่ก่อนวันที่ยืม'
     if (lines.some((l) => !l.item_id || !(Number(l.quantity) > 0))) return 'กรุณาเลือกวัสดุและใส่จำนวนให้ครบทุกแถว'
     if (lines.some((l) => needsPrice(l) && !(Number(l.unit_cost) > 0))) return 'วัสดุที่ยังไม่เคยมีราคา ต้องใส่ราคาต่อหน่วยโดยประมาณ'
@@ -84,7 +88,12 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     setBusy(true)
     const contact = contacts.find((c) => c.id === form.contact_id)
     const party_name = form.party_type === 'contact' ? (contact ? contactName(contact) : loan?.party_name) : form.party_name
-    const { data, error: err } = await saveLoan(loan?.id || null, { ...form, party_name, fee: String(form.fee ?? ''), direction: dir },
+    const { received, received_date, ...head } = form
+    const arrived = received ? received_date : ''
+    // sent only when it was changed here: a form opened before someone else pressed "รับของ" must not undo that
+    const sendArrived = dir === 'in' && (!loan || arrived !== (loan.received_date || ''))
+    const { data, error: err } = await saveLoan(loan?.id || null,
+      { ...head, party_name, fee: String(form.fee ?? ''), direction: dir, ...(sendArrived && { received_date: arrived }) },
       lines.map((l) => ({ item_id: l.item_id, quantity: l.quantity, unit_cost: l.unit_cost })))
     setBusy(false)
     if (err) return setError(rpcErrorText(err))
@@ -96,7 +105,7 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     <Modal onClose={busy ? undefined : onClose} size="lg" label={`${LOAN_DIRECTION[dir]}วัสดุ`} className="overflow-hidden">
       <div className="px-4 pt-4">
         <DetailHeader icon={ArrowLeftRight} title={loan ? `แก้ไขใบ${LOAN_DIRECTION[dir]}` : `บันทึก${LOAN_DIRECTION[dir]}`} no={loan?.loan_no}
-          sub={dir === 'in' ? 'เรายืมของคนอื่นมา สต็อกจะเพิ่ม' : 'เราให้คนอื่นยืม สต็อกจะลด'} onClose={onClose} />
+          sub={dir === 'in' ? 'เรายืมของคนอื่นมา สต็อกจะเพิ่มเมื่อรับของ' : 'เราให้คนอื่นยืม สต็อกจะลด'} onClose={onClose} />
       </div>
       <div className="max-h-[72vh] space-y-3 overflow-y-auto p-4 text-sm">
         <LoadError error={loadError} onRetry={load} />
@@ -133,6 +142,18 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
           <div><span className="erp-label">ค่ายืม (บาท)</span>
             <CurrencyInput value={form.fee} onChange={(v) => set('fee', v)} placeholder="ไม่มี" showScaleHelper={false} ariaLabel="ค่ายืม" /></div>
         </div>
+
+        {dir === 'in' && (
+          <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
+            <label className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100" title={hasReturns ? 'มีรายการคืนแล้ว ต้องยกเลิกรายการคืนก่อน' : undefined}>
+              <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={form.received} disabled={hasReturns} onChange={(e) => set('received', e.target.checked)} />
+              ได้รับของแล้ว
+            </label>
+            {form.received
+              ? <input type="date" aria-label="วันที่รับของ" className="erp-field w-40" min={form.loan_date} max={localToday()} value={form.received_date} onChange={(e) => set('received_date', e.target.value)} />
+              : <span className="text-xs text-slate-500 dark:text-slate-400">สต็อกยังไม่เพิ่ม ของมาถึงแล้วค่อยกด "รับของ" ในใบ</span>}
+          </div>
+        )}
 
         <div className="space-y-2">
           <span className="erp-label">วัสดุ *</span>

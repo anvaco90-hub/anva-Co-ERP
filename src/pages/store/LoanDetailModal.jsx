@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ArrowLeftRight, Ban, Pencil, RotateCcw } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeftRight, Ban, Pencil, RotateCcw } from 'lucide-react'
 import { formatThaiDate } from '../../lib/accounting'
 import { promptDialog } from '../../lib/confirmDialog'
 import { localToday } from '../../lib/dates'
 import { baht } from '../../lib/projects'
 import { rpcErrorText } from '../../lib/rpcErrors'
 import { formatIntQty } from '../../lib/store'
-import { LOAN_DIRECTION, cancelLoan, cancelLoanReturn, saveLoanReturn, updateLoanReturn } from '../../lib/stockLoans'
+import { LOAN_DIRECTION, cancelLoan, cancelLoanReturn, receiveLoan, saveLoanReturn, updateLoanReturn } from '../../lib/stockLoans'
 import { toast } from '../../lib/toast'
 import Button from '../../components/common/Button'
 import DetailModal from '../../components/common/DetailModal'
@@ -57,13 +57,44 @@ function ReturnForm({ loan, kind, entry = null, onCancel, onDone }) {
         </label>
       ))}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr]">
-        <input type="date" aria-label="วันที่คืน" className="erp-field w-full" min={loan.loan_date} max={localToday()} value={date} onChange={(e) => setDate(e.target.value)} />
+        <input type="date" aria-label="วันที่คืน" className="erp-field w-full" min={loan.received_date || loan.loan_date} max={localToday()} value={date} onChange={(e) => setDate(e.target.value)} />
         <input className="erp-field w-full" aria-label="หมายเหตุการคืน" placeholder={lost ? 'เหตุผลที่ไม่ได้ของคืน *' : 'หมายเหตุ'} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="mr-auto" role="alert"><FieldError error={error} /></div>
         <Button size="sm" variant="secondary" onClick={onCancel} disabled={busy}>ไม่บันทึก</Button>
         <Button size="sm" onClick={save} loading={busy}>บันทึก</Button>
+      </div>
+    </div>
+  )
+}
+
+/** The borrowed goods arrived: the whole loan enters the stock. */
+function ReceiveForm({ loan, onCancel, onDone }) {
+  const [date, setDate] = useState(localToday())
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const save = async () => {
+    if (!date) return setError('กรุณาระบุวันที่รับของ')
+    setError('')
+    setBusy(true)
+    const { error: err } = await receiveLoan(loan.id, date)
+    setBusy(false)
+    if (err) return setError(rpcErrorText(err))
+    toast('รับของแล้ว สต็อกเพิ่มแล้ว', 'success')
+    onDone()
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border border-[var(--primary)] p-3">
+      <h4 className="font-bold text-slate-900 dark:text-slate-100">รับของที่ยืมมา</h4>
+      <p className="text-slate-600 dark:text-slate-300">สต็อกจะเพิ่มตามจำนวนในใบ ถ้าได้ของไม่ตรงจำนวน ให้แก้ไขใบก่อน</p>
+      <input type="date" aria-label="วันที่รับของ" className="erp-field w-40" min={loan.loan_date} max={localToday()} value={date} onChange={(e) => setDate(e.target.value)} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="mr-auto" role="alert"><FieldError error={error} /></div>
+        <Button size="sm" variant="secondary" onClick={onCancel} disabled={busy}>ไม่บันทึก</Button>
+        <Button size="sm" onClick={save} loading={busy}>ยืนยันรับของ</Button>
       </div>
     </div>
   )
@@ -98,6 +129,7 @@ export default function LoanDetailModal({ loan, canEdit, onClose, onEdit, onChan
           <Button variant="ghost" icon={<Ban className="h-4 w-4" />} disabled={loan.returned + loan.lost > 0} tooltip={loan.returned + loan.lost > 0 ? 'ต้องยกเลิกรายการคืนก่อน' : ''}
             onClick={() => cancel(`ยกเลิก ${loan.loan_no} และปรับสต็อกกลับ?`, (r) => cancelLoan(loan.id, r))}>ยกเลิกใบ</Button>
           <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => onEdit(loan)}>แก้ไข</Button>
+          {loan.status === 'waiting' && <Button icon={<ArrowDownToLine className="h-4 w-4" />} onClick={() => setForm({ kind: 'receive' })}>รับของ</Button>}
           {loan.owed > 0 && loan.direction === 'out' && <Button variant="secondary" onClick={() => setForm({ kind: 'lost' })}>ไม่ได้คืน</Button>}
           {loan.owed > 0 && <Button icon={<RotateCcw className="h-4 w-4" />} onClick={() => setForm({ kind: 'return' })}>{loan.direction === 'in' ? 'คืนของ' : 'รับคืน'}</Button>}
         </>
@@ -106,6 +138,7 @@ export default function LoanDetailModal({ loan, canEdit, onClose, onEdit, onChan
       <DetailSplit info={[
         [loan.direction === 'in' ? 'ยืมจาก' : 'ให้ยืมแก่', loan.party_name],
         ['วันที่ยืม', formatThaiDate(loan.loan_date)],
+        loan.direction === 'in' && ['วันที่รับของ', loan.received_date ? formatThaiDate(loan.received_date) : 'ยังไม่ได้รับ (สต็อกยังไม่เพิ่ม)'],
         ['กำหนดคืน', loan.due_date ? formatThaiDate(loan.due_date) : 'ไม่ได้กำหนด'],
         ['ค่ายืม', Number(loan.fee) > 0 ? `${baht(loan.fee)} บาท` : 'ไม่มี'],
         loan.projects && ['โครงการ', `${loan.projects.project_code} ${loan.projects.project_name}`],
@@ -138,7 +171,8 @@ export default function LoanDetailModal({ loan, canEdit, onClose, onEdit, onChan
         </table>
       </div>
 
-      {form && <ReturnForm key={form.entry?.id || form.kind} loan={loan} kind={form.kind} entry={form.entry} onCancel={() => setForm(null)} onDone={() => { setForm(null); onChanged() }} />}
+      {form?.kind === 'receive' && <ReceiveForm loan={loan} onCancel={() => setForm(null)} onDone={() => { setForm(null); onChanged() }} />}
+      {form && form.kind !== 'receive' && <ReturnForm key={form.entry?.id || form.kind} loan={loan} kind={form.kind} entry={form.entry} onCancel={() => setForm(null)} onDone={() => { setForm(null); onChanged() }} />}
 
       {returns.length > 0 && (
         <div className="space-y-1">

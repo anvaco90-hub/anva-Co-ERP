@@ -64,18 +64,27 @@ No journal is made, but a lot needs a unit cost:
 - The stock value then differs from account 1140-01 by the goods that are borrowed or lent. Most of it disappears when the goods are returned. What stays: a price difference between the goods borrowed and the goods returned, and lent goods that never come back.
 - The stock report already shows the difference between the two. It gets one more line, "ผลจากของยืม-คืน", with the value of all loan movements up to the report date, so the reason is visible.
 
+## Receiving borrowed goods (added 2026-12-29, migration 245)
+
+- A borrowed loan is saved as waiting ("รอรับของ") and does not change the stock. The button "รับของ" in the detail window takes a date and adds the whole loan to the stock. It then makes way for "คืนของ".
+- The price of the borrowed lot is taken on the day of arrival.
+- Fewer goods than written: correct the quantity on the loan first, then receive.
+- Goods already in hand: tick "ได้รับของแล้ว" in the form. Clearing the tick undoes a receipt entered by mistake, unless goods were already returned.
+- A waiting loan is neither owed nor overdue. Lent goods are unchanged: they leave the stock on saving.
+- No confirmation between the two sides (owner decision, 2026-12-29).
+
 ## Rule until the branch split
 
 The system holds one stock. A loan from Hat Yai is correct only when those goods are not in that stock already. Goods that were bought and received in this system must not be borrowed in, because they would be counted twice. The form shows this note when Hat Yai is chosen as the lender.
 
-**After the split (owner requirement, 2026-12-29):** a loan or return between the two branches needs a confirmation from the other side: the lender confirms lending, the receiver confirms receipt. Outside parties stay one-sided. Not built yet. Loans with Hat Yai that are still open at the split must be matched with Hat Yai's opening stock count.
+**After the split:** Loans with Hat Yai that are still open at the split must be matched with Hat Yai's opening stock count.
 
 ## Screens
 
 New store tab "ยืม-คืน" (`/store/loans`), visible to everyone; the buttons follow the right above.
 
 ```
-[ค้างคืน] [เกินกำหนด] [ปิดแล้ว] [ยกเลิก]   [ทั้งหมด v]   [+ ยืมเข้า] [+ ให้ยืม]
+[ค้างคืน] [รอรับของ] [เกินกำหนด] [ปิดแล้ว] [ยกเลิก]   [ทั้งหมด v]   [+ ยืมเข้า] [+ ให้ยืม]
 เลขที่              ประเภท   คู่ยืม        วัสดุ       จำนวน  คืนแล้ว  ค้าง  กำหนดคืน
 BR-YL-2026120001  ยืมเข้า   สาขาหาดใหญ่  สายไฟ 2.5   10      4      6   15/01/2027
 BR-YL-2026120002  ให้ยืม    ร้าน ก.       สว่าน        2      0      2   เกิน 3 วัน
@@ -112,4 +121,4 @@ BR-YL-2026120002  ให้ยืม    ร้าน ก.       สว่าน 
 
 ## Rollout
 
-The owner runs 244 in the SQL Editor, dev first, before the frontend. Preview and production need 222, 225 and 226 first.
+The owner runs 244, then 245 in the SQL Editor, dev first, before the frontend. Preview and production need 222, 225 and 226 first.

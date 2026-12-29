@@ -22,6 +22,7 @@ import LoanStatus from './LoanStatus'
 
 const TABS = [
   { key: 'owed', label: 'ค้างคืน', tone: 'warning' },
+  { key: 'waiting', label: 'รอรับของ', tone: 'info' },
   { key: 'overdue', label: 'เกินกำหนด', tone: 'danger' },
   { key: 'closed', label: 'ปิดแล้ว', tone: 'success' },
   { key: 'cancelled', label: 'ยกเลิก', tone: 'neutral' },
