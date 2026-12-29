@@ -109,7 +109,7 @@ export default function SearchableItemSelect({
             value={query}
             onFocus={() => setIsOpen(true)}
             onKeyDown={(e) => {
-              if (e.key !== 'Enter' || !allowCustom || !trimmedQuery) return
+              if (e.key !== 'Enter' || !trimmedQuery) return
               e.preventDefault()
               const first = filtered.find((it) => !disabledItemIds.includes(it.id))
               if (showCustomOption && !first) useCustom()
