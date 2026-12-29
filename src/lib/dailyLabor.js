@@ -1,4 +1,4 @@
-// Daily / temporary labor sheets: days or hours worked x rate per line (daily_rate = rate per pay_unit, 236).
+// Daily / temporary labor sheets: days or hours worked x rate per line (daily_rate = rate per pay_unit, 240).
 // A worker who moves between sites gets one line per site and date range.
 import { matchesAccountingDateFilter } from './accountingDateFilter.js'
 

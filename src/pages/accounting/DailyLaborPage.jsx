@@ -63,7 +63,7 @@ export default function DailyLaborPage() {
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
   const [viewing, setViewing] = useState(null)
-  const [detailReady, setDetailReady] = useState(true) // columns of migration 236
+  const [detailReady, setDetailReady] = useState(true) // columns of migration 240
   const [tab, setTab] = useState('sheets') // 'sheets' | 'history'
   const [histProject, setHistProject] = useState('')
   const [histUnit, setHistUnit] = useState('')
@@ -81,7 +81,7 @@ export default function DailyLaborPage() {
       supabase.from('projects').select('id, project_name, project_code').order('project_name'),
       supabase.from('daily_labor_lines').select('pay_unit').limit(1),
     ])
-    // without 236 the save RPC drops position, detail and hours without an error, so the form refuses to save them
+    // without 240 the save RPC drops position, detail and hours without an error, so the form refuses to save them
     setDetailReady(!d.error)
     setLoadError(s.error ? `${loadErrorOf(s)} (รัน migration 105 แล้วหรือยัง)` : loadErrorOf(p))
     setSheets((s.data || []).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
@@ -182,7 +182,7 @@ export default function DailyLaborPage() {
       />
       <LoadError error={loadError} onRetry={load} loading={loading} />
       {!loading && !loadError && !detailReady && (
-        <AlertBanner tone="amber" title="ยังบันทึกค่าแรงรายชั่วโมง หน้าที่ และรายละเอียดงานไม่ได้" detail="ต้องรัน migration 236 ก่อน" />
+        <AlertBanner tone="amber" title="ยังบันทึกค่าแรงรายชั่วโมง หน้าที่ และรายละเอียดงานไม่ได้" detail="ต้องรัน migration 240 ก่อน" />
       )}
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -388,7 +388,7 @@ const LINE_WHO = 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1
 const LINE_PAY = 'grid grid-cols-2 items-end gap-2 sm:grid-cols-3 xl:grid-cols-[13rem_9.5rem_9.5rem_8rem_auto_10.5rem_auto_minmax(0,1fr)]'
 const dateCls = `${inputCls} !px-2`
 const UNITS = [['day', 'รายวัน'], ['hour', 'รายชั่วโมง']]
-const NEED_236 = 'ยังบันทึกค่าแรงรายชั่วโมง หน้าที่ และรายละเอียดงานไม่ได้ ต้องรัน migration 236 ก่อน'
+const NEED_240 = 'ยังบันทึกค่าแรงรายชั่วโมง หน้าที่ และรายละเอียดงานไม่ได้ ต้องรัน migration 240 ก่อน'
 function Cell({ label, className = '', children }) {
   return (
     <div className={`min-w-0 ${className}`}>
@@ -430,7 +430,7 @@ function LaborSheetModal({ draft, projects, detailReady, canWrite, onClose, onSa
     if (sheet.status === 'จ่ายแล้ว' && !sheet.paid_date) errs.push('สถานะจ่ายแล้ว กรุณาระบุวันที่จ่าย')
     if (totals.viaLead > 0 && !sheet.lead_name.trim()) errs.push('มีรายการรวมโอนหัวหน้าช่าง กรุณาระบุชื่อหัวหน้าช่าง')
     if (!whtParsed.ok) errs.push(whtParsed.error)
-    if (!detailReady && sheet.lines.some((l) => isHourly(l) || l.position?.trim() || l.work_detail?.trim())) errs.push(NEED_236)
+    if (!detailReady && sheet.lines.some((l) => isHourly(l) || l.position?.trim() || l.work_detail?.trim())) errs.push(NEED_240)
     setErrors(errs)
     if (errs.length) return
     setSaving(true)

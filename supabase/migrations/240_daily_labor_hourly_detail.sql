@@ -1,4 +1,4 @@
--- 236: daily labor lines paid by the hour, with the worker's position and job detail.
+-- 240 (was 236 on branch fix-project-date): daily labor lines paid by the hour, with the worker's position and job detail.
 --
 -- * daily_labor_lines.position / work_detail: what the worker is and what was done.
 -- * daily_labor_lines.pay_unit: 'day' (default, every existing row) or 'hour'. daily_rate is the rate per pay_unit.

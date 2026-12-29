@@ -1,4 +1,4 @@
--- 235: payroll_entries.salary_deduction, a baht amount HR or the manager takes off one person's pay.
+-- 239 (was 235 on branch fix-project-date): payroll_entries.salary_deduction, a baht amount HR or the manager takes off one person's pay.
 --
 -- * Comes off net_pay only: base_salary, gross_pay, social security and withholding tax do not change.
 -- * Null for everyone without a deduction (the app sends the column only when there is one, as with work_days in 234).
