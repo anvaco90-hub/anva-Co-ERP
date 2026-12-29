@@ -48,6 +48,14 @@ import StatusTabs from '../../components/common/StatusTabs'
 import LoadError from '../../components/common/LoadError'
 import CurrencyInput from '../../components/CurrencyInput'
 import { loadErrorOf } from '../../lib/loadError'
+import { fetchOwedLoans, owedByItem } from '../../lib/stockLoans'
+
+/** What this item still owes or is owed, linked to the loans behind it. */
+function OwedNote({ owed, name }) {
+  if (!owed) return null
+  const text = [owed.in > 0 && `ยืมมาค้างคืน ${formatIntQty(owed.in)}`, owed.out > 0 && `ให้ยืมอยู่ ${formatIntQty(owed.out)}`].filter(Boolean).join(' · ')
+  return <Link to={`/store/loans?q=${encodeURIComponent(name)}`} className="block font-sans text-xs font-semibold text-amber-700 hover:underline dark:text-amber-400">{text}</Link>
+}
 
 export default function StockList() {
   const { profile } = useAuth()
@@ -190,6 +198,7 @@ export default function StockList() {
     }
   }
 
+  const [owed, setOwed] = useState({}) // item id -> { in, out } still owed in the ยืม-คืน tab
   const [showReport, setShowReport] = useState(false)
   const [error, setError] = useState('')
 
@@ -222,8 +231,9 @@ export default function StockList() {
         .from('item_categories')
         .select('id, name, code_prefix')
         .order('sort_order'),
+      fetchOwedLoans(),
     ])
-      .then(([a, b, c]) => {
+      .then(([a, b, c, d]) => {
         if (a.error) {
           console.error('Error fetching inventory items:', a.error)
           setItems([])
@@ -232,7 +242,8 @@ export default function StockList() {
         }
         setLots(b.data ?? [])
         setCats(c.data ?? [])
-        setError(loadErrorOf(a, b, c))
+        setOwed(owedByItem(d.data ?? []))
+        setError(loadErrorOf(a, b, c, d))
       })
       .catch((err) => {
         setItems([])
@@ -832,6 +843,7 @@ export default function StockList() {
                           ) : isItemLow ? (
                             <StatusBadge group="warning" className="ml-1" label="ใกล้หมด" />
                           ) : null}
+                          <OwedNote owed={owed[i.id]} name={i.item_name} />
                         </td>
 
                         {/* หน่วย */}
@@ -1198,6 +1210,7 @@ export default function StockList() {
                       ['ชื่อวัสดุ', selectedDetailItem.item_name],
                       ['หมวดหมู่', selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'],
                       ['คงเหลือในคลัง', `${formatIntQty(selectedDetailItem.qty_on_hand)} ${selectedDetailItem.unit}`],
+                      owed[selectedDetailItem.id] && ['ยืม-คืน', <OwedNote key="owed" owed={owed[selectedDetailItem.id]} name={selectedDetailItem.item_name} />],
                       ['จุดเตือนสั่งซื้อ', `${selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0} ${selectedDetailItem.unit}`],
                       ['ราคาซื้อล่าสุด/หน่วย', `${baht(lastPriceOf(selectedDetailItem))} บาท / ${selectedDetailItem.unit}`],
                       ['มูลค่าคงคลังรวม', `${baht(selectedDetailItem.stock_value)} บาท`],

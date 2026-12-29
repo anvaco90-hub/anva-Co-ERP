@@ -19,6 +19,7 @@ const IssueForm = lazy(() => import('./pages/store/IssueForm'))
 const IssueList = lazy(() => import('./pages/store/IssueList'))
 const ReceiptsList = lazy(() => import('./pages/store/ReceiptsList'))
 const AdjustStock = lazy(() => import('./pages/store/AdjustStock'))
+const LoansPage = lazy(() => import('./pages/store/LoansPage'))
 const ItemsMaster = lazy(() => import('./pages/store/ItemsMaster'))
 const ProjectList = lazy(() => import('./pages/projects/ProjectList'))
 const ProjectForm = lazy(() => import('./pages/projects/ProjectForm'))
@@ -135,6 +136,7 @@ export default function App() {
           <Route path="issue/new" element={<ProtectedRoute write="stock_issue" fallback="/store/issues"><IssueForm /></ProtectedRoute>} />
           <Route path="issues" element={<IssueList />} />
           <Route path="adjust" element={<ProtectedRoute write="stock_master" fallback="/store"><AdjustStock /></ProtectedRoute>} />
+          <Route path="loans" element={<LoansPage />} />
           <Route path="items" element={<ItemsMaster />} />
         </Route>
         {/* EXP form/detail sit outside AccountingLayout so purchasing (PO -> EXP) can reach them */}

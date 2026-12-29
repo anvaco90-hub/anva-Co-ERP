@@ -13,7 +13,8 @@ const costOf = (r) => Math.round(Number(r.unit_cost || 0) * 100) / 100
 export function dedupeReceiptLots(rows) {
   const grnRows = []
   const noGrnRows = []
-  for (const r of rows || []) (grnNoOf(r) ? grnRows : noGrnRows).push(r)
+  // borrowed goods (244) are not receipts: the ยืม-คืน tab lists them
+  for (const r of (rows || []).filter((x) => x.lot_type !== 'borrow')) (grnNoOf(r) ? grnRows : noGrnRows).push(r)
 
   const seenGrn = new Set()
   const cleanGrn = grnRows.filter((r) => {

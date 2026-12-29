@@ -17,6 +17,9 @@ export const AUDIT_TABLE_LABEL = {
   payment_preparations: 'เตรียมจ่ายเงิน',
   stock_issues: 'ใบเบิกสินค้า',
   stock_adjustments: 'ใบปรับปรุงสต็อก',
+  stock_loans: 'ใบยืม-คืน', // migration 244
+  stock_loan_items: 'รายการยืม',
+  stock_loan_returns: 'รายการคืน',
   inventory_items: 'สินค้า',
   journal_entries: 'สมุดรายวัน',
   tax_records: 'รายการภาษี',

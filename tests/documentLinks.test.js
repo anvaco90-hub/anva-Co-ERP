@@ -14,7 +14,7 @@ test('null doc_no leaves no double space', () => {
 })
 // every doc_type that migration 158 document_links() can return must have a Thai label
 test('every doc_type emitted by document_links has a label', () => {
-  const emitted = ['QT', 'BL', 'INV', 'CN', 'DN', 'PR', 'PO', 'GR', 'AP', 'PV', 'PAY', 'EXP', 'ASSET', 'ISS', 'ADJ', 'LOT', 'JV', 'DEP', 'PAYROLL', 'BOQ', 'RET', 'LABOR', 'FLEET', 'SITE']
+  const emitted = ['QT', 'BL', 'INV', 'CN', 'DN', 'PR', 'PO', 'GR', 'AP', 'PV', 'PAY', 'EXP', 'ASSET', 'ISS', 'ADJ', 'LOT', 'JV', 'DEP', 'PAYROLL', 'BOQ', 'RET', 'LABOR', 'FLEET', 'SITE', 'LOAN']
   const missing = emitted.filter((t) => !DOC_TYPE_LABEL[t])
   assert.deepEqual(missing, [])
 })

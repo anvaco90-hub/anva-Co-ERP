@@ -12,6 +12,7 @@ import {
   ArrowUpFromLine,
   History,
   RotateCcw,
+  ArrowLeftRight,
 } from 'lucide-react'
 
 const STORE_ICONS = {
@@ -20,6 +21,7 @@ const STORE_ICONS = {
   '/store/receipts': ArrowDownToLine,
   '/store/issue/new': ArrowUpFromLine,
   '/store/adjust': RotateCcw,
+  '/store/loans': ArrowLeftRight,
   '/store/issues': History,
 }
 

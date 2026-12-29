@@ -25,6 +25,7 @@ export const DOC_TYPE_LABEL = {
   PV: 'รายการจ่ายเงิน',
   PAY: 'ใบเตรียมจ่าย',
   LOT: 'ล็อตสินค้า',
+  LOAN: 'ใบยืม-คืน', // migration 244
   DEP: 'ลงบัญชีค่าเสื่อมราคา',
   PAYROLL: 'เงินเดือน',
 }

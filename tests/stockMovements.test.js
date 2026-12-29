@@ -23,3 +23,15 @@ test('receipts in, posted issues out, adjustments by their own row', () => {
   })
   assert.deepEqual(m.X, { inQty: 12, outQty: 5, adjQty: 2 })
 })
+
+test('borrowed lots are counted through the loan moves, once; a missing quantity moved nothing', () => {
+  const m = stockMovementsOf({
+    lots: [{ item_id: 'X', lot_type: 'borrow', qty_received: 10 }],
+    loanMoves: [
+      { item_id: 'X', qty: 10 },
+      { item_id: 'X', qty: -4 },
+      { item_id: 'X', qty: -3, is_shortage: true },
+    ],
+  })
+  assert.deepEqual(m.X, { inQty: 10, outQty: 4, adjQty: 0 })
+})

@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { loadErrorOf } from '../../lib/loadError'
+import { round2 } from '../../lib/tax'
 import { stockMovementsOf } from '../../lib/stockMovements'
 import { needsReorder } from '../../lib/lowStock'
 import R2Image from '../R2Image'
@@ -104,14 +105,20 @@ export default function InventoryReportModal({
   const [balance, setBalance] = useState(null) // { date, start_date, lots, gl }
   const [balanceError, setBalanceError] = useState('')
   const [balanceTry, setBalanceTry] = useState(0)
+  const [loanValue, setLoanValue] = useState(0) // lot value moved by ยืม-คืน (244), which has no journals
   useEffect(() => {
     let isMounted = true
     setBalance(null)
     setBalanceError('')
-    supabase.rpc('stock_balance_at', { p_date: asOf }).then(({ data, error }) => {
+    Promise.all([
+      supabase.rpc('stock_balance_at', { p_date: asOf }),
+      fetchAll(() => supabase.from('stock_loan_lots').select('value').lte('move_date', asOf)),
+    ]).then(([{ data, error }, loans]) => {
       if (!isMounted) return
-      if (error || !data) setBalanceError(error?.message || 'ไม่มีข้อมูลยอดคงเหลือ')
-      else setBalance({ date: asOf, ...data })
+      const failed = error || loans.error
+      if (failed || !data) return setBalanceError(failed?.message || 'ไม่มีข้อมูลยอดคงเหลือ')
+      setLoanValue(round2(loans.data.reduce((s, m) => s + Number(m.value || 0), 0)))
+      setBalance({ date: asOf, ...data })
     })
     return () => { isMounted = false }
   }, [asOf, balanceTry])
@@ -132,7 +139,7 @@ export default function InventoryReportModal({
       setMovementsError('')
       try {
         // paged (a long period passes 1000 rows) and checked: a failed load must not print as zero movement (audit G3)
-        const [lotsRes, issuesRes, adjRes] = await Promise.all([
+        const [lotsRes, issuesRes, adjRes, loanRes] = await Promise.all([
           fetchAll(() => supabase
             .from('stock_lots')
             .select('id, item_id, lot_type, qty_received, received_date')
@@ -148,10 +155,15 @@ export default function InventoryReportModal({
             .select('id, item_id, qty_before, qty_after, created_at')
             .gte('created_at', dateRange.start)
             .lte('created_at', dateRange.end + 'T23:59:59')),
+          fetchAll(() => supabase
+            .from('stock_loan_lots')
+            .select('item_id, qty, is_shortage')
+            .gte('move_date', dateRange.start)
+            .lte('move_date', dateRange.end)),
         ])
-        const failed = loadErrorOf(lotsRes, issuesRes, adjRes)
+        const failed = loadErrorOf(lotsRes, issuesRes, adjRes, loanRes)
         if (failed) throw new Error(failed)
-        if (isMounted) setMovements(stockMovementsOf({ lots: lotsRes.data, issues: issuesRes.data, adjustments: adjRes.data }))
+        if (isMounted) setMovements(stockMovementsOf({ lots: lotsRes.data, issues: issuesRes.data, adjustments: adjRes.data, loanMoves: loanRes.data }))
       } catch (err) {
         console.error('Error loading movements:', err)
         if (isMounted) {
@@ -671,6 +683,12 @@ export default function InventoryReportModal({
                     <dd className="text-right font-mono">{baht(book.book)}</dd>
                     <dt>ผลต่าง{book.difference !== 0 && (book.difference > 0 ? ' (สต็อกมากกว่าบัญชี)' : ' (สต็อกน้อยกว่าบัญชี)')}</dt>
                     <dd className="text-right font-mono">{baht(Math.abs(book.difference))}</dd>
+                    {loanValue !== 0 && (
+                      <>
+                        <dt>ในผลต่างนี้ ผลจากของยืม-คืน (ไม่ลงบัญชี){loanValue > 0 ? ' เพิ่มสต็อก' : ' ลดสต็อก'}</dt>
+                        <dd className="text-right font-mono">{baht(Math.abs(loanValue))}</dd>
+                      </>
+                    )}
                   </>
                 )}
               </dl>

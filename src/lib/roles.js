@@ -129,5 +129,6 @@ export const STORE_TABS = [
   { path: '/store/receipts', label: 'รับของเข้า (RI)' },
   { path: '/store/issue/new', label: 'เบิกของ', module: 'stock_issue' },
   { path: '/store/adjust', label: 'คืนของ / ตัดชำรุด', module: 'stock_master' },
+  { path: '/store/loans', label: 'ยืม-คืน' },
   { path: '/store/issues', label: 'ประวัติเบิก-คืนพัสดุ' },
 ]
