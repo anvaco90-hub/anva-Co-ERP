@@ -22,6 +22,8 @@ export default {
         input: '8px',
         card: '12px',
       },
+      // เงานุ่มของการ์ด ใช้คู่กับเส้นจาง (--line-*)
+      boxShadow: { sm: '0 1px 2px rgb(16 40 28 / 0.04), 0 4px 12px -6px rgb(16 40 28 / 0.10)' },
       borderColor: { DEFAULT: 'rgb(var(--line-200))', slate: LINE_SCALE, steel: LINE_SCALE },
       colors: {
         ink: '#1B2430',

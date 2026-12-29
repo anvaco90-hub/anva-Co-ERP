@@ -68,7 +68,7 @@ export default function FinancialStatementPage({ kind }) {
       <AccountingDateFilter value={dateFilter} onChange={setDateFilter} dateLabel={isBalance ? 'ยอด ณ วันสิ้นสุดของ' : 'วันที่ลงบัญชี'} />
 
       {difference !== 0 && (
-        <AlertBanner tone="purple" title={`สินทรัพย์กับหนี้สินและทุนต่างกัน ${baht(Math.abs(difference))} บาท`} detail="ตรวจ JV ที่ยอดไม่เท่ากันก่อนใช้งบนี้" actionLabel="ไปสมุดรายวัน" to="/accounting/journals" />
+        <AlertBanner tone="rose" title={`สินทรัพย์กับหนี้สินและทุนต่างกัน ${baht(Math.abs(difference))} บาท`} detail="ตรวจ JV ที่ยอดไม่เท่ากันก่อนใช้งบนี้" actionLabel="ไปสมุดรายวัน" to="/accounting/journals" />
       )}
       {data?.pending > 0 && (
         <AlertBanner tone="amber" title={`JV รออนุมัติ ${data.pending} ใบ ยังไม่รวมในงบนี้`} detail={isBalance && to ? 'นับถึงวันที่ของงบ' : ''} actionLabel="ไปสมุดรายวัน" to="/accounting/journals" />

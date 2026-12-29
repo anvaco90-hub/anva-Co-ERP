@@ -835,7 +835,7 @@ export default function HRDashboard() {
   async function handleCancelPayrollRun(p) {
     const count = payrollHistory.filter((x) => x.run_code === p.run_code && x.pay_date === p.pay_date && (x.pay_type || 'salary') === (p.pay_type || 'salary') && x.status !== 'cancelled').length
     const typeLabel = PAY_TYPE_LABEL[p.pay_type] || PAY_TYPE_LABEL.salary
-    const reason = await promptDialog(`ยกเลิกการจ่าย ${typeLabel} รอบ ${p.run_code} จ่ายวันที่ ${p.pay_date} ทั้งรอบ ${count} คน?`, {
+    const reason = await promptDialog(`ยกเลิกการจ่าย ${typeLabel} รอบ ${p.run_code} จ่ายวันที่ ${formatThaiDate(p.pay_date)} ทั้งรอบ ${count} คน?`, {
       title: `ยกเลิกการจ่าย ${typeLabel}`, confirmLabel: 'ยกเลิกรอบนี้', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลที่ยกเลิก',
     })
     if (reason === null) return
@@ -1151,7 +1151,7 @@ export default function HRDashboard() {
                             setEmpDept('ALL')
                             setPage('employees', 1)
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#1E88E5] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-sky-700 cursor-pointer"
                         >
                           แสดงพนักงานทั้งหมด
                         </button>
@@ -1175,13 +1175,13 @@ export default function HRDashboard() {
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{emp.emp_code}</td>
+                    <td className="px-3 py-1.5 font-mono font-bold text-sky-700 whitespace-nowrap">{emp.emp_code}</td>
                     <td className="px-3 py-1.5 font-semibold text-slate-900">{emp.full_name}</td>
                     <td className="px-3 py-1.5">
                       <span className="font-semibold text-slate-700">{emp.department}</span>
                       <span className="text-slate-400"> · {emp.position}</span>
                     </td>
-                    <td className="px-3 py-1.5 font-mono whitespace-nowrap">{emp.start_date}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">{formatThaiDate(emp.start_date)}</td>
                     <td className="px-3 py-1.5 whitespace-nowrap">{emp.phone || '-'}</td>
                     <td className="px-3 py-1.5 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                       {canEdit ? <>{baht(emp.salary)} <span className="text-xs font-normal text-slate-500">{wageUnit(emp)}</span></> : '***'}
@@ -1205,7 +1205,7 @@ export default function HRDashboard() {
                             e.stopPropagation()
                             setEditingEmp(emp)
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 font-semibold text-[#1E88E5] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-sky-600 px-2.5 py-1 font-semibold text-sky-700 cursor-pointer"
                         >
                           <FileText className="h-3.5 w-3.5" />
                           <span>ประวัติ &amp; เอกสาร</span>
@@ -1249,7 +1249,7 @@ export default function HRDashboard() {
           {pendingCheckouts.length > 0 && (
             <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm text-sky-900">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#1E88E5] shrink-0" />
+                <Clock className="h-4 w-4 text-sky-700 shrink-0" />
                 <span>
                   มีรายการลงเวลาเข้างานที่ยังไม่ได้ Check-out จำนวน <strong>{pendingCheckouts.length}</strong> รายการ
                 </span>
@@ -1257,7 +1257,7 @@ export default function HRDashboard() {
               <button
                 type="button"
                 onClick={() => setShowCheckInModal(true)}
-                className="rounded-lg border border-sky-300 bg-white hover:bg-sky-100 px-3 py-1 text-xs font-semibold text-[#1E88E5] cursor-pointer"
+                className="rounded-lg border border-sky-300 bg-white hover:bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700 cursor-pointer"
               >
                 ลงเวลา Check-out
               </button>
@@ -1316,7 +1316,7 @@ export default function HRDashboard() {
                       className="hover:bg-slate-50 cursor-pointer transition"
                       title="คลิกเพื่อดูรายละเอียดการลงเวลาและประวัติ"
                     >
-                      <td className="px-3 py-1.5 font-mono whitespace-nowrap">{a.work_date}</td>
+                      <td className="px-3 py-1.5 whitespace-nowrap">{formatThaiDate(a.work_date)}</td>
                       <td className="px-3 py-1.5 font-semibold text-slate-900">{a.emp_name}</td>
                       <td className="px-3 py-1.5 font-mono whitespace-nowrap">
                         {a.check_in_at ? new Date(a.check_in_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-'}
@@ -1450,7 +1450,7 @@ export default function HRDashboard() {
                         <button
                           type="button"
                           onClick={() => setSelectedLeave(l)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2 py-1 align-middle text-xs font-semibold text-[#1E88E5] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-sky-600 px-2 py-1 align-middle text-xs font-semibold text-sky-700 cursor-pointer"
                           title="ดูรายละเอียดเหตุผลและรูปแนบ"
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -1520,7 +1520,7 @@ export default function HRDashboard() {
                       {l.reason && l.reason.trim() !== '-' ? l.reason : <span className="text-slate-400">ไม่ได้ระบุเหตุผล</span>}
                     </div>
                     {l.attachment_url && (
-                      <FileLink fileKey={l.attachment_url} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E88E5] hover:underline">
+                      <FileLink fileKey={l.attachment_url} className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 hover:underline">
                         <ExternalLink className="h-3 w-3" />
                         <span>ดูรูปภาพหลักฐานแนบ</span>
                       </FileLink>
@@ -1568,7 +1568,7 @@ export default function HRDashboard() {
                       <span>{a.emp_name}</span>
                       <span className="text-amber-700 font-mono">{a.ot_hours} ชม.</span>
                     </div>
-                    <div className="text-xs text-slate-500">วันที่ {a.work_date} · {a.gps_location || '-'}</div>
+                    <div className="text-xs text-slate-500">วันที่ {formatThaiDate(a.work_date)} · {a.gps_location || '-'}</div>
                     <div className="flex gap-1.5">
                       <button type="button" onClick={() => handleOtApproval(a, 'approved')} className="flex-1 rounded-lg bg-[var(--primary)] text-white py-1 font-semibold cursor-pointer">
                         อนุมัติ OT
@@ -1665,7 +1665,7 @@ export default function HRDashboard() {
                   <span className="font-bold text-slate-900 text-sm">
                     ขั้นที่ 2: เลือกพนักงานที่จะจ่าย ({selectedEmployees.length}/{payrollEmployees.length} คน)
                   </span>
-                  <button type="button" onClick={selectAllEmps} className="text-[#1E88E5] font-semibold hover:underline cursor-pointer">
+                  <button type="button" onClick={selectAllEmps} className="text-sky-700 font-semibold hover:underline cursor-pointer">
                     {selectedEmployees.length === payrollEmployees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทุกคน'}
                   </button>
                 </div>
@@ -1673,7 +1673,7 @@ export default function HRDashboard() {
                   {payrollEmployees.map((e) => {
                     const checked = payrollForm.selectedEmpIds.includes(e.id)
                     return (
-                      <label key={e.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 cursor-pointer transition ${checked ? 'border-[#1E88E5] bg-sky-50 ring-1 ring-[#1E88E5]/30' : 'border-slate-200 hover:bg-slate-50'}`}>
+                      <label key={e.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 cursor-pointer transition ${checked ? 'border-sky-600 bg-sky-50 ring-1 ring-sky-600/30' : 'border-slate-200 hover:bg-slate-50'}`}>
                         <input type="checkbox" checked={checked} onChange={() => toggleEmp(e.id)} />
                         <span className="min-w-0 flex-1 font-semibold text-slate-900 truncate" title={e.full_name}>{e.full_name}</span>
                         <span className="text-xs text-slate-500 tabular-nums">{baht(e.salary)}{isDailyWage(e) && ' /วัน'}</span>
@@ -1773,12 +1773,12 @@ export default function HRDashboard() {
                         className={p.status === 'cancelled' ? 'text-slate-400' : 'hover:bg-slate-50 cursor-pointer transition'}
                         title={p.status === 'cancelled' ? `ยกเลิกแล้ว: ${p.cancel_reason || ''}` : 'คลิกเพื่อดูและพิมพ์สลิปเงินเดือน PDF'}
                       >
-                        <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
+                        <td className="px-3 py-1.5 font-mono font-bold text-sky-700 whitespace-nowrap">
                           {p.run_code}
                           <span className="ml-1.5 font-sans text-xs font-medium text-slate-600">{PAY_TYPE_LABEL[p.pay_type] || PAY_TYPE_LABEL.salary}</span>
                           <div className="font-sans text-xs font-normal text-slate-500">งวด {payPeriodLabel(p.pay_period_start, p.pay_period_end)}</div>
                         </td>
-                        <td className="px-3 py-1.5 font-mono whitespace-nowrap">{p.pay_date}</td>
+                        <td className="px-3 py-1.5 whitespace-nowrap">{formatThaiDate(p.pay_date)}</td>
                         <td className="px-3 py-1.5 font-semibold text-slate-900">{p.emp_name}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
@@ -1790,7 +1790,7 @@ export default function HRDashboard() {
                               e.stopPropagation()
                               setPayslipEntry(p)
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 text-xs font-semibold text-[#1E88E5] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-sky-600 px-2.5 py-1 text-xs font-semibold text-sky-700 cursor-pointer"
                           >
                             <Printer className="h-3 w-3" />
                             <span>สลิป PDF</span>
@@ -1880,7 +1880,7 @@ export default function HRDashboard() {
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{ast.asset_code}</td>
+                    <td className="px-3 py-1.5 font-mono font-bold text-sky-700 whitespace-nowrap">{ast.asset_code}</td>
                     <td className="px-3 py-1.5 font-semibold text-slate-900">{ast.asset_name}</td>
                     <td className="px-3 py-1.5 whitespace-nowrap">{ast.category}</td>
                     <td className="px-3 py-1.5 font-mono text-slate-400 whitespace-nowrap">{ast.serial_no || '-'}</td>
@@ -1894,7 +1894,7 @@ export default function HRDashboard() {
                         <button
                           type="button"
                           onClick={() => setEditingAsset(ast)}
-                          className="text-[#1E88E5] hover:underline font-semibold cursor-pointer"
+                          className="text-sky-700 hover:underline font-semibold cursor-pointer"
                         >
                           แก้ไข
                         </button>
@@ -2025,7 +2025,7 @@ export default function HRDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowLeaveExtras((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-[#1E88E5] hover:underline font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-sky-700 hover:underline font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>{showLeaveExtras ? 'ซ่อนเหตุผลและรูปภาพแนบ' : 'เพิ่มเหตุผล / แนบรูปภาพประกอบ'}</span>
@@ -2041,7 +2041,7 @@ export default function HRDashboard() {
                     <label className="block font-semibold text-slate-700 mb-1">แนบรูปภาพประกอบ (เช่น ใบรับรองแพทย์ / หลักฐาน)</label>
                     <div className="flex items-center gap-3">
                       <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 cursor-pointer">
-                        <Camera className="h-3.5 w-3.5 text-[#1E88E5]" />
+                        <Camera className="h-3.5 w-3.5 text-sky-700" />
                         <span>{uploadingLeavePhoto ? 'กำลังอัปโหลด...' : 'แนบรูปภาพ'}</span>
                         <input type="file" accept="image/*" className="hidden" onChange={handleLeaveAttachment} disabled={uploadingLeavePhoto} />
                       </label>
@@ -2067,7 +2067,7 @@ export default function HRDashboard() {
         <Modal size="sm" className="overflow-hidden text-sm">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
               <div className="flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-[#1E88E5]" />
+                <Building2 className="h-5 w-5 text-sky-700" />
                 <h3 className="text-sm font-bold text-slate-900">จัดการหมวดหมู่แผนก &amp; รหัสพนักงานอัตโนมัติ</h3>
               </div>
               <button type="button" onClick={() => setShowDeptModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><XCircle className="h-4 w-4" /></button>
@@ -2103,7 +2103,7 @@ export default function HRDashboard() {
                 {departmentsList.map((d) => (
                   <div key={d.dept_code} className="px-3.5 py-2.5 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono font-semibold text-[#1E88E5]">{d.dept_code}</span>
+                      <span className="font-mono font-semibold text-sky-700">{d.dept_code}</span>
                       <span className="font-semibold text-slate-800">{d.dept_name}</span>
                     </div>
                     <span className="text-xs font-mono text-slate-400">EMP-{d.dept_code}-XXX</span>
@@ -2158,7 +2158,7 @@ export default function HRDashboard() {
               <p className="text-slate-700 leading-relaxed">
                 คุณต้องการลบข้อมูลพนักงาน{' '}
                 <span className="font-bold text-slate-900">{confirmDeleteEmp.full_name}</span>{' '}
-                <span className="font-mono text-[#1E88E5]">({confirmDeleteEmp.emp_code})</span>{' '}
+                <span className="font-mono text-sky-700">({confirmDeleteEmp.emp_code})</span>{' '}
                 ออกจากระบบใช่หรือไม่?
               </p>
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs text-amber-800 space-y-1">

@@ -64,7 +64,7 @@ export default function TrialBalancePage() {
       <AccountingDateFilter value={dateFilter} onChange={setDateFilter} dateLabel="วันที่ลงบัญชี" />
 
       {difference !== 0 && (
-        <AlertBanner tone="purple" title={`เดบิตกับเครดิตต่างกัน ${baht(Math.abs(difference))} บาท`} detail="ตรวจ JV ที่ยอดไม่เท่ากันก่อนใช้งบนี้" actionLabel="ไปสมุดรายวัน" to="/accounting/journals" />
+        <AlertBanner tone="rose" title={`เดบิตกับเครดิตต่างกัน ${baht(Math.abs(difference))} บาท`} detail="ตรวจ JV ที่ยอดไม่เท่ากันก่อนใช้งบนี้" actionLabel="ไปสมุดรายวัน" to="/accounting/journals" />
       )}
       {data?.pending > 0 && (
         <AlertBanner tone="amber" title={`JV รออนุมัติ ${data.pending} ใบ ยังไม่รวมในงบนี้`} detail={to ? 'นับถึงวันสิ้นสุดของช่วงที่เลือก' : ''} actionLabel="ไปสมุดรายวัน" to="/accounting/journals" />

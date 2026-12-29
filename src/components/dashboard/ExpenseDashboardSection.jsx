@@ -23,6 +23,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { baht } from '../../lib/projects'
+import { formatThaiDate } from '../../lib/accounting'
 import { computeExpenseDashboardData } from '../../lib/expenseDashboardUtils'
 import SearchableSelect from '../SearchableSelect'
 import { Money, PANEL, TONE } from './DashboardKit'
@@ -667,7 +668,7 @@ export default function ExpenseDashboardSection({
                         {item.docNo}
                       </td>
                       <td className="py-1.5 px-3 whitespace-nowrap">
-                        <div className="text-slate-700 dark:text-slate-300 tabular-nums">{item.dueDate || '-'}</div>
+                        <div className="text-slate-700 dark:text-slate-300 tabular-nums">{formatThaiDate(item.dueDate)}</div>
                         <StatusBadge className="mt-0.5" group={toneFromClass(badgeCls)} label={<>
                           {item.kind === 'overdue'
                             ? 'เกินกำหนด'
@@ -721,30 +722,30 @@ export default function ExpenseDashboardSection({
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* Col 1: Header + Net Book Value Gradient */}
-          <div className="lg:col-span-5 bg-[#07382A] rounded-xl p-5 text-[#F5F4EC] flex flex-col justify-between gap-3 h-full">
+          <div className="lg:col-span-5 bg-[var(--primary-soft)] rounded-xl p-5 text-[var(--text)] flex flex-col justify-between gap-3 h-full">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#A9C4B6] shrink-0" />
-                <span className="text-sm font-semibold text-[#F5F4EC]">
+                <ShieldCheck className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
+                <span className="text-sm font-semibold text-[var(--text)]">
                   ภาพรวมสินทรัพย์ถาวร ({data.assetsSummary.count} รายการ)
                 </span>
               </div>
-              <Scale className="h-4 w-4 text-[#A9C4B6] shrink-0" />
+              <Scale className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
             </div>
             <div>
-              <div className="text-xs text-[#A9C4B6]">มูลค่าทางบัญชีคงเหลือสุทธิ</div>
+              <div className="text-xs text-[var(--text-muted)]">มูลค่าทางบัญชีคงเหลือสุทธิ</div>
               <div className="text-2xl font-bold font-sans tabular-nums mt-0.5">
-                {baht(data.assetsSummary.netBookValue)} <span className="text-sm font-normal text-[#A9C4B6]">บาท</span>
+                {baht(data.assetsSummary.netBookValue)} <span className="text-sm font-normal text-[var(--text-muted)]">บาท</span>
               </div>
             </div>
             <div>
-              <div className="flex justify-between text-xs text-[#A9C4B6] mb-1">
+              <div className="flex justify-between text-xs text-[var(--text-muted)] mb-1">
                 <span>คงเหลือ {remainingAssetPct}%</span>
                 <span>หักค่าเสื่อมแล้ว {deprAssetPct}%</span>
               </div>
-              <div className="w-full h-2 bg-black/20 rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-[var(--surface)] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#8FD4B1] rounded-full transition-all duration-300"
+                  className="h-full bg-[#2E8B62] rounded-full transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, remainingAssetPct))}%` }}
                 />
               </div>

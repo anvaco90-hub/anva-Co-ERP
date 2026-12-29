@@ -27,6 +27,7 @@ import {
   isCostExpense,
 } from '../lib/dashboardUtils'
 import { loadSiteCosts } from '../lib/projectCostData'
+import { formatThaiDate } from '../lib/accounting'
 import { getAvailableAccountingYears } from '../lib/accountingDateFilter'
 import {
   SIMULATED_PROJECTS,
@@ -1461,7 +1462,7 @@ export default function Dashboard() {
                     <StatusBadge group={ap.alert_level === 'urgent' ? 'danger' : ap.alert_level === 'warning' ? 'warning' : 'success'} label={ap.alert_level === 'urgent' ? 'เกินกำหนด' : ap.alert_level === 'warning' ? 'เตือน' : 'ปกติ'} />
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 break-words leading-relaxed dark:text-slate-400">
-                    เลขที่บิล: {ap.invoice_no || ap.ap_no} • ครบกำหนด: {ap.due_date}
+                    เลขที่บิล: {ap.invoice_no || ap.ap_no} • ครบกำหนด: {formatThaiDate(ap.due_date)}
                   </div>
                 </div>
 

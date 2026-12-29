@@ -2,6 +2,7 @@ import { round2 } from './tax.js'
 import { isCancelledStatus } from './projectFinancials.js'
 import { REMINDER_CHANNELS, nextDueInstallment, reminderChannel, reminderFor } from './paymentReminders.js'
 import { localToday, localYmd } from './dates.js'
+import { formatThaiDate } from './accounting.js'
 
 const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
@@ -240,10 +241,10 @@ export function computeExpenseDashboardData({
           REMINDER_CHANNELS[channel].label +
           ' · ' +
           (overdue
-            ? `เกินกำหนด ${Math.abs(rem.days)} วัน (${next.dueDate})`
+            ? `เกินกำหนด ${Math.abs(rem.days)} วัน (${formatThaiDate(next.dueDate)})`
             : rem.days === 0
-              ? `ครบกำหนดวันนี้ (${next.dueDate})`
-              : `ครบกำหนดใน ${rem.days} วัน (${next.dueDate})`),
+              ? `ครบกำหนดวันนี้ (${formatThaiDate(next.dueDate)})`
+              : `ครบกำหนดใน ${rem.days} วัน (${formatThaiDate(next.dueDate)})`),
         dueDate: next.dueDate,
         amount: next.amount,
         to: '/accounting/expenses?status=waiting_payment',
@@ -299,10 +300,10 @@ export function computeExpenseDashboardData({
         docNo: ap.invoice_no || ap.ap_no || 'AP',
         title: `${ap.vendor_name || 'เจ้าหนี้การค้า'} (AP)`,
         subLabel: overdue
-          ? `เกินกำหนด ${Math.abs(daysUntilDue)} วัน (${dueIso})`
+          ? `เกินกำหนด ${Math.abs(daysUntilDue)} วัน (${formatThaiDate(dueIso)})`
           : daysUntilDue === 0
-            ? `ครบกำหนดวันนี้ (${dueIso})`
-            : `ครบกำหนดใน ${daysUntilDue} วัน (${dueIso})`,
+            ? `ครบกำหนดวันนี้ (${formatThaiDate(dueIso)})`
+            : `ครบกำหนดใน ${daysUntilDue} วัน (${formatThaiDate(dueIso)})`,
         dueDate: dueIso,
         amount: Number(ap.remaining_amount || 0),
         to: '/accounting/ap-aging',

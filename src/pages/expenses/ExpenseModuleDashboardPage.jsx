@@ -113,16 +113,16 @@ export default function ExpenseModuleDashboardPage() {
       <LoadError error={loadError} onRetry={loadDashboard} loading={loading} />
 
       {/* Hero: ยอดสุทธิของช่วงที่เลือก และที่มาของยอด */}
-      <section className="rounded-2xl bg-[#06261B] bg-[radial-gradient(90%_120%_at_100%_0%,#0E4A35_0%,#07382A_38%,#06261B_75%)] p-4 text-[#F5F4EC] shadow-[0_24px_48px_-28px_rgba(6,38,27,0.7)] sm:p-5">
+      <section className={`${PANEL} p-4 sm:p-5`}>
         <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr] lg:items-end">
           <div className="min-w-0">
-            <p className="text-sm text-[#A9C4B6]">ยอดสุทธิหลังหัก ณ ที่จ่าย · {periodLabel}</p>
-            <div className="mt-1.5"><Money value={s.netPayableTotal} tone="hero" size="text-3xl sm:text-4xl xl:text-5xl" /></div>
-            <p className="mt-2 text-sm text-[#A9C4B6]">
+            <p className="text-sm text-[var(--text-muted)]">ยอดสุทธิหลังหัก ณ ที่จ่าย · {periodLabel}</p>
+            <div className="mt-1.5"><Money value={s.netPayableTotal} size="text-3xl sm:text-4xl" /></div>
+            <p className="mt-2 text-sm text-[var(--text-muted)]">
               จาก {s.activeCount} เอกสาร{s.cancelledCount > 0 && ` · ไม่รวมที่ยกเลิก ${s.cancelledCount} รายการ`}
             </p>
           </div>
-          <dl className="space-y-1.5 rounded-xl border border-[#1D4D3A] bg-[#052016] px-4 py-3">
+          <dl className="space-y-1.5 rounded-xl bg-[var(--surface-2)] px-4 py-3">
             {[
               ['ยอดก่อนภาษี', s.subtotalTotal],
               ['ภาษีซื้อ VAT', s.vatTotal],
@@ -130,10 +130,10 @@ export default function ExpenseModuleDashboardPage() {
             ].map(([label, value, note]) => (
               <div key={label}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-sm text-[#A9C4B6]">{label}</dt>
+                  <dt className="text-sm text-[var(--text-muted)]">{label}</dt>
                   <dd className="text-base font-semibold tabular-nums">{baht(value)}</dd>
                 </div>
-                {note && <p className="mt-0.5 text-right text-sm tabular-nums text-[#7FA091]">{note}</p>}
+                {note && <p className="mt-0.5 text-right text-sm tabular-nums text-[var(--text-muted)]">{note}</p>}
               </div>
             ))}
           </dl>
@@ -150,7 +150,7 @@ export default function ExpenseModuleDashboardPage() {
               aria-pressed={periodMode === id}
               onClick={() => setPeriodMode(id)}
               className={`h-8 rounded-lg px-3 text-sm font-semibold transition-colors ${periodMode === id
-                ? 'bg-[#07382A] text-[#F5F4EC] dark:bg-[#8FD4B1] dark:text-[#06261B]'
+                ? 'bg-[var(--primary)] text-white'
                 : 'text-[var(--text-muted)] hover:text-[var(--text)]'}`}
             >
               {label}

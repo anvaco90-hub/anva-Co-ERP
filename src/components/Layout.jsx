@@ -226,9 +226,9 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen md:flex bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen md:flex bg-[var(--bg)] text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Mobile Top Header */}
-      <header className="flex items-center justify-between bg-[var(--sb-bg)] px-4 py-3 text-[var(--sb-strong)] md:hidden shadow-md border-b border-slate-800">
+      <header className="flex items-center justify-between bg-[var(--sb-bg)] px-4 py-3 text-[var(--sb-strong)] md:hidden shadow-md border-b border-white/10">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-sm shadow-md">
             A
@@ -267,12 +267,12 @@ export default function Layout() {
         onMouseLeave={() => setSidebarHovered(false)}
         className={`${open ? 'flex flex-col' : 'hidden'} w-full bg-[var(--sb-bg)] ${
           isSidebarExpanded ? 'p-4' : 'p-2.5 items-center'
-        } text-[var(--sb-strong)] md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-hidden shadow-2xl z-50 border-r border-slate-800/80 transition-all duration-200 ${
+        } text-[var(--sb-strong)] md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-hidden shadow-lg z-50 border-r border-white/10 transition-all duration-200 ${
           isSidebarExpanded ? 'md:w-64' : 'md:w-[72px]'
         }`}
       >
         {/* Brand Header */}
-        <div className={`mb-5 hidden pb-4 border-b border-slate-800/80 md:flex items-center ${isSidebarExpanded ? 'justify-between w-full' : 'justify-center'}`}>
+        <div className={`mb-5 hidden pb-4 border-b border-white/10 md:flex items-center ${isSidebarExpanded ? 'justify-between w-full' : 'justify-center'}`}>
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-xl shadow-lg shadow-emerald-500/25 border border-emerald-300/30">
               A
@@ -281,7 +281,7 @@ export default function Layout() {
               <div className="min-w-0">
                 <div className="text-base font-black tracking-tight text-[var(--sb-strong)] flex items-center gap-1.5">
                   <span>anva-Co</span>
-                  <span className="text-[11px] font-black text-emerald-300">
+                  <span className="text-xs font-black text-emerald-300">
                     PRO
                   </span>
                 </div>
@@ -309,12 +309,12 @@ export default function Layout() {
 
         {/* Navigation Section */}
         {isSidebarExpanded && (
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-400 px-3 mb-2">
             เมนูระบบ (Navigation)
           </div>
         )}
 
-        <nav aria-label="เมนูหลัก" className={`space-y-1 flex-1 md:min-h-0 md:overflow-y-auto py-0.5 [scrollbar-width:thin] ${isSidebarExpanded ? 'w-full' : 'w-full flex flex-col items-center'}`}>
+        <nav aria-label="เมนูหลัก" className={`space-y-1 flex-1 md:min-h-0 md:overflow-y-auto py-0.5 [scrollbar-width:thin] [scrollbar-color:rgb(255_255_255/0.25)_transparent] ${isSidebarExpanded ? 'w-full' : 'w-full flex flex-col items-center'}`}>
           {items.map((i) => {
             const icon = getSectionIcon(i.path)
 
@@ -340,7 +340,7 @@ export default function Layout() {
                     {i.path === '/hr' && pendingHrLeaveCount > 0 && (
                       <NotificationCountBadge
                         count={pendingHrLeaveCount}
-                        className="absolute -top-1 -right-1 !min-w-[18px] !h-[18px] !px-1 !text-[9px]"
+                        className="absolute -top-1 -right-1 !min-w-[18px] !h-[18px] !px-1"
                       />
                     )}
                   </button>
@@ -369,7 +369,7 @@ export default function Layout() {
                   </button>
 
                   {isExpanded && (
-                    <div className="ml-5 space-y-0.5 border-l border-slate-700/70 py-0.5">
+                    <div className="ml-5 space-y-0.5 border-l border-white/15 py-0.5">
                       {i.children.map((sub) => {
                         const active = isNavChildActive(sub.path, location.pathname, location.search)
                         return (
@@ -414,7 +414,7 @@ export default function Layout() {
                   {badgeCount > 0 && (
                     <NotificationCountBadge
                       count={badgeCount}
-                      className="absolute -top-1 -right-1 !min-w-[18px] !h-[18px] !px-1 !text-[9px]"
+                      className="absolute -top-1 -right-1 !min-w-[18px] !h-[18px] !px-1"
                     />
                   )}
                 </NavLink>
@@ -447,7 +447,7 @@ export default function Layout() {
 
         {/* User Profile Card & Single Theme Switcher at Bottom */}
         {isSidebarExpanded ? (
-          <div className="mt-auto pt-4 border-t border-slate-800/80 space-y-2 w-full">
+          <div className="mt-auto pt-4 border-t border-white/10 space-y-2 w-full">
             <button
               type="button"
               onClick={toggleTheme}
@@ -469,7 +469,7 @@ export default function Layout() {
 
             <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-sm uppercase">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 text-white font-bold text-sm uppercase">
                   {profile.full_name?.charAt(0) || 'U'}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -488,7 +488,7 @@ export default function Layout() {
             </div>
           </div>
         ) : (
-          <div className="mt-auto pt-3 border-t border-slate-800/80 flex flex-col items-center gap-2 w-full">
+          <div className="mt-auto pt-3 border-t border-white/10 flex flex-col items-center gap-2 w-full">
             <button
               type="button"
               onClick={toggleTheme}
@@ -499,7 +499,7 @@ export default function Layout() {
             </button>
             <div
               title={`${profile.full_name} (${ROLE_LABELS[profile.role]})`}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-700 text-white font-bold text-sm uppercase"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white font-bold text-sm uppercase"
             >
               {profile.full_name?.charAt(0) || 'U'}
             </div>

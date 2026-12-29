@@ -208,7 +208,7 @@ export default function SearchableSelect({
     <div ref={containerRef} className={`relative w-full ${className}`}>
       {/* ส่วน Input แสดงผล / ค้นหา */}
       <div
-        className={`relative flex items-center rounded-lg border bg-white dark:bg-slate-900 transition shadow-2xs ${
+        className={`erp-field-box relative flex items-center rounded-lg border bg-white dark:bg-slate-900 transition shadow-2xs ${
           disabled
             ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed border-slate-200 dark:border-slate-700'
             : isOpen
