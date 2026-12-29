@@ -72,6 +72,7 @@ union all select '1 migration', '243 filed month guard', (select count(*) = 2 fr
 union all select '1 migration', '244 borrow and return', (to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)') is not null)::text
 union all select '1 migration', '245 receive borrowed goods', (to_regprocedure('public.receive_stock_loan(uuid, date)') is not null)::text
 union all select '1 migration', '246 borrow new items', (select prosrc like '%v_code%' from pg_proc where oid = to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)'))::text
+union all select '1 migration', '247 loan daily rent', (select prosrc like '%v_code%' and prosrc like '%v_rate%' from pg_proc where oid = to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)'))::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

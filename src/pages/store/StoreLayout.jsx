@@ -1,29 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { STORE_TABS } from '../../lib/roles'
-import { can } from '../../lib/permissions'
 import { Outlet, useLocation, Link } from 'react-router-dom'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
+import { moduleTabs } from '../../components/common/moduleTabs'
 import { supabase } from '../../lib/supabase'
-import {
-  Package,
-  Layers,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  History,
-  RotateCcw,
-  ArrowLeftRight,
-} from 'lucide-react'
-
-const STORE_ICONS = {
-  '/store': Package,
-  '/store/items': Layers,
-  '/store/receipts': ArrowDownToLine,
-  '/store/issue/new': ArrowUpFromLine,
-  '/store/adjust': RotateCcw,
-  '/store/loans': ArrowLeftRight,
-  '/store/issues': History,
-}
 
 export default function StoreLayout() {
   const location = useLocation()
@@ -54,19 +34,8 @@ export default function StoreLayout() {
     return () => window.removeEventListener('store-issues-updated', fetchPendingCounts)
   }, [location.pathname])
 
-  const flatItems = STORE_TABS.filter((t) => !t.module || can(profile?.role, t.module)).map((t) => ({
-    to: t.path,
-    label: t.label,
-    icon: STORE_ICONS[t.path],
-    end: t.path === '/store',
-    badge:
-      t.path === '/store/receipts'
-        ? pendingPoCount
-        : t.path === '/store/issues'
-          ? pendingIssueCount
-          : undefined,
-    badgeHighlight: t.path === '/store/receipts' || t.path === '/store/issues',
-  }))
+  const badges = { '/store/receipts': pendingPoCount, '/store/issues': pendingIssueCount }
+  const flatItems = moduleTabs('/store', location, profile?.role).map((t) => ({ ...t, badge: badges[t.to], badgeHighlight: true }))
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">

@@ -100,7 +100,7 @@ test('stock pages and forms use the shared matrix', () => {
   assert.match(app, /write="stock_master" fallback="\/store"/)
   assert.match(read('src/pages/store/StockList.jsx'), /can\(profile\??\.role, 'stock_master'\)/)
   assert.match(read('src/pages/store/IssueList.jsx'), /STOCK_APPROVER_ROLES/)
-  assert.match(read('src/pages/store/StoreLayout.jsx'), /can\(profile\??\.role, t\.module\)/)
+  assert.match(read('src/lib/roles.js'), /can\(role, c\.module\)/)
   assert.doesNotMatch(read('src/lib/store.js'), /canManageStore|canIssueStock/)
 })
 

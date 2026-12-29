@@ -38,6 +38,7 @@ import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReport
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
+import StoreGuide from './StoreGuide'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
@@ -532,6 +533,8 @@ export default function ReceiptsList() {
           </Button>
         )}
       />
+
+      <StoreGuide page="receipts" />
 
       <LoadError error={loadError} onRetry={loadData} loading={!rows || posLoading} />
       {error && (

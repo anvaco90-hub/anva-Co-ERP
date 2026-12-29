@@ -26,7 +26,6 @@ Owner decisions on 2026-12-29:
 - Paying money instead of returning goods.
 - Cutting Hat Yai's stock, or matching the items of two branches.
 - An approval step, or a confirmation of receipt by the other side.
-- A printed loan form.
 
 ## Anti-goals
 
@@ -79,6 +78,28 @@ No journal is made, but a lot needs a unit cost:
 - The loan date and the due date can be any date, for entries made afterwards. The form warns about a loan date in the future and a due date before the loan, but saves. Receiving and returning still happen between the loan date and today.
 - The stock changes on the day the entry is recorded, also for an old loan date.
 
+## Daily rent (added 2026-12-29, migration 247)
+
+- Each line has an optional rate: baht per unit per day (`stock_loan_items.daily_rate`). The fee stays as a flat amount for the whole loan. Total = daily rent + fee.
+- Rent starts on the loan date for lent goods and on the day of arrival for borrowed goods. A waiting or cancelled loan has none.
+- Each return, and each quantity closed as not coming back, is charged up to its own date. What is still owed is charged up to today.
+- Days = end date minus start date, at least 1. From the 1st to the 3rd is 2 days.
+- The rent is calculated, not stored: correcting a date, a quantity or the rate changes it, also on a closed loan.
+- Still no bill and no accounting entry.
+
+## History and printing (added 2026-12-29)
+
+- Button "ประวัติ / พิมพ์" on the loans page, for everyone who can view. Two forms: every movement by date (borrowed, returned, not coming back, with its effect on stock), or one block per loan with what is owed and the rent.
+- Filters: period, direction, text, cancelled entries (hidden at first). Rent is up to the day of printing.
+- Button "พิมพ์" in the detail window prints one document with both tables and a place for both sides to sign.
+- Every store tab has a box, hidden until opened, that explains what it is for and what each step changes (`StoreGuide.jsx`).
+
+## Page layout (changed 2026-12-29)
+
+- Top to bottom: header, the guide (hidden until opened), three cards (all, borrowed, lent) that filter the list, the table.
+- One row = number and date, party and direction, items, returned of total, due date, rent, status, and the button of the next step. That button opens the detail window with its form ready.
+- Detail window: next step, form, items, rent, details, history. The form is in four numbered steps: who, what, dates and money, extras.
+
 ## Rule until the branch split
 
 The system holds one stock. A loan from Hat Yai is correct only when those goods are not in that stock already. Goods that were bought and received in this system must not be borrowed in, because they would be counted twice. The form shows this note when Hat Yai is chosen as the lender.
@@ -127,4 +148,4 @@ BR-YL-2026120002  ให้ยืม    ร้าน ก.       สว่าน 
 
 ## Rollout
 
-The owner runs 244, 245, then 246 in the SQL Editor, dev first, before the frontend. Preview and production need 222, 225 and 226 first.
+The owner runs 244, 245, 246, then 247 in the SQL Editor, dev first, before the frontend. Preview and production need 222, 225 and 226 first.

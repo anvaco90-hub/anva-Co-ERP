@@ -5,10 +5,12 @@ import { localToday } from '../../lib/dates'
 import { formatIntQty } from '../../lib/store'
 import { lastPriceOf } from '../../lib/lastPurchasePrice'
 import { loadErrorOf } from '../../lib/loadError'
-import { BRANCH_PARTY, LOAN_DIRECTION, loanErrorText, saveLoan } from '../../lib/stockLoans'
+import { baht } from '../../lib/projects'
+import { BRANCH_PARTY, LOAN_DIRECTION, loanErrorText, rentDays, saveLoan } from '../../lib/stockLoans'
 import { toast } from '../../lib/toast'
 import Modal from '../../components/common/Modal'
 import Button from '../../components/common/Button'
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import LoadError from '../../components/common/LoadError'
 import WarningLine from '../../components/common/WarningLine'
 import { DetailHeader } from '../../components/common/DetailSplit'
@@ -18,7 +20,8 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 
-const EMPTY_LINE = { item_id: '', item_name: '', unit: '', quantity: '', unit_cost: '' } // item_name + unit: goods not in the register yet
+const STEP = 'font-bold text-slate-900 dark:text-slate-100'
+const EMPTY_LINE = { item_id: '', item_name: '', unit: '', quantity: '', unit_cost: '', daily_rate: '' } // item_name + unit: goods not in the register yet
 const PARTY_TYPES = [
   { key: 'branch', label: BRANCH_PARTY },
   { key: 'contact', label: 'รายชื่อในทะเบียน' },
@@ -42,7 +45,7 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     notes: loan?.notes || '',
   })
   const [lines, setLines] = useState(loan
-    ? loan.lines.map((l) => ({ item_id: l.item_id, quantity: String(l.quantity), unit_cost: '', saved: true, returned: l.returned, settled: l.returned + l.lost }))
+    ? loan.lines.map((l) => ({ item_id: l.item_id, quantity: String(l.quantity), unit_cost: '', daily_rate: Number(l.daily_rate) || '', saved: true, returned: l.returned, settled: l.returned + l.lost }))
     : [EMPTY_LINE])
   const [items, setItems] = useState([])
   const [contacts, setContacts] = useState([])
@@ -69,6 +72,10 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
   const itemOf = (id) => items.find((i) => i.id === id)
   const needsPrice = (l) => dir === 'in' && !l.saved && (l.item_name || (l.item_id && !(lastPriceOf(itemOf(l.item_id)) > 0)))
 
+  const perDay = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.daily_rate) || 0), 0)
+  const rentStart = dir === 'in' && form.received ? form.received_date : form.loan_date
+  const dueDays = rentStart && form.due_date >= rentStart ? rentDays(rentStart, form.due_date) : 0
+
   const problem = () => {
     if (form.party_type === 'contact' && !form.contact_id) return 'กรุณาเลือกรายชื่อจากทะเบียน'
     if (form.party_type === 'other' && !form.party_name.trim()) return 'กรุณาพิมพ์ชื่อที่ยืม-คืนด้วย'
@@ -93,7 +100,7 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     const sendArrived = dir === 'in' && (!loan || arrived !== (loan.received_date || ''))
     const { data, error: err } = await saveLoan(loan?.id || null,
       { ...head, party_name, fee: String(form.fee ?? ''), direction: dir, ...(sendArrived && { received_date: arrived }) },
-      lines.map((l) => ({ item_id: l.item_id, ...(l.item_name && { item_name: l.item_name, unit: l.unit }), quantity: l.quantity, unit_cost: l.unit_cost })))
+      lines.map((l) => ({ item_id: l.item_id, ...(l.item_name && { item_name: l.item_name, unit: l.unit }), quantity: l.quantity, unit_cost: l.unit_cost, daily_rate: String(l.daily_rate ?? '') })))
     setBusy(false)
     if (err) {
       if (lines.some((l) => l.item_name)) load() // someone else may have just added this name, so it can be picked now
@@ -107,13 +114,13 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     <Modal onClose={busy ? undefined : onClose} size="lg" label={`${LOAN_DIRECTION[dir]}วัสดุ`} className="overflow-hidden">
       <div className="px-4 pt-4">
         <DetailHeader icon={ArrowLeftRight} title={loan ? `แก้ไขใบ${LOAN_DIRECTION[dir]}` : `บันทึก${LOAN_DIRECTION[dir]}`} no={loan?.loan_no}
-          sub={dir === 'in' ? 'เรายืมของคนอื่นมา สต็อกจะเพิ่มเมื่อรับของ' : 'เราให้คนอื่นยืม สต็อกจะลด'} onClose={onClose} />
+          sub={dir === 'in' ? 'เรายืมของเขามา เราต้องคืนเขา · สต็อกเพิ่มเมื่อรับของ' : 'เขายืมของเราไป เขาต้องคืนเรา · สต็อกลดทันทีที่บันทึก'} onClose={onClose} />
       </div>
       <div className="max-h-[72vh] space-y-3 overflow-y-auto p-4 text-sm">
         <LoadError error={loadError} onRetry={load} />
 
         <div className="space-y-2">
-          <span className="erp-label">{dir === 'in' ? 'ยืมจาก' : 'ให้ใครยืม'} *</span>
+          <h3 className={STEP}>1. {dir === 'in' ? 'ยืมจากใคร' : 'ให้ใครยืม'} *</h3>
           <div role="group" aria-label="ประเภทผู้ยืม-คืน" className="flex flex-wrap gap-1.5">
             {PARTY_TYPES.map((t) => (
               <Button key={t.key} size="sm" variant={form.party_type === t.key ? 'primary' : 'secondary'} aria-pressed={form.party_type === t.key} onClick={() => set('party_type', t.key)}>{t.label}</Button>
@@ -136,36 +143,15 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label className="block"><span className="erp-label">วันที่ยืม *</span>
-            <input type="date" className="erp-field w-full" value={form.loan_date} onChange={(e) => set('loan_date', e.target.value)} /></label>
-          <label className="block"><span className="erp-label">กำหนดคืน</span>
-            <input type="date" className="erp-field w-full" value={form.due_date} onChange={(e) => set('due_date', e.target.value)} /></label>
-          <div><span className="erp-label">ค่ายืม (บาท)</span>
-            <CurrencyInput value={form.fee} onChange={(v) => set('fee', v)} placeholder="ไม่มี" showScaleHelper={false} ariaLabel="ค่ายืม" /></div>
-        </div>
-
-        {form.loan_date > localToday() && !form.received && <WarningLine text="วันที่ยืมเป็นวันในอนาคต" />}
-        {form.due_date && form.due_date < form.loan_date && <WarningLine text="กำหนดคืนอยู่ก่อนวันที่ยืม" />}
-
-        {dir === 'in' && (
-          <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
-            <label className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100" title={hasReturns ? 'มีรายการคืนแล้ว ต้องยกเลิกรายการคืนก่อน' : undefined}>
-              <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={form.received} disabled={hasReturns} onChange={(e) => set('received', e.target.checked)} />
-              ได้รับของแล้ว
-            </label>
-            {form.received
-              ? <input type="date" aria-label="วันที่รับของ" className="erp-field w-40" min={form.loan_date} max={localToday()} value={form.received_date} onChange={(e) => set('received_date', e.target.value)} />
-              : <span className="text-xs text-slate-500 dark:text-slate-400">สต็อกยังไม่เพิ่ม ของมาถึงแล้วค่อยกด "รับของ" ในใบ</span>}
-          </div>
-        )}
-
         <div className="space-y-2">
-          <span className="erp-label">วัสดุ *</span>
+          <h3 className={STEP}>2. ของอะไร เท่าไร *</h3>
+          <div aria-hidden="true" className="hidden gap-2 px-2 text-xs font-semibold text-slate-600 sm:grid sm:grid-cols-[1fr_7rem_8rem_2rem] dark:text-slate-300">
+            <span>วัสดุ</span><span className="text-right">จำนวน</span><span className="text-right">ค่าเช่าต่อวัน</span><span />
+          </div>
           {lines.map((l, i) => {
             const it = itemOf(l.item_id)
             return (
-              <div key={i} className="grid grid-cols-1 items-start gap-2 rounded-xl border border-slate-200 p-2 sm:grid-cols-[1fr_8rem_auto] dark:border-slate-800">
+              <div key={i} className="grid grid-cols-1 items-start gap-2 rounded-xl border border-slate-200 p-2 sm:grid-cols-[1fr_7rem_8rem_2rem] dark:border-slate-800">
                 <div className="min-w-0">
                   {l.saved ? (
                     <div className="flex min-h-9 flex-wrap items-center gap-x-2 font-semibold text-slate-900 dark:text-slate-100">
@@ -173,7 +159,7 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
                       {l.returned > 0 && <span className="text-xs font-normal text-slate-500 dark:text-slate-400">คืนแล้ว {formatIntQty(l.returned)}</span>}
                     </div>
                   ) : (
-                    <SearchableItemSelect items={items} value={l.item_id} onChange={(id) => setLine(i, { ...EMPTY_LINE, item_id: id, quantity: l.quantity })}
+                    <SearchableItemSelect items={items} value={l.item_id} onChange={(id) => setLine(i, { ...EMPTY_LINE, item_id: id, quantity: l.quantity, daily_rate: l.daily_rate })}
                       allowCustom={dir === 'in'} customValue={l.item_name} onCustom={(name) => setLine(i, { item_id: '', item_name: name, unit: 'ชิ้น', unit_cost: '' })}
                       filterAvailableOnly={dir === 'out'} disabledItemIds={lines.filter((_, n) => n !== i).map((x) => x.item_id)} />
                   )}
@@ -195,6 +181,10 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
                     value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value === '' ? '' : String(Math.floor(Number(e.target.value))) })} />
                   {it && <div className="mt-0.5 text-right text-xs text-slate-500 dark:text-slate-400">{it.unit} · ในสโตร์ {formatIntQty(it.qty_on_hand)}</div>}
                 </div>
+                <div>
+                  <CurrencyInput value={l.daily_rate} onChange={(v) => setLine(i, { daily_rate: v })} placeholder="ไม่มี" showScaleHelper={false} ariaLabel={`ค่าเช่าต่อวันแถวที่ ${i + 1}`} />
+                  <div className="mt-0.5 text-right text-xs text-slate-500 dark:text-slate-400">บาท ต่อ{it?.unit || l.unit || 'หน่วย'} ต่อวัน</div>
+                </div>
                 <Button variant="icon" size="sm" tooltip={l.settled > 0 ? 'มีรายการคืนแล้ว ลบไม่ได้' : 'ลบแถวนี้'} aria-label={`ลบแถวที่ ${i + 1}`}
                   disabled={lines.length === 1 || l.settled > 0} icon={<Trash2 className="h-4 w-4" />} onClick={() => setLines(lines.filter((_, n) => n !== i))} />
               </div>
@@ -203,11 +193,44 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
           <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setLines([...lines, EMPTY_LINE])}>เพิ่มวัสดุ</Button>
         </div>
 
+        <h3 className={STEP}>3. วันที่และค่าใช้จ่าย</h3>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label className="block"><span className="erp-label">วันที่ยืม *</span>
+            <input type="date" className="erp-field w-full" value={form.loan_date} onChange={(e) => set('loan_date', e.target.value)} /></label>
+          <label className="block"><span className="erp-label">กำหนดคืน</span>
+            <input type="date" className="erp-field w-full" value={form.due_date} onChange={(e) => set('due_date', e.target.value)} /></label>
+          <div><span className="erp-label">ค่ายืมเหมา (บาท)</span>
+            <CurrencyInput value={form.fee} onChange={(v) => set('fee', v)} placeholder="ไม่มี" showScaleHelper={false} ariaLabel="ค่ายืมเหมา" />
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">ยอดเดียวทั้งใบ ไม่คูณจำนวนวัน</p></div>
+        </div>
+
+        {form.loan_date > localToday() && !form.received && <WarningLine text="วันที่ยืมเป็นวันในอนาคต" />}
+        {form.due_date && form.due_date < form.loan_date && <WarningLine text="กำหนดคืนอยู่ก่อนวันที่ยืม" />}
+
+        {dir === 'in' && (
+          <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
+            <label className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100" title={hasReturns ? 'มีรายการคืนแล้ว ต้องยกเลิกรายการคืนก่อน' : undefined}>
+              <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={form.received} disabled={hasReturns} onChange={(e) => set('received', e.target.checked)} />
+              ได้รับของแล้ว
+            </label>
+            {form.received
+              ? <input type="date" aria-label="วันที่รับของ" className="erp-field w-40" min={form.loan_date} max={localToday()} value={form.received_date} onChange={(e) => set('received_date', e.target.value)} />
+              : <span className="text-xs text-slate-500 dark:text-slate-400">สต็อกยังไม่เพิ่ม ของมาถึงแล้วค่อยกด "รับของ" ในใบ</span>}
+          </div>
+        )}
+
+        {perDay > 0 && (
+          <p role="status" className="rounded-xl bg-[var(--primary-soft)] px-3 py-2 text-slate-900 dark:text-slate-100">
+            ค่าเช่าวันละ <b>{baht(perDay)}</b> บาท{dueDays > 0 && !hasReturns && <> · ถึงกำหนดคืน {dueDays} วัน ประมาณ <b>{baht(perDay * dueDays)}</b> บาท</>}
+            <span className="block text-xs text-slate-600 dark:text-slate-300">นับจาก{dir === 'in' ? 'วันที่รับของ' : 'วันที่ยืม'}ถึงวันที่คืนจริง อย่างน้อย 1 วัน · จดไว้ดูเท่านั้น ไม่ลงบัญชี</span>
+          </p>
+        )}
+
+        <h3 className={STEP}>4. เพิ่มเติม (ไม่ใส่ก็ได้)</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div><span className="erp-label">โครงการ (จดไว้ดูเท่านั้น)</span>
             <SearchableProjectSelect projects={projects} value={form.project_id} onChange={(id) => set('project_id', id)} /></div>
-          <label className="block"><span className="erp-label">หมายเหตุ</span>
-            <textarea rows={2} className="erp-field w-full" value={form.notes} onChange={(e) => set('notes', e.target.value)} /></label>
+          <CollapsibleDetailField className="sm:self-end" value={form.notes} onChange={(v) => set('notes', v)} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" />
         </div>
         {loan && <p className="text-xs text-slate-500 dark:text-slate-400">แก้จำนวนแล้วสต็อกจะปรับตามส่วนต่าง ถ้าสต็อกเหลือไม่พอ จะหยุดที่ 0 และแสดงจำนวนที่ต้องตรวจนับในใบนี้</p>}
       </div>

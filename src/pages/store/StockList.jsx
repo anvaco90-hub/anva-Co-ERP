@@ -43,6 +43,7 @@ import {
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
+import StoreGuide from './StoreGuide'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import LoadError from '../../components/common/LoadError'
@@ -397,6 +398,8 @@ export default function StockList() {
           </>
         }
       />
+
+      <StoreGuide page="stock" />
 
       <LoadError error={error} onRetry={loadData} loading={loading} />
 

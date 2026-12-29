@@ -12,6 +12,7 @@ import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import PageHeader from '../../components/common/PageHeader'
+import StoreGuide from './StoreGuide'
 import Button from '../../components/common/Button'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
@@ -313,6 +314,8 @@ export default function IssueForm() {
           </>
         }
       />
+
+      <StoreGuide page="issue" />
 
       <LoadError error={loadError} loading={loading} onRetry={() => { setLoading(true); setReloadKey((k) => k + 1) }} />
 

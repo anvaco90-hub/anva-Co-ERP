@@ -1,3 +1,5 @@
+import { can } from './permissions.js'
+
 export const ROLE_LABELS = {
   admin: 'ผู้ดูแลระบบ',
   accounting: 'บัญชี',
@@ -10,6 +12,17 @@ export const ROLE_LABELS = {
 const ALL_ROLES = Object.keys(ROLE_LABELS)
 const HR_ROLES = ['admin', 'management']
 const STATEMENT_ROLES = ['admin', 'management', 'accounting'] // same rule in the database: 241
+
+// Pages of สโตร์. `module` = shown only to roles that may write in it (lib/permissions.js).
+const STORE_PAGES = [
+  { path: '/store', label: 'คลังพัสดุ (Stock)' },
+  { path: '/store/items', label: 'ทะเบียนวัสดุ & หมวดหมู่' },
+  { path: '/store/receipts', label: 'รับของเข้า (RI)' },
+  { path: '/store/issue/new', label: 'เบิกของ', module: 'stock_issue' },
+  { path: '/store/adjust', label: 'คืนของ / ตัดชำรุด', module: 'stock_master' },
+  { path: '/store/loans', label: 'ยืม-คืน' },
+  { path: '/store/issues', label: 'ประวัติเบิก-คืนพัสดุ' },
+].map((t) => ({ ...t, roles: ALL_ROLES }))
 
 // Page names live here only: sidebar, module tabs and breadcrumb all read these labels.
 export const NAV_ITEMS = [
@@ -39,7 +52,7 @@ export const NAV_ITEMS = [
     ],
   },
   { path: '/contacts', label: 'ทะเบียนลูกค้าและผู้ขาย', roles: ALL_ROLES },
-  { path: '/store', label: 'สโตร์', roles: ALL_ROLES },
+  { path: '/store', label: 'สโตร์', roles: ALL_ROLES, children: STORE_PAGES },
   {
     path: '/expenses',
     label: 'ค่าใช้จ่าย',
@@ -120,15 +133,4 @@ export const NAV_ITEMS = [
 /** Menu of one role: sections and pages it may open. */
 export const navItemsFor = (role) => NAV_ITEMS
   .filter((i) => i.roles.includes(role))
-  .map((i) => (i.children ? { ...i, children: i.children.filter((c) => c.roles.includes(role)) } : i))
-
-// สโตร์ has no sidebar children; its tabs and breadcrumb share these names.
-export const STORE_TABS = [
-  { path: '/store', label: 'คลังพัสดุ (Stock)' },
-  { path: '/store/items', label: 'ทะเบียนวัสดุ & หมวดหมู่' },
-  { path: '/store/receipts', label: 'รับของเข้า (RI)' },
-  { path: '/store/issue/new', label: 'เบิกของ', module: 'stock_issue' },
-  { path: '/store/adjust', label: 'คืนของ / ตัดชำรุด', module: 'stock_master' },
-  { path: '/store/loans', label: 'ยืม-คืน' },
-  { path: '/store/issues', label: 'ประวัติเบิก-คืนพัสดุ' },
-]
+  .map((i) => (i.children ? { ...i, children: i.children.filter((c) => c.roles.includes(role) && (!c.module || can(role, c.module))) } : i))

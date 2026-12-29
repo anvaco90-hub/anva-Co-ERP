@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { NAV_ITEMS, STORE_TABS, navItemsFor } from '../src/lib/roles.js'
+import { NAV_ITEMS, navItemsFor } from '../src/lib/roles.js'
 import {
   getLocationBreadcrumb,
   getNavSection,
@@ -217,7 +217,13 @@ describe('Sidebar, tabs and breadcrumb agree on every menu page', () => {
         assert.equal(crumb.module, section.label)
       }
     }
-    for (const t of STORE_TABS) assert.equal(getLocationBreadcrumb(t.path, '').feature, t.label)
+  })
+  it('store pages are listed in the sidebar; issuing and adjusting only for roles that may do it', () => {
+    const pages = (role) => navItemsFor(role).find((i) => i.path === '/store').children.map((c) => c.path.replace('/store', '') || '/')
+    const everyone = ['/', '/items', '/receipts', '/loans', '/issues']
+    assert.deepEqual(pages('accounting'), everyone)
+    assert.deepEqual(pages('purchasing'), ['/', '/items', '/receipts', '/issue/new', '/loans', '/issues'])
+    for (const role of ['store', 'admin']) assert.equal(pages(role).length, 7)
   })
   it('detail pages keep the module of their menu page', () => {
     for (const [url, section] of [['/accounting/expenses/e1', '/expenses'], ['/accounting/expenses/new', '/expenses'], ['/purchasing/po/p1', '/purchasing'], ['/boq/b1', '/quotations'], ['/sales/billing/b1', '/quotations']]) {
