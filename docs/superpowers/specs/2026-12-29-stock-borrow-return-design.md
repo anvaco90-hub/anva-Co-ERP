@@ -73,6 +73,12 @@ No journal is made, but a lot needs a unit cost:
 - A waiting loan is neither owed nor overdue. Lent goods are unchanged: they leave the stock on saving.
 - No confirmation between the two sides (owner decision, 2026-12-29).
 
+## New items and free dates (added 2026-12-29, migration 246)
+
+- Borrowing in: a name that is not in the item register can be typed, with its unit and an estimated price. Saving adds it to the register (code `MAT-...`, no category, quantity 0), so its stock, issues and returns work like any other item. Lending still needs an item from the register.
+- The loan date and the due date can be any date, for entries made afterwards. The form warns about a loan date in the future and a due date before the loan, but saves. Receiving and returning still happen between the loan date and today.
+- The stock changes on the day the entry is recorded, also for an old loan date.
+
 ## Rule until the branch split
 
 The system holds one stock. A loan from Hat Yai is correct only when those goods are not in that stock already. Goods that were bought and received in this system must not be borrowed in, because they would be counted twice. The form shows this note when Hat Yai is chosen as the lender.
@@ -121,4 +127,4 @@ BR-YL-2026120002  ให้ยืม    ร้าน ก.       สว่าน 
 
 ## Rollout
 
-The owner runs 244, then 245 in the SQL Editor, dev first, before the frontend. Preview and production need 222, 225 and 226 first.
+The owner runs 244, 245, then 246 in the SQL Editor, dev first, before the frontend. Preview and production need 222, 225 and 226 first.

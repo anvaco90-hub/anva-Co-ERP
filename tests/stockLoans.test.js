@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { loanView, owedByItem, loansOfTab } from '../src/lib/stockLoans.js'
+import { loanErrorText, loanView, owedByItem, loansOfTab } from '../src/lib/stockLoans.js'
 import { dedupeReceiptLots } from '../src/lib/receiptLotDedupe.js'
 
 const item = (id, item_id, quantity) => ({ id, item_id, quantity, inventory_items: { item_name: item_id, unit: 'ชิ้น' } })
@@ -64,4 +64,9 @@ test('the outstanding tab includes overdue loans', () => {
 
 test('borrowed goods are not in the receipts list', () => {
   assert.deepEqual(dedupeReceiptLots([{ id: 1, lot_type: 'borrow', item_id: 'A', qty_received: 5 }, { id: 2, lot_type: 'receipt', item_id: 'A', qty_received: 5 }]).map((r) => r.id), [2])
+})
+
+test('a new item name taken by someone else at the same moment is told in Thai; other errors stay as they are', () => {
+  assert.equal(loanErrorText({ code: '23505', message: 'duplicate key value violates unique constraint "inventory_items_name_unique"' }), 'มีวัสดุชื่อนี้ในทะเบียนแล้ว กรุณาเลือกจากรายการ')
+  assert.equal(loanErrorText({ message: 'กรุณาระบุว่ายืมกับใคร' }), 'กรุณาระบุว่ายืมกับใคร')
 })

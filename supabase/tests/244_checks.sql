@@ -135,8 +135,6 @@ begin
   -- 6. bad input
   perform pg_temp.refused('6 fraction', format('select save_stock_loan(null, %L, %L)',
     jsonb_build_object('direction', 'in', 'party_type', 'branch', 'loan_date', v_d), jsonb_build_array(jsonb_build_object('item_id', v_b, 'quantity', 1.5))), 'จำนวนต้องเป็นจำนวนเต็ม%');
-  perform pg_temp.refused('6 future', format('select save_stock_loan(null, %L, %L)',
-    jsonb_build_object('direction', 'in', 'party_type', 'branch', 'loan_date', (current_date + 1)::text), jsonb_build_array(jsonb_build_object('item_id', v_b, 'quantity', 1))), '%อนาคต%');
   perform pg_temp.refused('6 no party', format('select save_stock_loan(null, %L, %L)',
     jsonb_build_object('direction', 'in', 'party_type', 'other', 'loan_date', v_d), jsonb_build_array(jsonb_build_object('item_id', v_b, 'quantity', 1))), 'กรุณาระบุว่ายืมกับใคร');
 

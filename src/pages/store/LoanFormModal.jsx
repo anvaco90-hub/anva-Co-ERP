@@ -5,8 +5,7 @@ import { localToday } from '../../lib/dates'
 import { formatIntQty } from '../../lib/store'
 import { lastPriceOf } from '../../lib/lastPurchasePrice'
 import { loadErrorOf } from '../../lib/loadError'
-import { rpcErrorText } from '../../lib/rpcErrors'
-import { BRANCH_PARTY, LOAN_DIRECTION, saveLoan } from '../../lib/stockLoans'
+import { BRANCH_PARTY, LOAN_DIRECTION, loanErrorText, saveLoan } from '../../lib/stockLoans'
 import { toast } from '../../lib/toast'
 import Modal from '../../components/common/Modal'
 import Button from '../../components/common/Button'
@@ -19,7 +18,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 
-const EMPTY_LINE = { item_id: '', quantity: '', unit_cost: '' }
+const EMPTY_LINE = { item_id: '', item_name: '', unit: '', quantity: '', unit_cost: '' } // item_name + unit: goods not in the register yet
 const PARTY_TYPES = [
   { key: 'branch', label: BRANCH_PARTY },
   { key: 'contact', label: 'รายชื่อในทะเบียน' },
@@ -68,15 +67,15 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
 
   const hasReturns = lines.some((l) => l.settled > 0)
   const itemOf = (id) => items.find((i) => i.id === id)
-  const needsPrice = (l) => dir === 'in' && !l.saved && l.item_id && !(lastPriceOf(itemOf(l.item_id)) > 0)
+  const needsPrice = (l) => dir === 'in' && !l.saved && (l.item_name || (l.item_id && !(lastPriceOf(itemOf(l.item_id)) > 0)))
 
   const problem = () => {
     if (form.party_type === 'contact' && !form.contact_id) return 'กรุณาเลือกรายชื่อจากทะเบียน'
     if (form.party_type === 'other' && !form.party_name.trim()) return 'กรุณาพิมพ์ชื่อที่ยืม-คืนด้วย'
     if (!form.loan_date) return 'กรุณาระบุวันที่ยืม'
     if (dir === 'in' && form.received && (!form.received_date || form.received_date < form.loan_date)) return 'วันที่รับของต้องไม่ก่อนวันที่ยืม'
-    if (form.due_date && form.due_date < form.loan_date) return 'กำหนดคืนต้องไม่ก่อนวันที่ยืม'
-    if (lines.some((l) => !l.item_id || !(Number(l.quantity) > 0))) return 'กรุณาเลือกวัสดุและใส่จำนวนให้ครบทุกแถว'
+    if (lines.some((l) => !(l.item_id || l.item_name) || !(Number(l.quantity) > 0))) return 'กรุณาเลือกวัสดุและใส่จำนวนให้ครบทุกแถว'
+    if (lines.some((l) => l.item_name && !l.unit.trim())) return 'กรุณาใส่หน่วยนับของวัสดุใหม่'
     if (lines.some((l) => needsPrice(l) && !(Number(l.unit_cost) > 0))) return 'วัสดุที่ยังไม่เคยมีราคา ต้องใส่ราคาต่อหน่วยโดยประมาณ'
     return ''
   }
@@ -94,9 +93,12 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
     const sendArrived = dir === 'in' && (!loan || arrived !== (loan.received_date || ''))
     const { data, error: err } = await saveLoan(loan?.id || null,
       { ...head, party_name, fee: String(form.fee ?? ''), direction: dir, ...(sendArrived && { received_date: arrived }) },
-      lines.map((l) => ({ item_id: l.item_id, quantity: l.quantity, unit_cost: l.unit_cost })))
+      lines.map((l) => ({ item_id: l.item_id, ...(l.item_name && { item_name: l.item_name, unit: l.unit }), quantity: l.quantity, unit_cost: l.unit_cost })))
     setBusy(false)
-    if (err) return setError(rpcErrorText(err))
+    if (err) {
+      if (lines.some((l) => l.item_name)) load() // someone else may have just added this name, so it can be picked now
+      return setError(loanErrorText(err))
+    }
     toast(loan ? 'บันทึกการแก้ไขแล้ว' : `บันทึก${LOAN_DIRECTION[dir]}แล้ว`, 'success')
     onSaved(data)
   }
@@ -136,12 +138,15 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="block"><span className="erp-label">วันที่ยืม *</span>
-            <input type="date" className="erp-field w-full" max={localToday()} value={form.loan_date} onChange={(e) => set('loan_date', e.target.value)} /></label>
+            <input type="date" className="erp-field w-full" value={form.loan_date} onChange={(e) => set('loan_date', e.target.value)} /></label>
           <label className="block"><span className="erp-label">กำหนดคืน</span>
-            <input type="date" className="erp-field w-full" min={form.loan_date} value={form.due_date} onChange={(e) => set('due_date', e.target.value)} /></label>
+            <input type="date" className="erp-field w-full" value={form.due_date} onChange={(e) => set('due_date', e.target.value)} /></label>
           <div><span className="erp-label">ค่ายืม (บาท)</span>
             <CurrencyInput value={form.fee} onChange={(v) => set('fee', v)} placeholder="ไม่มี" showScaleHelper={false} ariaLabel="ค่ายืม" /></div>
         </div>
+
+        {form.loan_date > localToday() && !form.received && <WarningLine text="วันที่ยืมเป็นวันในอนาคต" />}
+        {form.due_date && form.due_date < form.loan_date && <WarningLine text="กำหนดคืนอยู่ก่อนวันที่ยืม" />}
 
         {dir === 'in' && (
           <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
@@ -168,13 +173,20 @@ export default function LoanFormModal({ direction, loan = null, onClose, onSaved
                       {l.returned > 0 && <span className="text-xs font-normal text-slate-500 dark:text-slate-400">คืนแล้ว {formatIntQty(l.returned)}</span>}
                     </div>
                   ) : (
-                    <SearchableItemSelect items={items} value={l.item_id} onChange={(id) => setLine(i, { item_id: id, unit_cost: '' })}
+                    <SearchableItemSelect items={items} value={l.item_id} onChange={(id) => setLine(i, { ...EMPTY_LINE, item_id: id, quantity: l.quantity })}
+                      allowCustom={dir === 'in'} customValue={l.item_name} onCustom={(name) => setLine(i, { item_id: '', item_name: name, unit: 'ชิ้น', unit_cost: '' })}
                       filterAvailableOnly={dir === 'out'} disabledItemIds={lines.filter((_, n) => n !== i).map((x) => x.item_id)} />
                   )}
                   {needsPrice(l) && (
-                    <div className="mt-2 max-w-xs">
-                      <span className="erp-label">ราคาต่อหน่วยโดยประมาณ * (วัสดุนี้ยังไม่เคยมีราคา)</span>
-                      <CurrencyInput value={l.unit_cost} onChange={(v) => setLine(i, { unit_cost: v })} showScaleHelper={false} ariaLabel={`ราคาต่อหน่วยแถวที่ ${i + 1}`} />
+                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                      {l.item_name && (
+                        <label className="block w-24"><span className="erp-label">หน่วยนับ *</span>
+                          <input className="erp-field w-full" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} /></label>
+                      )}
+                      <div className="max-w-xs">
+                        <span className="erp-label">ราคาต่อหน่วยโดยประมาณ * (วัสดุนี้ยังไม่เคยมีราคา)</span>
+                        <CurrencyInput value={l.unit_cost} onChange={(v) => setLine(i, { unit_cost: v })} showScaleHelper={false} ariaLabel={`ราคาต่อหน่วยแถวที่ ${i + 1}`} />
+                      </div>
                     </div>
                   )}
                 </div>

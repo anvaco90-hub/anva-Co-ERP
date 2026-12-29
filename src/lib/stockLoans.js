@@ -1,4 +1,5 @@
 import { supabase, fetchAll } from './supabase.js'
+import { rpcErrorText } from './rpcErrors.js'
 
 /** in = we borrow, out = we lend (stock_loans.direction, migration 244). */
 export const LOAN_DIRECTION = { in: 'ยืมเข้า', out: 'ให้ยืม' }
@@ -57,6 +58,10 @@ const FULL_SELECT = '*, projects(project_code, project_name), creator:profiles!c
 export const fetchLoans = () => fetchAll(() => supabase.from('stock_loans').select(FULL_SELECT)
   .eq('stock_loan_lots.is_shortage', true).order('created_at', { ascending: false }))
 export const fetchOwedLoans = () => fetchAll(() => supabase.from('stock_loans').select(OWED_SELECT).is('cancelled_at', null))
+
+/** Two people add the same new item at once: the name index refuses the second one in English. */
+export const loanErrorText = (err) =>
+  err?.message?.includes('inventory_items_name_unique') ? 'มีวัสดุชื่อนี้ในทะเบียนแล้ว กรุณาเลือกจากรายการ' : rpcErrorText(err)
 
 export const saveLoan = (id, data, items) => supabase.rpc('save_stock_loan', { p_id: id, p_data: data, p_items: items })
 export const receiveLoan = (id, date) => supabase.rpc('receive_stock_loan', { p_id: id, p_date: date })
