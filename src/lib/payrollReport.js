@@ -1,7 +1,7 @@
 import { round2 } from './tax.js'
 import { THAI_MONTHS } from './accountingDateFilter.js'
 
-const SUM_KEYS = ['base', 'ot', 'bonus', 'commission', 'gross', 'ssf', 'wht', 'deptReport', 'deduct', 'net', 'ssfEmployer']
+const SUM_KEYS = ['base', 'ot', 'bonus', 'commission', 'gross', 'ssf', 'wht', 'deptReport', 'salaryDeduction', 'deduct', 'net', 'ssfEmployer']
 const n = (v) => Number(v) || 0
 const pad = (v) => String(v).padStart(2, '0')
 
@@ -41,6 +41,7 @@ const toLine = (e, empCode) => ({
   ssf: n(e.ssf_employee),
   wht: n(e.wht_amount),
   deptReport: n(e.dept_report_deduction),
+  salaryDeduction: n(e.salary_deduction),
   deduct: round2(n(e.gross_pay) - n(e.net_pay)),
   net: n(e.net_pay),
   ssfEmployer: n(e.ssf_employer),
@@ -49,7 +50,7 @@ const toLine = (e, empCode) => ({
 const addTo = (sum, line) => SUM_KEYS.forEach((k) => { sum[k] = round2(sum[k] + line[k]) })
 
 const personKey = (e) => e.emp_id || `name:${e.emp_name}`
-const SLIP_KEYS = ['base_salary', 'ot_hours', 'ot_amount', 'diligence_bonus', 'commission', 'gross_pay', 'ssf_employee', 'wht_amount', 'dept_report_deduction', 'net_pay']
+const SLIP_KEYS = ['base_salary', 'ot_hours', 'ot_amount', 'diligence_bonus', 'commission', 'gross_pay', 'ssf_employee', 'wht_amount', 'dept_report_deduction', 'salary_deduction', 'net_pay']
 
 /** One payslip per person for the run just paid: salary and OT are stored as two entries but belong on one paper. */
 export function runPayslips(payrollHistory = [], { runCode, payDate, empIds = [] }) {

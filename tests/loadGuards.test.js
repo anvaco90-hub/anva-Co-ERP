@@ -15,6 +15,12 @@ test('site log month is not deleted before the saved rows were loaded, and offic
   assert.match(src, /fetchAll\(\(\) => supabase\.from\('staff_site_logs'\)/) // over 1,000 rows the newest month was cut
 })
 
+test('a posted labor sheet is not edited, so its journal and tax cannot keep the old figures', () => {
+  const src = read('accounting/DailyLaborPage.jsx')
+  assert.match(between(src, 'const openEdit = ', 'setEditing({'), /if \(isPosted\(sheet\)\) \{ toast\(POSTED_EDIT_BLOCKED, 'error'\); return \}/)
+  assert.match(between(src, 'const save = async', "rpc('save_daily_labor_sheet'"), /if \(sheet\.id\) await assertNotPosted\(/)
+})
+
 test('payroll is not saved while attendance is missing', () => {
   assert.match(between(read('hr/HRDashboard.jsx'), 'async function handlePostPayroll', 'savePayrollRun('), /if \(loading \|\| loadError\) return/)
 })

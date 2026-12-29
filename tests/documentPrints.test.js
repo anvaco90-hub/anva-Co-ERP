@@ -61,7 +61,7 @@ for (const [name, html] of Object.entries(DOCS)) {
 
 test('payslip: earnings, deductions and net pay in digits and words', () => {
   const out = text(DOCS.payslip)
-  assert.match(out, /เงินเดือนประจำ 20,000\.00.*รวมรายได้ 20,500\.00.*ประกันสังคม \(5%\) 875\.00.*กรมรายงาน 5\.00.*รวมรายการหัก 980\.00.*19,520\.00/)
+  assert.match(out, /เงินเดือนประจำ 20,000\.00.*รวมรายได้ 20,500\.00.*ประกันสังคม 875\.00.*กรมรายงาน 5\.00.*รวมรายการหัก 980\.00.*19,520\.00/)
   assert.match(out, /หนึ่งหมื่นเก้าพันห้าร้อยยี่สิบบาทถ้วน/)
 })
 

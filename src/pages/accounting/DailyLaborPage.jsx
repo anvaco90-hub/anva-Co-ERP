@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { rowClick } from '../../lib/rowClick'
-import { Plus, Trash2, HardHat, Search, List, Users, UserCog, Landmark } from 'lucide-react'
+import { Plus, Trash2, HardHat, Search, Users, UserCog, Landmark } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
@@ -10,7 +10,7 @@ import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { baht } from '../../lib/projects'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { laborTotals, laborWht, lineAmount, lineDays, nextDay, validateLaborLines, workDays } from '../../lib/dailyLabor'
+import { isHourly, laborHistory, laborTotals, laborWht, lineAmount, lineDays, lineQty, lineUnit, nextDay, validateLaborLines, workDays } from '../../lib/dailyLabor'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -27,17 +27,23 @@ import { fieldErrorClass } from '../../components/FieldError'
 import StatusBadge from '../../components/common/StatusBadge'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { PAY_ACCOUNTS, laborEntries, laborPrefix } from '../../lib/moduleJournal'
-import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
+import { assertNotPosted, POSTED_EDIT_BLOCKED, postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import { localToday } from '../../lib/dates'
 import { formatThaiDate } from '../../lib/accounting'
 import InlineNote from '../../components/common/InlineNote'
 import Select from '../../components/common/Select'
+import StatusTabs from '../../components/common/StatusTabs'
+import AlertBanner from '../../components/common/AlertBanner'
 
 const inputCls = 'erp-field'
 const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
 const thDate = (d) => (d ? formatThaiDate(d) : '-')
 const emptyLine = (prev) => ({
   worker_name: '',
+  position: prev?.position || '',
+  work_detail: '',
+  pay_unit: prev?.pay_unit || 'day',
+  hours: '',
   project_id: prev?.project_id || '',
   start_date: prev?.start_date || '',
   end_date: prev?.end_date || '',
@@ -57,6 +63,10 @@ export default function DailyLaborPage() {
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
   const [viewing, setViewing] = useState(null)
+  const [detailReady, setDetailReady] = useState(true) // columns of migration 236
+  const [tab, setTab] = useState('sheets') // 'sheets' | 'history'
+  const [histProject, setHistProject] = useState('')
+  const [histUnit, setHistUnit] = useState('')
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -65,11 +75,14 @@ export default function DailyLaborPage() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const [s, p] = await Promise.all([
+    const [s, p, d] = await Promise.all([
       // paged: PostgREST cuts a plain select at 1000 rows without saying so; newest-first order is applied below
       fetchAll(() => supabase.from('daily_labor_sheets').select('*, daily_labor_lines(*)')),
       supabase.from('projects').select('id, project_name, project_code').order('project_name'),
+      supabase.from('daily_labor_lines').select('pay_unit').limit(1),
     ])
+    // without 236 the save RPC drops position, detail and hours without an error, so the form refuses to save them
+    setDetailReady(!d.error)
     setLoadError(s.error ? `${loadErrorOf(s)} (รัน migration 105 แล้วหรือยัง)` : loadErrorOf(p))
     setSheets((s.data || []).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
     setPosted(await postedKeys('LABOR:'))
@@ -90,18 +103,29 @@ export default function DailyLaborPage() {
     })
   }, [sheets, q, dateFilter])
 
+  const history = useMemo(
+    () => laborHistory(sheets, { dateFilter, query: q, projectId: histProject, unit: histUnit }),
+    [sheets, dateFilter, q, histProject, histUnit]
+  )
+
   const openNew = () => {
     if (!requireWrite(profile?.role, 'expenses')) return
     setEditing({ title: '', lead_name: '', lead_bank_name: '', lead_bank_account_no: '', notes: '', status: 'ร่าง', lines: [emptyLine()] })
   }
-  const openEdit = (sheet) =>
+  const openEdit = (sheet) => {
+    if (isPosted(sheet)) { toast(POSTED_EDIT_BLOCKED, 'error'); return }
     setEditing({
       ...sheet,
       lead_name: sheet.lead_name || '', // saved as null when empty; save() calls .trim()
       lines: [...(sheet.daily_labor_lines || [])]
         .sort((a, b) => a.seq - b.seq)
-        .map((l) => ({ ...l, project_id: l.project_id || '', days: l.days ?? '', note: l.note || '' })),
+        // amount is worked out again while editing; the stored one would keep the tax and net of the old figures
+        .map(({ amount: _saved, ...l }) => ({
+          ...l, project_id: l.project_id || '', days: l.days ?? '', note: l.note || '',
+          position: l.position || '', work_detail: l.work_detail || '', pay_unit: l.pay_unit || 'day', hours: l.hours ?? '',
+        })),
     })
+  }
 
   const remove = async (sheet) => {
     if (!requireWrite(profile?.role, 'expenses')) return
@@ -143,8 +167,8 @@ export default function DailyLaborPage() {
     <div className="space-y-4">
       <PageHeader
         icon={HardHat}
-        title="ค่าแรงรายวัน / ชั่วคราว"
-        subtitle="คิดค่าแรงจากจำนวนวัน × ค่าแรงต่อวัน แยกหน้างานได้ และรวมยอดโอนให้หัวหน้าช่าง"
+        title="จ่ายค่าแรงรายวัน / รายชั่วโมง"
+        subtitle="คิดค่าแรงจากจำนวนวันหรือชั่วโมง × อัตรา แยกหน้างานได้ และรวมยอดโอนให้หัวหน้าช่าง"
         actions={
           <>
             <label className="flex flex-wrap items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300"><Landmark className="h-4 w-4 text-slate-400" />จ่ายจากบัญชี
@@ -157,16 +181,43 @@ export default function DailyLaborPage() {
         }
       />
       <LoadError error={loadError} onRetry={load} loading={loading} />
+      {!loading && !loadError && !detailReady && (
+        <AlertBanner tone="amber" title="ยังบันทึกค่าแรงรายชั่วโมง หน้าที่ และรายละเอียดงานไม่ได้" detail="ต้องรัน migration 236 ก่อน" />
+      )}
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><List className="h-4 w-4 text-slate-400" />รายการค่าแรง</div>
+        <div className="mb-3">
+          <StatusTabs
+            ariaLabel="เลือกมุมมอง"
+            items={[{ key: 'sheets', label: 'รอบจ่าย', count: shown.length }, { key: 'history', label: 'ประวัติจ่ายรายคน', count: history.rows.length }]}
+            value={tab}
+            onChange={setTab}
+            summary={tab === 'history' && <>{history.people} คน · รวมก่อนหัก ณ ที่จ่าย <b>{baht(history.total)}</b> บาท</>}
+          />
+        </div>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1 max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input className="erp-field pl-9" placeholder="ค้นหาชื่อรายการ หรือหัวหน้าช่าง..." value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="erp-field pl-9" placeholder={tab === 'history' ? 'ค้นหาชื่อคนงาน หน้าที่ หรือรายละเอียดงาน...' : 'ค้นหาชื่อรายการ หรือหัวหน้าช่าง...'} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
+          {tab === 'history' && (
+            <>
+              <Select aria-label="โครงการ" className="erp-field w-auto min-w-[12rem]" value={histProject} onChange={(e) => setHistProject(e.target.value)}>
+                <option value="">ทุกโครงการ</option>
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+              </Select>
+              <Select aria-label="ประเภทค่าแรง" className="erp-field w-auto min-w-[10rem]" value={histUnit} onChange={(e) => setHistUnit(e.target.value)}>
+                <option value="">ทุกประเภทค่าแรง</option>
+                <option value="day">จ่ายรายวัน</option>
+                <option value="hour">จ่ายรายชั่วโมง</option>
+              </Select>
+            </>
+          )}
         </div>
-        <AccountingDateFilter className="mb-3" value={dateFilter} onChange={setDateFilter} dateLabel="วันเริ่มงาน" />
+        <AccountingDateFilter className="mb-3" value={dateFilter} onChange={setDateFilter} dateLabel={tab === 'history' ? 'วันที่จ่าย' : 'วันเริ่มงาน'} />
+        {tab === 'history' ? (
+          <HistoryTable rows={history.rows} loading={loading} projectName={projectName} onOpen={setViewing} />
+        ) : (
         <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
@@ -222,6 +273,7 @@ export default function DailyLaborPage() {
           </tbody>
         </table>
         </div>
+        )}
       </div>
 
       {viewing && (() => {
@@ -252,14 +304,14 @@ export default function DailyLaborPage() {
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">รายชื่อคนงาน ({lines.length} แถว)</h4>
               <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
                 <table className="w-full text-sm">
-                  <thead className="erp-thead text-xs"><tr><th className="px-3 py-1.5">ชื่อ</th><th className="px-3 py-1.5">หน้างาน</th><th className="px-3 py-1.5">ช่วงวันที่</th><th className="px-3 py-1.5 text-right">วัน</th><th className="px-3 py-1.5 text-right">ค่าแรง/วัน</th><th className="px-3 py-1.5 text-right">รวม</th></tr></thead>
+                  <thead className="erp-thead text-xs"><tr><th className="px-3 py-1.5">ชื่อ</th><th className="px-3 py-1.5">หน้างาน</th><th className="px-3 py-1.5">ช่วงวันที่</th><th className="px-3 py-1.5 text-right">จำนวน</th><th className="px-3 py-1.5 text-right">อัตรา</th><th className="px-3 py-1.5 text-right">รวม</th></tr></thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {lines.map((l, i) => (
                       <tr key={l.id || i} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="px-3 py-1.5">{l.worker_name}{l.pay_via_lead && <span className="ml-1 text-xs text-slate-400">(โอนผ่านหัวหน้า)</span>}</td>
+                        <td className="px-3 py-1.5">{l.worker_name}{l.pay_via_lead && <span className="ml-1 text-xs text-slate-400">(โอนผ่านหัวหน้า)</span>}<WorkNote line={l} /></td>
                         <td className="px-3 py-1.5">{projectName(l.project_id)}</td>
                         <td className="px-3 py-1.5 whitespace-nowrap">{thDate(l.start_date)} – {thDate(l.end_date)}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{lineDays(l)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{lineQty(l)} {lineUnit(l)}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{baht(l.daily_rate || 0)}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{baht(lineAmount(l))}</td>
                       </tr>
@@ -276,6 +328,7 @@ export default function DailyLaborPage() {
         <LaborSheetModal
           draft={editing}
           projects={projects}
+          detailReady={detailReady}
           canWrite={() => requireWrite(profile?.role, 'expenses')}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); load() }}
@@ -285,19 +338,68 @@ export default function DailyLaborPage() {
   )
 }
 
-// one row per worker: columns from xl up, stacked with labels below that
-const ROW = 'xl:grid-cols-[1.75rem_minmax(0,1.25fr)_minmax(0,1.35fr)_8.75rem_8.75rem_3.75rem_6.5rem_6.25rem_2rem] xl:gap-2'
-const dateCls = `${inputCls} !px-2`
-function Cell({ label, wide = false, children }) {
+function WorkNote({ line }) {
+  const text = [line.position, line.work_detail].filter(Boolean).join(' · ')
+  return text ? <div className="text-xs text-slate-500 dark:text-slate-400">{text}</div> : null
+}
+
+/** One row per worker line of the paid sheets; a click opens the pay round. */
+function HistoryTable({ rows, loading, projectName, onOpen }) {
   return (
-    <div className={`min-w-0 ${wide ? 'col-span-2 xl:col-span-1' : ''}`}>
-      <span className="mb-0.5 block text-xs font-medium text-slate-500 xl:hidden dark:text-slate-400">{label}</span>
-      {children}
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="erp-thead">
+          <tr>
+            <th className="py-2 px-3">วันที่จ่าย</th>
+            <th className="py-2 px-3">ชื่อ</th>
+            <th className="py-2 px-3">หน้าที่</th>
+            <th className="py-2 px-3">รายละเอียดงาน</th>
+            <th className="py-2 px-3">โครงการ</th>
+            <th className="py-2 px-3">วันทำงาน</th>
+            <th className="py-2 px-3 text-right">จำนวน</th>
+            <th className="py-2 px-3 text-right">อัตรา</th>
+            <th className="py-2 px-3 text-right">ค่าแรง (ก่อนหัก)</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {loading || rows.length === 0 ? (
+            <tr><td colSpan={9} className="erp-empty">{loading ? 'กำลังโหลดข้อมูล...' : 'ไม่พบประวัติการจ่ายในช่วงที่เลือก (แสดงเฉพาะรอบที่จ่ายแล้ว)'}</td></tr>
+          ) : rows.map((r) => (
+            <tr key={r.id} {...rowClick(() => onOpen(r.sheet))} title="คลิกเพื่อดูรอบจ่าย" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <td className="py-1.5 px-3 whitespace-nowrap">{thDate(r.payDate)}</td>
+              <td className="py-1.5 px-3 font-semibold text-slate-800 dark:text-slate-100">{r.worker_name}</td>
+              <td className="py-1.5 px-3">{r.position || '-'}</td>
+              <td className="py-1.5 px-3">{r.work_detail || '-'}</td>
+              <td className="py-1.5 px-3">{projectName(r.project_id)}</td>
+              <td className="py-1.5 px-3 whitespace-nowrap">{thDate(r.start_date)}{r.end_date !== r.start_date && ` – ${thDate(r.end_date)}`}</td>
+              <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">{lineQty(r)} {lineUnit(r)}</td>
+              <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.daily_rate)}</td>
+              <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(r.paid)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
 
-function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
+// one card per worker: who and where on the first line, unit, dates and quantity x rate = total on the second
+const LINE_WHO = 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.6fr)]'
+const LINE_PAY = 'grid grid-cols-2 items-end gap-2 sm:grid-cols-3 xl:grid-cols-[13rem_9.5rem_9.5rem_8rem_auto_10.5rem_auto_minmax(0,1fr)]'
+const dateCls = `${inputCls} !px-2`
+const UNITS = [['day', 'รายวัน'], ['hour', 'รายชั่วโมง']]
+const NEED_236 = 'ยังบันทึกค่าแรงรายชั่วโมง หน้าที่ และรายละเอียดงานไม่ได้ ต้องรัน migration 236 ก่อน'
+function Cell({ label, className = '', children }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <span className="mb-0.5 block text-xs font-medium text-slate-500 dark:text-slate-400">{label}</span>
+      {children}
+    </div>
+  )
+}
+const Sign = ({ children }) => <span aria-hidden="true" className="hidden h-10 items-center text-slate-400 xl:flex">{children}</span>
+
+function LaborSheetModal({ draft, projects, detailReady, canWrite, onClose, onSaved }) {
   const [sheet, setSheet] = useState(draft)
   const [whtRaw, setWhtRaw] = useState(() => whtRateToInput(draft.wht_rate)) // free input string; sheet.wht_rate keeps the saved value
   const [errors, setErrors] = useState([])
@@ -328,10 +430,12 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
     if (sheet.status === 'จ่ายแล้ว' && !sheet.paid_date) errs.push('สถานะจ่ายแล้ว กรุณาระบุวันที่จ่าย')
     if (totals.viaLead > 0 && !sheet.lead_name.trim()) errs.push('มีรายการรวมโอนหัวหน้าช่าง กรุณาระบุชื่อหัวหน้าช่าง')
     if (!whtParsed.ok) errs.push(whtParsed.error)
+    if (!detailReady && sheet.lines.some((l) => isHourly(l) || l.position?.trim() || l.work_detail?.trim())) errs.push(NEED_236)
     setErrors(errs)
     if (errs.length) return
     setSaving(true)
     try {
+      if (sheet.id) await assertNotPosted(laborPrefix(sheet.id)) // may have been posted while the form was open
       const header = {
         title: sheet.title.trim(),
         lead_name: sheet.lead_name.trim() || null,
@@ -352,7 +456,11 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
           project_id: l.project_id || null,
           start_date: l.start_date,
           end_date: l.end_date,
-          days: l.days === '' ? null : Number(l.days),
+          position: l.position?.trim() || null,
+          work_detail: l.work_detail?.trim() || null,
+          pay_unit: l.pay_unit || 'day',
+          hours: isHourly(l) ? Number(l.hours) : null,
+          days: isHourly(l) || l.days === '' ? null : Number(l.days),
           daily_rate: Number(l.daily_rate),
           amount: lineAmount(l),
           pay_via_lead: Boolean(l.pay_via_lead),
@@ -407,60 +515,75 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
         <section>
           <h4 className="mb-1.5 flex items-center gap-2 font-semibold"><Users className="h-4 w-4 text-slate-400" />รายชื่อคนงาน ({sheet.lines.length} แถว)</h4>
           <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
-            <div className={`hidden bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 xl:grid dark:bg-slate-800 dark:text-slate-300 ${ROW}`}>
-              <span className="text-center">#</span>
-              <span>ชื่อ *</span>
-              <span>หน้างาน</span>
-              <span>เริ่ม *</span>
-              <span>สิ้นสุด *</span>
-              <span className="text-right">วัน</span>
-              <span className="text-right">ค่าแรง/วัน *</span>
-              <span className="text-right">รวม</span>
-              <span />
-            </div>
             <div className="divide-y divide-slate-200 dark:divide-slate-700">
               {sheet.lines.map((l, i) => {
                 const range = workDays(l.start_date, l.end_date)
+                const hourly = isHourly(l)
+                const badQty = hourly
+                  ? (tried && !(lineQty(l) > 0)) || (range > 0 && lineQty(l) > 24 * range)
+                  : lineDays(l) > range
                 return (
-                  <div key={i} className="space-y-1.5 px-3 py-2">
-                    <div className={`grid grid-cols-2 items-center gap-2 sm:grid-cols-4 ${ROW}`}>
-                      <span className="hidden text-center text-slate-500 xl:block">{i + 1}</span>
-                      <Cell label={`${i + 1}. ชื่อ *`} wide>
+                  <div key={i} className="space-y-2 px-3 py-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">แถวที่ {i + 1}</span>
+                      <button type="button" aria-label={`ลบแถวที่ ${i + 1}`} title="ลบแถว" className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer dark:hover:bg-rose-950/40" onClick={() => set({ lines: sheet.lines.filter((_, j) => j !== i) })}>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className={LINE_WHO}>
+                      <Cell label="ชื่อ *">
                         <input className={fieldErrorClass(tried && !l.worker_name.trim(), inputCls)} aria-label={`ชื่อคนงานแถวที่ ${i + 1}`} placeholder="ชื่อคนงาน" autoFocus={i > 0 && !l.worker_name} value={l.worker_name} onChange={(e) => setLine(i, { worker_name: e.target.value })} />
                       </Cell>
-                      <Cell label="หน้างาน" wide>
+                      <Cell label="หน้าที่">
+                        <input className={inputCls} aria-label={`หน้าที่แถวที่ ${i + 1}`} placeholder="เช่น ช่างไฟ" value={l.position || ''} onChange={(e) => setLine(i, { position: e.target.value })} />
+                      </Cell>
+                      <Cell label="โครงการ / หน้างาน">
                         <SearchableSelect options={projectOptions} value={l.project_id || ''} onChange={(v) => setLine(i, { project_id: v || '' })} placeholder="พิมพ์รหัสหรือชื่อโครงการ..." />
                       </Cell>
-                      <Cell label="เริ่ม *">
+                      <Cell label="รายละเอียดงาน">
+                        <input className={inputCls} aria-label={`รายละเอียดงานแถวที่ ${i + 1}`} placeholder="เช่น เดินสายไฟชั้น 2" value={l.work_detail || ''} onChange={(e) => setLine(i, { work_detail: e.target.value })} />
+                      </Cell>
+                    </div>
+                    <div className={LINE_PAY}>
+                      <Cell label="คิดค่าแรงแบบ" className="col-span-2 sm:col-span-1">
+                        <div role="radiogroup" aria-label={`คิดค่าแรงแบบ แถวที่ ${i + 1}`} className="flex h-10 items-center gap-3">
+                          {UNITS.map(([v, label]) => (
+                            <label key={v} className={RADIO_LABEL}>
+                              {/* the rate belongs to the unit: 500 a day must not become 500 an hour */}
+                              <input type="radio" name={`labor-unit-${i}`} className={RADIO} checked={(l.pay_unit || 'day') === v} onChange={() => setLine(i, { pay_unit: v, daily_rate: '' })} /> {label}
+                            </label>
+                          ))}
+                        </div>
+                      </Cell>
+                      <Cell label="วันที่เริ่ม *">
                         <input type="date" aria-label={`วันที่เริ่มแถวที่ ${i + 1}`} className={fieldErrorClass(tried && !range, dateCls)} value={l.start_date} onChange={(e) => setLine(i, { start_date: e.target.value })} />
                       </Cell>
-                      <Cell label="สิ้นสุด *">
+                      <Cell label="วันที่สิ้นสุด *">
                         <input type="date" aria-label={`วันที่สิ้นสุดแถวที่ ${i + 1}`} min={l.start_date || undefined} className={fieldErrorClass(tried && !range, dateCls)} value={l.end_date} onChange={(e) => setLine(i, { end_date: e.target.value })} />
                       </Cell>
-                      <Cell label="วัน">
+                      <Cell label={hourly ? 'กี่ชั่วโมง (รวม) *' : 'กี่วัน'}>
                         <input
                           type="number"
                           min="0"
                           step="0.5"
-                          aria-label={`จำนวนวันแถวที่ ${i + 1}`}
-                          className={`${fieldErrorClass(lineDays(l) > range, inputCls)} !px-2 text-right tabular-nums`}
-                          value={l.days ?? ''}
-                          placeholder={String(range)}
-                          title="เว้นว่าง = นับทุกวันในช่วง; ใส่เองเมื่อมีวันหยุด"
-                          onChange={(e) => setLine(i, { days: e.target.value })}
+                          aria-label={`${hourly ? 'จำนวนชั่วโมง' : 'จำนวนวัน'}แถวที่ ${i + 1}`}
+                          className={`${fieldErrorClass(badQty, inputCls)} !px-2 text-right tabular-nums`}
+                          value={(hourly ? l.hours : l.days) ?? ''}
+                          placeholder={hourly ? 'เช่น 8' : String(range)}
+                          title={hourly ? 'ชั่วโมงรวมทั้งช่วงวันที่' : 'เว้นว่าง = นับทุกวันในช่วง; ใส่เองเมื่อมีวันหยุด'}
+                          onChange={(e) => setLine(i, hourly ? { hours: e.target.value } : { days: e.target.value })}
                         />
                       </Cell>
-                      <Cell label="ค่าแรง/วัน *">
-                        <CurrencyInput className={`!h-10 !py-2 !text-sm ${tried && !(Number(l.daily_rate) > 0) ? '!border-rose-400' : ''}`} value={l.daily_rate} showScaleHelper={false} onChange={(v) => setLine(i, { daily_rate: v })} />
+                      <Sign>×</Sign>
+                      <Cell label={hourly ? 'ชั่วโมงละ (บาท) *' : 'วันละ (บาท) *'}>
+                        <CurrencyInput ariaLabel={`${hourly ? 'ค่าแรงต่อชั่วโมง' : 'ค่าแรงต่อวัน'}แถวที่ ${i + 1}`} className={`!h-10 !py-2 !text-sm ${tried && !(Number(l.daily_rate) > 0) ? '!border-rose-400' : ''}`} value={l.daily_rate} showScaleHelper={false} onChange={(v) => setLine(i, { daily_rate: v })} />
                       </Cell>
-                      <Cell label="รวม">
-                        <div className="text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(lineAmount(l))}</div>
+                      <Sign>=</Sign>
+                      <Cell label="รวม (บาท)" className="text-right">
+                        <div className="flex h-10 items-center justify-end text-base font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(lineAmount(l))}</div>
                       </Cell>
-                      <button type="button" aria-label={`ลบแถวที่ ${i + 1}`} title="ลบแถว" className="justify-self-end rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer dark:hover:bg-rose-950/40" onClick={() => set({ lines: sheet.lines.filter((_, j) => j !== i) })}>
-                        <Trash2 className="h-4 w-4" />
-                      </button>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 xl:pl-9">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                       <label className={RADIO_LABEL}>
                         <input type="checkbox" className={RADIO} checked={Boolean(l.pay_via_lead)} onChange={(e) => setLine(i, { pay_via_lead: e.target.checked })} /> โอนผ่านหัวหน้าช่าง
                       </label>

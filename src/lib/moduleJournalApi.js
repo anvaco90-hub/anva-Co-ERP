@@ -21,6 +21,18 @@ export async function postedKeys(like) {
   return keys
 }
 
+export const POSTED_EDIT_BLOCKED = 'รายการนี้ลงบัญชีแล้ว กรุณายกเลิกการลงบัญชีก่อนแก้ไข แล้วลงบัญชีใหม่'
+
+/**
+ * Throws when prefix has JVs, or when that cannot be read: saving would leave the journal and tax at the old figures.
+ * shortcut: checked here, not in the database; move into the save RPC if two people edit and post at the same time.
+ */
+export async function assertNotPosted(prefix) {
+  const { keys, error } = await readPostedKeys(prefix)
+  if (error) throw error
+  if (keys.size) throw new Error(POSTED_EDIT_BLOCKED)
+}
+
 /** Confirms, then replaces every JV under prefix with entries. Returns true on success. */
 export async function postModuleJvs(prefix, entries, what) {
   if (!entries.length) { toast('ไม่มียอดให้ลงบัญชี', 'error'); return false }

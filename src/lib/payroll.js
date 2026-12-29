@@ -15,18 +15,19 @@ export function computePayrollTotals({
   ssfEmployee = 0,
   whtAmount = 0,
   deptReport = 0,
+  salaryDeduction = 0,
 }) {
   const grossPay = round2(baseSalary + otAmount + diligenceBonus + commission + bonus)
-  const netPay = round2(grossPay - ssfEmployee - whtAmount - deptReport)
+  const netPay = round2(grossPay - ssfEmployee - whtAmount - deptReport - salaryDeduction)
   return { grossPay, netPay }
 }
 
 /** หักกรมรายงาน 0.025% ของเงินเดือน (เฉพาะรายการเงินเดือน) */
 export const DEPT_REPORT_RATE = 0.00025
-export const deptReportDeduction = (baseSalary) => round2((Number(baseSalary) || 0) * DEPT_REPORT_RATE)
+export const deptReportDeduction = (baseSalary, rate = DEPT_REPORT_RATE) => round2((Number(baseSalary) || 0) * rate)
 
 const OT_ZERO = { otHours: 0, otRate: 0 }
-const SALARY_ZERO = { baseSalary: 0, diligenceBonus: 0, commission: 0, bonus: 0, ssfEmployee: 0, ssfEmployer: 0, deptReport: 0, workDays: undefined }
+const SALARY_ZERO = { baseSalary: 0, diligenceBonus: 0, commission: 0, bonus: 0, ssfEmployee: 0, ssfEmployer: 0, deptReport: 0, salaryDeduction: 0, workDays: undefined }
 
 /**
  * แยกแถวพรีวิวของพนักงาน 1 คนเป็นรายการตามประเภทการจ่าย
@@ -73,6 +74,8 @@ const toRow = (e) => {
     notes: e.notes || '',
     // ส่งเฉพาะพนักงานรายวัน ฐานข้อมูลที่ยังไม่ได้รัน 234 จึงบันทึกคนรายเดือนได้ตามปกติ
     ...(e.workDays != null && { work_days: e.workDays }),
+    // ส่งเฉพาะคนที่ถูกหัก ฐานข้อมูลที่ยังไม่ได้รัน 235 จึงบันทึกคนอื่นได้ตามปกติ
+    ...(e.salaryDeduction > 0 && { salary_deduction: e.salaryDeduction }),
   }
 }
 

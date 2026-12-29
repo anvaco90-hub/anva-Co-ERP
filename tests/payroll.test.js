@@ -127,3 +127,22 @@ test('the OT row keeps its own note, not the absence note of the salary row', ()
   assert.equal(o.notes, 'ธ.ค.')
   assert.equal('otNotes' in s, false)
 })
+
+test('หักกรมรายงาน follows an edited rate', () => {
+  assert.equal(deptReportDeduction(30000, 0.0005), 15)
+  assert.equal(deptReportDeduction(30000, 0), 0)
+})
+
+test('a salary deduction comes off net only, once, and is sent only for the person who has one', async () => {
+  const db = fakeDb()
+  await savePayrollRun(splitPayrollEntry({ ...full, salaryDeduction: 1000 }, 'salary_ot'), db)
+  const [s, o] = db.log[0].rows
+  assert.equal(s.salary_deduction, 1000)
+  assert.equal(s.gross_pay, 30700)
+  assert.equal(s.net_pay, 30700 - 875 - 300 - 7.5 - 1000)
+  assert.equal('salary_deduction' in o, false)
+  assert.equal(o.net_pay, 180)
+  const plain = fakeDb()
+  await savePayrollRun(splitPayrollEntry({ ...full, salaryDeduction: 0 }, 'salary'), plain)
+  assert.equal('salary_deduction' in plain.log[0].rows[0], false)
+})

@@ -60,10 +60,15 @@ union all select '1 migration', '231 cancel together with blockers', exists (sel
 union all select '1 migration', '232 PO keeps item_id', (select count(*) = 2 from pg_proc where proname in ('create_purchase_order', 'update_purchase_order') and prosrc like '%po-item-232%')::text
 union all select '1 migration', '233 PR keeps item_id', (select count(*) = 2 from pg_proc where proname in ('create_purchase_requisition', 'update_purchase_requisition') and prosrc like '%pr-item-233%')::text
 union all select '1 migration', '234 daily wage, leave types, resignation', exists (select 1 from pg_trigger where tgname = 'trg_apply_resignation' and not tgisinternal)::text
+<<<<<<< HEAD
 union all select '1 migration', '235 trial balance', (to_regprocedure('public.trial_balance(date, date)') is not null)::text
 union all select '1 migration', '236 year-end close', (to_regprocedure('public.close_fiscal_year(integer)') is not null)::text
 union all select '1 migration', '237 income statement', (to_regprocedure('public.income_statement(date, date)') is not null)::text
 union all select '1 migration', '238 attendance, instalments, cancelled journals', (to_regprocedure('public.replace_quotation_installments(uuid, text, text, jsonb)') is not null)::text
+=======
+union all select '1 migration', '235 payroll salary deduction', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'payroll_entries' and column_name = 'salary_deduction')::text
+union all select '1 migration', '236 daily labor by the hour', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'daily_labor_lines' and column_name = 'pay_unit')::text
+>>>>>>> origin/fix-project-date
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c

@@ -18,7 +18,7 @@ const PAY_TYPE = { salary: 'เงินเดือน', ot: 'OT', bonus: 'โ�
 
 export function payslipHtml({ company, entry: e, employee, today }) {
   const gross = num(e.gross_pay) || num(e.base_salary) + num(e.ot_amount) + num(e.diligence_bonus) + num(e.commission) + num(e.bonus)
-  const deduct = num(e.ssf_employee) + num(e.wht_amount) + num(e.dept_report_deduction)
+  const deduct = num(e.ssf_employee) + num(e.wht_amount) + num(e.dept_report_deduction) + num(e.salary_deduction)
   const net = Number(e.net_pay || gross - deduct)
   const lines = (label, rows, totalLabel, total) => table([[label], ['บาท', 'r', '28mm']], [
     ...rows.map(([k, v]) => row([td(k), td(money(v), 'r')])),
@@ -39,9 +39,10 @@ export function payslipHtml({ company, entry: e, employee, today }) {
     ['ค่าคอมมิชชั่น', e.commission],
     ...(num(e.bonus) ? [['โบนัส', e.bonus]] : []),
   ], 'รวมรายได้', gross)}</div><div>${lines('รายการหัก', [
-    ['ประกันสังคม (5%)', e.ssf_employee],
+    ['ประกันสังคม', e.ssf_employee],
     ['ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)', e.wht_amount],
     ...(num(e.dept_report_deduction) ? [['กรมรายงาน', e.dept_report_deduction]] : []),
+    ...(num(e.salary_deduction) ? [['หักเงินเดือน', e.salary_deduction]] : []),
   ], 'รวมรายการหัก', deduct)}</div></div>
   <div class="net"><span>ยอดโอนสุทธิ (${escHtml(thaiBahtText(net))})</span><span>${money(net)} บาท</span></div>`
   return docHtml({ company, title: 'ใบแจ้งเงินเดือน', no: e.run_code, sub: [`ประเภท ${PAY_TYPE[e.pay_type] || PAY_TYPE.salary}`, printed(today)], body })

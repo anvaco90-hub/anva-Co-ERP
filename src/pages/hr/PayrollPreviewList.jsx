@@ -42,6 +42,23 @@ function EditPayModal({ line, x, set, reset, paySalary, payOt, onClose }) {
       showScaleHelper={showScaleHelper}
     />
   )
+  // แก้ % แล้วล้างยอดที่พิมพ์เอง ให้ยอดคิดใหม่ตาม %
+  const rate = (pctKey, amountKey, label, note) => (
+    <span className="mt-0.5 flex items-center gap-1.5">
+      <input
+        type="number"
+        min="0"
+        max="100"
+        step="any"
+        aria-label={`เปอร์เซ็นต์${label}`}
+        value={x[pctKey] ?? r[pctKey]}
+        onChange={(ev) => set({ [pctKey]: ev.target.value, [amountKey]: undefined })}
+        placeholder={String(r[pctKey])}
+        className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-right text-sm tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+      />
+      {note}
+    </span>
+  )
   return (
     <Modal onClose={onClose} size="sm" labelledBy="pay-edit-title">
       <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3">
@@ -106,8 +123,9 @@ function EditPayModal({ line, x, set, reset, paySalary, payOt, onClose }) {
             <>
               {r.absentDeduction > 0 && <Line label="ขาดงาน" hint={`${r.absentDays} วัน วันละ เงินเดือน/30`}><Fixed>{baht(r.absentDeduction)}</Fixed></Line>}
               {r.sickDeduction > 0 && <Line label="ลาป่วยเกินสิทธิ์" hint={`${r.sickDays} วัน วันละ เงินเดือน/30`}><Fixed>{baht(r.sickDeduction)}</Fixed></Line>}
-              <Line label="ประกันสังคม" htmlFor={fid('ssfEmployee')} hint="5% ของเงินเดือน ตามเพดาน">{input('ssfEmployee', r.ssfEmp)}</Line>
-              <Line label="กรมรายงาน" htmlFor={fid('deptReport')} hint="0.025% ของเงินเดือน">{input('deptReport', r.deptReport)}</Line>
+              <Line label="ประกันสังคม" htmlFor={fid('ssfEmployee')} hint={rate('ssfPct', 'ssfEmployee', 'ประกันสังคม', '% ของเงินเดือน')}>{input('ssfEmployee', r.ssfEmp)}</Line>
+              <Line label="กรมรายงาน" htmlFor={fid('deptReport')} hint={rate('deptReportPct', 'deptReport', 'กรมรายงาน', '% ของเงินเดือน')}>{input('deptReport', r.deptReport)}</Line>
+              <Line label="หักเงินเดือน" htmlFor={fid('salaryDeduction')} hint="หักจากยอดโอน ไม่ลดฐานประกันสังคมและภาษี">{input('salaryDeduction')}</Line>
             </>
           )}
           <Line label="ภาษีหัก ณ ที่จ่าย" htmlFor={fid('whtAmount')} hint="ภ.ง.ด.1 คิดจากรายได้ทั้งเดือน">{input('whtAmount', r.autoWht)}</Line>
