@@ -76,7 +76,7 @@ export default function StockList() {
   const [cat, setCat] = useState('') // category_id filter
   const [catSearchQuery, setCatSearchQuery] = useState('')
   const [search, setSearch] = useState('')
-  const [sortBy, setSortBy] = useState('name_asc')
+  const [sortBy, setSortBy] = useState('created_desc')
   const [onlyLow, setOnlyLow] = useState(false)
   const [onlyOut, setOnlyOut] = useState(false)
   const [onlyReady, setOnlyReady] = useState(false)
@@ -293,10 +293,12 @@ export default function StockList() {
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน (ต้องอยู่ก่อน Early Return ตามกฎของ React Hooks)
   useEffect(() => {
     setCurrentPage(1)
-  }, [cat, search, onlyLow, onlyOut, onlyReady])
+  }, [cat, search, onlyLow, onlyOut, onlyReady, sortBy])
 
   // ตัวเลือกการเรียงลำดับมาตรฐานสำหรับคลังวัสดุ
   const STOCK_SORT_OPTIONS = [
+    { value: 'created_desc', label: 'เพิ่มล่าสุด (ใหม่ → เก่า)' },
+    { value: 'created_asc', label: 'เพิ่มเก่าสุด (เก่า → ใหม่)' },
     { value: 'name_asc', label: 'ชื่อพัสดุ ก  ฮ (A  Z)' },
     { value: 'name_desc', label: 'ชื่อพัสดุ ฮ  ก (Z  A)' },
     { value: 'code_asc', label: 'รหัสพัสดุ (น้อย  มาก: 0  9)' },
@@ -321,7 +323,11 @@ export default function StockList() {
         .includes(q)
     })
 
+    // items made in one receipt share created_at, so the code decides between them
+    const byCreated = (a, b) => new Date(a.created_at) - new Date(b.created_at) || (a.item_code || '').localeCompare(b.item_code || '', undefined, { numeric: true })
     return filtered.sort((a, b) => {
+      if (sortBy === 'created_desc') return byCreated(b, a)
+      if (sortBy === 'created_asc') return byCreated(a, b)
       if (sortBy === 'name_asc') return (a.item_name || '').localeCompare(b.item_name || '', 'th')
       if (sortBy === 'name_desc') return (b.item_name || '').localeCompare(a.item_name || '', 'th')
       if (sortBy === 'code_asc') return (a.item_code || '').localeCompare(b.item_code || '', undefined, { numeric: true })

@@ -6,7 +6,7 @@ import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { OFFICE, OFFICE_EXPENSE_COLUMNS, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, officeShareValues, personShares } from '../../lib/siteAllocation'
+import { OFFICE, OFFICE_EXPENSE_COLUMNS, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, officeShareValues, personShares, wrongMonthReason } from '../../lib/siteAllocation'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import LoadError from '../../components/common/LoadError'
@@ -70,8 +70,8 @@ export default function SiteAllocationPage() {
   const load = useCallback(async () => {
     const [s, p, l] = await Promise.all([
       supabase.from('site_staff').select('*').order('name'),
-      supabase.from('projects').select('id, project_code, project_name').order('project_name'),
-      fetchAll(() => supabase.from('staff_site_logs').select('*').order('month')),
+      supabase.from('projects').select('id, project_code, project_name, start_date, end_date, contract_extension_end').order('project_name'),
+      fetchAll(() => supabase.from('staff_site_logs').select('*').order('month').order('created_at').order('id')),
     ])
     const err = s.error || l.error
     setLoadError(err ? `${loadErrorOf({ error: err })} (รัน migration 109 แล้วหรือยัง)` : loadErrorOf(p))
@@ -159,6 +159,9 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, logsReady, r
     const perPerson = {}
     for (const r of rows) perPerson[r.staff_id] = (perPerson[r.staff_id] || 0) + Number(r.days)
     if (Object.values(perPerson).some((d) => d > 31)) return toast('วันรวมของบางคนเกิน 31 วันในเดือนนี้', 'error')
+    // an empty list is let through, so a wrong month can still be cleared
+    const wrong = rows.length ? wrongMonthReason(month, localToday(), projects.filter((p) => rows.some((r) => r.project_id === p.id))) : ''
+    if (wrong) return toast(wrong, 'error')
     setSaving(true)
     try {
       // 221: the month is replaced in one transaction
@@ -422,8 +425,10 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
   const save = async () => {
     if (!canWrite()) return
     if (Object.values(amounts).some((v) => v !== '' && !(Number(v) >= 0))) return toast('เงินเดือนต้องเป็นตัวเลขไม่ติดลบ', 'error')
-    setSaving(true)
     const keep = Object.entries(amounts).filter(([, v]) => v !== '')
+    const wrong = keep.length ? wrongMonthReason(month, localToday()) : ''
+    if (wrong) return toast(wrong, 'error')
+    setSaving(true)
     const drop = Object.entries(amounts).filter(([, v]) => v === '').map(([k]) => k)
     let { error } = keep.length
       ? await supabase.from('staff_salaries').upsert(keep.map(([staff_id, v]) => ({ staff_id, month, amount: Number(v) })), { onConflict: 'staff_id,month' })

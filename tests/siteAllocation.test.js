@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { personShares, allocateOfficeCost, officeCost, officeShareValues, runsInMonth, allocateSalaries, OFFICE } from '../src/lib/siteAllocation.js'
+import { personShares, allocateOfficeCost, officeCost, officeShareValues, runsInMonth, allocateSalaries, wrongMonthReason, OFFICE } from '../src/lib/siteAllocation.js'
 
 const logs = [
   { staff_id: 'a', project_id: 'p1', days: 15 },
@@ -14,6 +14,17 @@ describe('siteAllocation', () => {
     const s = personShares(logs)
     assert.deepEqual(s.a.sites, { p1: { days: 15, pct: 75 }, p2: { days: 5, pct: 25 } })
     assert.equal(s.b.sites[OFFICE].pct, 50)
+  })
+  it('refuses a month in the future or outside the project dates, and allows what has no dates', () => {
+    const today = '2026-12-30'
+    const p = { project_name: 'P', start_date: '2026-10-15', end_date: '2026-11-01' }
+    assert.match(wrongMonthReason('2099-12', today), /ยังมาไม่ถึง/)
+    assert.equal(wrongMonthReason('2026-12', today), '')
+    assert.match(wrongMonthReason('2026-09', today, [p]), /นอกช่วงเวลาของโครงการ P/)
+    assert.match(wrongMonthReason('2026-12', today, [p]), /นอกช่วงเวลาของโครงการ P/)
+    assert.deepEqual(['2026-10', '2026-11'].map((m) => wrongMonthReason(m, today, [p])), ['', ''])
+    assert.equal(wrongMonthReason('2026-12', today, [{ ...p, contract_extension_end: '2026-12-31' }]), '')
+    assert.equal(wrongMonthReason('2026-12', today, [{ project_name: 'Q', start_date: null, end_date: null }]), '')
   })
   it('a project shares a month its own dates touch; an extension moves the end', () => {
     const p = { start_date: '2026-03-31', end_date: '2026-05-01' }

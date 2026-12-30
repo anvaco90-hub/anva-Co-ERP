@@ -55,6 +55,19 @@ export function runsInMonth(project, month) {
 }
 
 /**
+ * Why site days or salaries cannot be saved in this month ('YYYY-MM'), or '' when they can. A wrong year still lands
+ * in the project total but never in the monthly report. projects: those with days in the month; a date not set is not checked.
+ */
+export function wrongMonthReason(month, today, projects = []) {
+  if (month > today.slice(0, 7)) return `เดือน ${month} ยังมาไม่ถึง ตรวจสอบเดือนและปีอีกครั้ง`
+  const p = projects.find((x) => {
+    const end = [x.end_date, x.contract_extension_end].filter(Boolean).sort().at(-1)
+    return (x.start_date && x.start_date.slice(0, 7) > month) || (end && end.slice(0, 7) < month)
+  })
+  return p ? `เดือน ${month} อยู่นอกช่วงเวลาของโครงการ ${p.project_name} ตรวจสอบเดือน หรือแก้วันที่ในโครงการก่อน` : ''
+}
+
+/**
  * Who shares the office cost of a month: projects running in it, weighted by contract value before VAT (owner decision 2026-12-29).
  * projects: rows with their `quotations`. Returns { values: [{ key, value }], skipped: [project] };
  * skipped = projects that would share but miss their dates (while in progress) or their contract value.

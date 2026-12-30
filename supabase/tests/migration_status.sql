@@ -76,6 +76,7 @@ union all select '1 migration', '247 loan daily rent', (select prosrc like '%v_c
 union all select '1 migration', '248 uncategorised item code', (select count(*) = 2 from pg_proc where oid in (to_regprocedure('public.confirm_goods_receipt(uuid, jsonb)'), to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)')) and prosrc like '%item-code-248%')::text
 union all select '1 migration', '249 no random MAT- codes left (also true when there were none)', (not exists (select 1 from public.inventory_items i left join public.item_categories c on c.id = i.category_id where i.item_code ~ '^MAT-[0-9]{7}$' and (c.id is null or nullif(btrim(c.code_prefix), '') is not null)))::text
 union all select '1 migration', '250 return cap', (select count(*) = 2 from pg_proc where oid in (to_regprocedure('public.adjust_stock_by(uuid, uuid, numeric, numeric, text)'), to_regprocedure('public.cancel_stock_issue(uuid, text)')) and prosrc like '%return-cap-250%')::text
+union all select '1 migration', '251 site log order', (select count(*) = 1 from pg_proc where oid = to_regprocedure('public.replace_site_logs(text, jsonb)') and prosrc like '%site-log-order-251%')::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c
