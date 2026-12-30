@@ -38,7 +38,7 @@ test('receiptTotalValue counts only real receipts, not adjustments or opening ba
   assert.equal(receiptTotalValue(rows), 210)
 })
 
-import { filterReceiptView, isRealReceipt } from '../src/lib/receiptLotDedupe.js'
+import { filterReceiptView, isRealReceipt, withLotJournals } from '../src/lib/receiptLotDedupe.js'
 
 const mix = [
   { id: 'a', lot_type: 'receipt', grn_item_id: 'g1' },
@@ -61,8 +61,23 @@ test('filterReceiptView: store view keeps all, accounting view keeps only journa
 })
 
 test('filterReceiptView: a direct stock-in lot with an STK-IN journal shows in the accounting view (177)', () => {
-  const rows = [...mix, { id: 'e', lot_type: 'receipt', grn_item_id: null, stk_in_no: 'JV1' }]
+  const rows = [...mix, { id: 'e', lot_type: 'receipt', grn_item_id: null, jv_no: 'JV1' }]
   assert.equal(ids(filterReceiptView(rows, { view: 'accounting', source: 'all' })), 'ace')
+})
+
+test('withLotJournals: direct stock-in is matched by lot id, opening stock by item id', () => {
+  const lots = [
+    { id: 'l1', item_id: 'i1', lot_type: 'receipt' },
+    { id: 'l2', item_id: 'i2', lot_type: 'migration' },
+    { id: 'l3', item_id: 'i2', lot_type: 'receipt' }, // same item as the opening stock, no journal of its own
+    { id: 'l4', item_id: 'i4', lot_type: 'migration' }, // saved before 209
+    { id: 'l5', item_id: 'i2', lot_type: 'borrow' },
+  ]
+  const jvs = [
+    { reference_type: 'STK-IN', reference_id: 'l1', entry_no: 'JV1' },
+    { reference_type: 'MANUAL', reference_id: 'i2', entry_no: 'JV2' },
+  ]
+  assert.deepEqual(withLotJournals(lots, jvs).map((r) => r.jv_no), ['JV1', 'JV2', null, null, null])
 })
 
 test('filterReceiptView: source filter', () => {

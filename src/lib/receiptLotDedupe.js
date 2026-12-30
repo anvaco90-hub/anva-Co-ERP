@@ -48,12 +48,23 @@ export function receiptTotalValue(rows) {
     .reduce((s, r) => s + Number(r.qty_received) * Number(r.unit_cost), 0)
 }
 
+// Journal number of a lot that did not come from a PO. `jvs` = STK-IN and MANUAL journals that have a reference_id.
+// A direct stock-in journal points at the lot (177), the opening stock journal points at the item (209).
+export function withLotJournals(lots, jvs) {
+  const key = (type, id) => `${type}:${id}`
+  const noOf = new Map((jvs || []).map((j) => [key(j.reference_type, j.reference_id), j.entry_no]))
+  return (lots || []).map((r) => ({
+    ...r,
+    jv_no: noOf.get(r.lot_type === 'migration' ? key('MANUAL', r.item_id) : key('STK-IN', r.id)) || null,
+  }))
+}
+
 // view 'accounting': only lots that posted a journal: PO receipts (grn_item_id set) and adjustments (adjust_stock posts a JV).
-// Direct stock-in lots with an STK-IN journal (stk_in_no, migration 177) count too.
+// Direct stock-in and opening lots with a journal (jv_no, see withLotJournals) count too.
 // source: 'all' | 'receipt' (real receipts) | 'adjustment' | 'migration'.
 export function filterReceiptView(rows, { view = 'business', source = 'all' } = {}) {
   return (rows || []).filter((r) => {
-    if (view === 'accounting' && !r.grn_item_id && !r.stk_in_no && r.lot_type !== 'adjustment') return false
+    if (view === 'accounting' && !r.grn_item_id && !r.jv_no && r.lot_type !== 'adjustment') return false
     if (source === 'all') return true
     if (source === 'receipt') return isRealReceipt(r)
     return r.lot_type === source

@@ -50,7 +50,7 @@ import { localToday, localYmd } from '../../lib/dates'
 import { lastPriceOf } from '../../lib/lastPurchasePrice'
 import { priceAfterPick } from '../../lib/purchasingPricing'
 import { nextItemCode } from '../../lib/nextItemCode'
-import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt } from '../../lib/receiptLotDedupe'
+import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt, withLotJournals } from '../../lib/receiptLotDedupe'
 import FilterSelect from '../../components/common/FilterSelect'
 import Select from '../../components/common/Select'
 import { toneFromClass } from '../../lib/statusTone'
@@ -200,11 +200,10 @@ export default function ReceiptsList() {
         .select('id, item_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects(id, project_code, project_name), goods_receipt_items(goods_receipts(id, grn_no, po_id, purchase_orders(id, po_no, vendors(id, vendor_code, vendor_name))))')
         .order('created_at', { ascending: false })
         .order('received_date', { ascending: false })),
-      // 177: a direct stock-in lot has an STK-IN journal whose reference_id is the lot id
-      fetchAll(() => supabase.from('journal_entries').select('reference_id, entry_no').eq('reference_type', 'STK-IN')),
+      // 177: a direct stock-in lot has an STK-IN journal whose reference_id is the lot id; 209: opening stock has a MANUAL one with the item id
+      fetchAll(() => supabase.from('journal_entries').select('reference_type, reference_id, entry_no').in('reference_type', ['STK-IN', 'MANUAL']).not('reference_id', 'is', null)),
     ]).then(([lots, jvs]) => {
-      const stkIn = new Map((jvs.data || []).map((j) => [j.reference_id, j.entry_no]))
-      fill(setRows)({ ...lots, data: lots.data ? lots.data.map((r) => ({ ...r, stk_in_no: stkIn.get(r.id) || null })) : lots.data })
+      fill(setRows)({ ...lots, data: lots.data ? withLotJournals(lots.data, jvs.data) : lots.data })
       if (jvs.error) setLoadError(loadErrorOf(jvs))
     })
 
@@ -253,7 +252,7 @@ export default function ReceiptsList() {
   // ฟังก์ชันเปิด Modal สร้างพัสดุใหม่ด่วน
   const handleOpenQuickItemModal = (name = '') => {
     setQuickItemName(name)
-    setQuickItemCatId(categories[0]?.id || '')
+    setQuickItemCatId('') // chosen by hand: the category decides the item code
     setQuickItemUnit('ชิ้น')
     setQuickItemError('')
     setShowQuickItemModal(true)
@@ -1226,12 +1225,12 @@ export default function ReceiptsList() {
 
                     {/* 10. บัญชี */}
                     <td className="py-1.5 px-2 whitespace-nowrap">
-                      {/* a PO receipt lot has an RI journal; an adjustment lot has an ADJ journal (adjust_stock, migration 043); direct stock-in and opening lots post none */}
-                      {/* direct stock-in since migration 177 posts an STK-IN journal (stk_in_no) */}
+                      {/* a PO receipt lot has an RI journal; an adjustment lot has an ADJ journal (adjust_stock, migration 043) */}
+                      {/* direct stock-in since migration 177 and opening stock since 209 post a journal (jv_no); older lots and borrowed goods have none */}
                       {r.grn_item_id ? (
                         <StatusBadge variant="plain" status="success" label="ลงบัญชี (RI)" />
-                      ) : r.stk_in_no ? (
-                        <StatusBadge variant="plain" status="success" label={`ลงบัญชี (${r.stk_in_no})`} />
+                      ) : r.jv_no ? (
+                        <StatusBadge variant="plain" status="success" label={`ลงบัญชี (${r.jv_no})`} />
                       ) : r.lot_type === 'adjustment' ? (
                         <StatusBadge variant="plain" status="warning" label="ผ่านใบปรับยอด" />
                       ) : (
