@@ -120,7 +120,7 @@ export async function loadProjectTotals(projects, { client = defaultSupabase, ca
     all(COST.creditNotes),
     all(COST.payroll),
     safe('journal_entries', () => client.from(COST.stockIns[0]).select(`project_id, ${COST.stockIns[1]}`).eq('reference_type', 'STK-IN'), warn),
-    safe('stock_issue_lot_usage', () => client.from('stock_issue_lot_usage').select('id, issue_item_id, qty, lot_unit_cost, lot_type, source_project_id, stock_issues(id, project_id, issue_date, approval_status)'), warn),
+    safe('stock_issue_lot_usage', () => client.from('stock_issue_lot_usage').select('id, issue_item_id, item_id, qty, created_at, lot_unit_cost, lot_type, source_project_id, stock_issues(id, project_id, issue_date, approval_status)'), warn),
     canSeeOffice ? safe('staff_site_logs', () => client.from('staff_site_logs').select('id, project_id, month'), warn) : [],
   ])
   const shares = await officeShares(client, siteMonths, projects.map((p) => p.id), warn, canSeeOffice)
@@ -181,9 +181,9 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
     canSeeOffice ? safe('ลงหน้างาน', eq('staff_site_logs', 'project_id, month'), warn) : [],
     safe('ใบเบิกพัสดุ', eq(...COST.issues), warn),
     safe('คืนคลัง', eq(...COST.adjustments, 'source_project_id'), warn),
-    // 175: lots this project's issues used, and this project's PO lots used by other issues
-    safe('lot ที่เบิก', () => client.from('stock_issue_lot_usage').select('issue_item_id, qty, lot_type, source_project_id, stock_issues!inner(project_id)').eq('stock_issues.project_id', projectId), warn),
-    safe('lot ที่โครงการอื่นเบิก', () => client.from('stock_issue_lot_usage').select('qty, lot_unit_cost, lot_type, source_project_id, inventory_items(item_name, unit), stock_issues(id, issue_no, issue_date, project_id, approval_status, projects(project_code))').eq('source_project_id', projectId).eq('lot_type', 'receipt'), warn),
+    // 175: lots this project's issues used, and this project's PO lots and returned goods used by other issues
+    safe('lot ที่เบิก', () => client.from('stock_issue_lot_usage').select('issue_item_id, qty, created_at, lot_type, source_project_id, stock_issues!inner(project_id)').eq('stock_issues.project_id', projectId), warn),
+    safe('lot ที่โครงการอื่นเบิก', () => client.from('stock_issue_lot_usage').select('item_id, qty, created_at, lot_unit_cost, lot_type, source_project_id, inventory_items(item_name, unit), stock_issues(id, issue_no, issue_date, project_id, approval_status, projects(project_code))').eq('source_project_id', projectId).in('lot_type', ['receipt', 'adjustment']), warn),
     safe('รอบจ่ายเงินเดือน', eq(...COST.payroll), warn),
     // 177: direct stock-in (no PO) for this project, read from its journal (Dr 1140-01)
     safe('รับเข้าสโตร์ตรง', () => eq(...COST.stockIns)().eq('reference_type', 'STK-IN'), warn),

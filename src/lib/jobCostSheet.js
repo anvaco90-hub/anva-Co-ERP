@@ -102,6 +102,10 @@ const takeFrom = (left, id, want) => {
 // inPo rows are already paid for through the project's PO: shown, not added. kind: issue | return | transfer.
 // Lots recorded at issue (175) decide first. Quantity no lot covers is inPo up to what the PO bought,
 // oldest issue first, at most (issued - returned).
+// Returned units go to an 'adjustment' lot of the project. Units from its own lots were never credited by the
+// return, so they stay its cost: reissued to it they are inPo again, used elsewhere they are a credit.
+// shortcut: a returned lot can mix own and charged units, own ones are taken first; stock write-offs of returned
+// lots are not recorded per lot. Upgrade when returns record which issue line they came from.
 export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsage = [], transfersOut = []) {
   const priced = (line, qty, base, kind, inPo) => {
     const item = line.inventory_items || {}
@@ -119,6 +123,9 @@ export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsa
         line, qty, itemId: itemIdOf(line),
         base: { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date || i.created_at },
         own: splitIssueLineQty(line, { projectId, usage }).inPoQty,
+        again: projectId ? usage.filter((u) => u.lot_type === 'adjustment' && u.source_project_id === projectId).reduce((s, u) => s + (Number(u.qty) || 0), 0) : 0,
+        // the lots are cut at approval; issue_date has no time, so it cannot be ordered against a return of the same day
+        at: usage.find((u) => u.created_at)?.created_at || i.issue_date || i.created_at,
         uncovered: Math.max(0, r2(qty - usage.reduce((s, u) => s + (Number(u.qty) || 0), 0))),
       }
     }))
@@ -130,12 +137,36 @@ export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsa
 
   const ownQty = qtyByItem(issued, (x) => x.own)
   const uncoveredQty = qtyByItem(issued, (x) => x.uncovered)
-  const returnedQty = qtyByItem(returned, (x) => x.qty)
+  const handed = lotTransfersOutOf(transfersOut, projectId).map((u) => ({
+    u, itemId: u.item_id, qty: Number(u.qty || 0), at: u.created_at || u.stock_issues.issue_date || u.stock_issues.created_at,
+  }))
+
+  // own units per item, in time order: atSite = issued to the project, inStore = returned and not used since
+  const atSite = new Map()
+  const inStore = new Map()
+  const move = (from, to, id, want) => {
+    const n = takeFrom(from, id, want)
+    if (n > 0) to?.set(id, (to.get(id) || 0) + n)
+    return n
+  }
+  const timeOf = (e) => Date.parse(e.at) || 0
+  const events = [
+    ...issued.map((x) => ({ at: x.at, run: () => {
+      x.reused = move(inStore, atSite, x.itemId, x.again)
+      atSite.set(x.itemId, (atSite.get(x.itemId) || 0) + x.own)
+    } })),
+    ...returned.map((x) => ({ at: x.base.date, run: () => { x.own = move(atSite, inStore, x.itemId, x.qty) } })),
+    ...handed.map((x) => ({ at: x.at, run: () => { x.credit = x.u.lot_type === 'receipt' ? x.qty : move(inStore, null, x.itemId, x.qty) } })),
+  ]
+  events.sort((a, b) => timeOf(a) - timeOf(b)).forEach((e) => e.run())
+
+  // returned units that were charged when issued
+  const returnedRestQty = qtyByItem(returned, (x) => x.qty - x.own)
   const poLeft = new Map()
   for (const [id, bought] of poQty) {
     const own = ownQty.get(id) || 0
     // returns first give back units from own lots, which were never charged
-    const returnedRest = Math.max(0, (returnedQty.get(id) || 0) - own)
+    const returnedRest = returnedRestQty.get(id) || 0
     poLeft.set(id, Math.min(Math.max(0, (uncoveredQty.get(id) || 0) - returnedRest), Math.max(0, bought - own)))
   }
   const split = (x, sign, kind, inPoQty) => {
@@ -146,18 +177,18 @@ export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsa
     ]
   }
   // valued at the lot's cost: what this project's PO paid for those units
-  const handedOut = lotTransfersOutOf(transfersOut, projectId).map((u, n) => {
+  const handedOut = handed.filter((x) => x.credit > 0).map(({ u, credit }, n) => {
     const iss = u.stock_issues
     const to = iss.projects?.project_code || (iss.project_id ? 'โครงการอื่น' : 'ใช้ในออฟฟิศ')
     return {
       id: `out-${iss.id}-${n}`, no: iss.issue_no, date: iss.issue_date || iss.created_at, kind: 'transfer',
       itemName: `${u.inventory_items?.item_name || '-'} (เบิกไป ${to})`, unit: u.inventory_items?.unit || '',
-      qty: -Number(u.qty || 0), unitCost: Number(u.lot_unit_cost || 0), amount: r2(-Number(u.qty || 0) * Number(u.lot_unit_cost || 0)), inPo: false,
+      qty: -credit, unitCost: Number(u.lot_unit_cost || 0), amount: r2(-credit * Number(u.lot_unit_cost || 0)), inPo: false,
     }
   })
   return [
-    ...issued.flatMap((x) => split(x, 1, 'issue', r2(x.own + takeFrom(poLeft, x.itemId, x.uncovered)))),
-    ...returned.flatMap((x) => split(x, -1, 'return', takeFrom(ownQty, x.itemId, x.qty))),
+    ...issued.flatMap((x) => split(x, 1, 'issue', r2(x.own + x.reused + takeFrom(poLeft, x.itemId, x.uncovered)))),
+    ...returned.flatMap((x) => split(x, -1, 'return', x.own)),
     ...handedOut,
   ]
 }

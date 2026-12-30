@@ -403,3 +403,49 @@ it('returning a unit that came from an own PO lot gives no credit', () => {
   assert.equal(s.sources.stock, 0)
   assert.equal(s.directCost, 300)
 })
+
+// Returned goods sit in an 'adjustment' lot of the project. A bought 4 x 100 and issued 3 (dev case NC-027, 2026-12-30).
+const returnCase = ({ firstLot = 'A', uses = [] } = {}) => {
+  const day = '2026-12-30'
+  const issue = (id, project_id) => ({ id, issue_no: id, issue_date: day, project_id, approval_status: 'อนุมัติแล้ว' })
+  const usage = [
+    { issue_item_id: 'l1', item_id: 'X', qty: 3, lot_unit_cost: 100, lot_type: 'receipt', source_project_id: firstLot, created_at: `${day}T07:00:00Z`, stock_issues: issue('i1', 'A') },
+    ...uses.map((u, n) => ({ issue_item_id: `u${n}`, item_id: 'X', lot_unit_cost: 100, source_project_id: 'A', created_at: `${day}T0${8 + n}:00:00Z`, ...u, stock_issues: issue(`iu${n}`, u.to) })),
+  ]
+  const line = (id, quantity) => [{ id, item_id: 'X', quantity, unit_cost: 100 }]
+  return buildJobCostSheet({
+    project: { id: 'A' },
+    stockIns: firstLot === 'A' ? [{ id: 'j', entry_date: day, accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 400 }] }] : [],
+    stockIssues: [
+      { ...issue('i1', 'A'), stock_issue_items: line('l1', 3) },
+      ...uses.flatMap((u, n) => (u.to === 'A' ? [{ ...issue(`iu${n}`, 'A'), stock_issue_items: line(`u${n}`, u.qty) }] : [])),
+    ],
+    stockAdjustments: [{ id: 'r', item_id: 'X', qty_before: 1, qty_after: 3, unit_cost: 100, created_at: `${day}T07:30:00Z` }],
+    lotUsage: usage.filter((u) => u.stock_issues.project_id === 'A'),
+    lotTransfersOut: usage.filter((u) => u.source_project_id === 'A'),
+  })
+}
+
+it('returned own goods used by another project are credited, on the day of the return too', () => {
+  const s = returnCase({ uses: [{ to: 'B', qty: 1, lot_type: 'receipt' }, { to: 'B', qty: 1, lot_type: 'adjustment' }] })
+  assert.equal(s.store.transferredOut, 200)
+  assert.equal(s.directCost, 200)
+})
+
+it('returned own goods issued to the same project again are not costed again', () => {
+  const s = returnCase({ uses: [{ to: 'A', qty: 2, lot_type: 'adjustment' }] })
+  assert.equal(s.directCost, 400)
+})
+
+it('returned goods from central stock were credited by the return: no second credit, and costed when reissued', () => {
+  assert.equal(returnCase({ firstLot: null }).directCost, 100) // 3 issued - 2 returned
+  const other = returnCase({ firstLot: null, uses: [{ to: 'B', qty: 2, lot_type: 'adjustment' }] })
+  assert.equal(other.store.transferredOut, 0)
+  assert.equal(other.directCost, 100)
+  assert.equal(returnCase({ firstLot: null, uses: [{ to: 'A', qty: 2, lot_type: 'adjustment' }] }).directCost, 300)
+})
+
+it('an own unit is credited once: reissued to its project, it is no longer in the store for others', () => {
+  const s = returnCase({ uses: [{ to: 'A', qty: 1, lot_type: 'adjustment' }, { to: 'B', qty: 1, lot_type: 'adjustment' }] })
+  assert.equal(s.directCost, 300)
+})

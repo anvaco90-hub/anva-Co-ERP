@@ -89,7 +89,7 @@ export default function JobCostReportPage() {
         // 175: lots each issue line used (own PO lots are not costed again; other projects' use credits the buyer)
         fetchAll(() => supabase
           .from('stock_issue_lot_usage')
-          .select('id, issue_item_id, qty, lot_unit_cost, lot_type, source_project_id, stock_issues(project_id, issue_date, created_at, approval_status)')),
+          .select('id, issue_item_id, item_id, qty, created_at, lot_unit_cost, lot_type, source_project_id, stock_issues(project_id, issue_date, created_at, approval_status)')),
         // 177: direct stock-in journals (Dr 1140-01) of projects
         fetchAll(() => supabase
           .from('journal_entries')

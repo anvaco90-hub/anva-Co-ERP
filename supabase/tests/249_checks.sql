@@ -34,3 +34,4 @@ select l.old_row->>'item_code' as old_code, l.new_row->>'item_code' as new_code,
  where l.table_name = 'inventory_items' and l.action = 'UPDATE' and l.old_row->>'item_code' ~ '^MAT-[0-9]{7}$'
    and l.new_row->>'item_code' <> l.old_row->>'item_code'
  order by 2;
+    

@@ -126,14 +126,16 @@ export function splitIssueLineQty(line, { projectId = null, usage = [], bought =
 }
 
 /**
- * Usage rows where another project's (or an office) approved issue used lots bought on `projectId`'s PO.
- * Each is a credit to `projectId`: its PO carried the full cost, the other issue costs those units again.
+ * Usage rows where another project's (or an office) approved issue used lots bought on `projectId`'s PO, or
+ * goods `projectId` returned (lot_type 'adjustment').
+ * A PO lot is a credit to `projectId`: its PO carried the full cost, the other issue costs those units again.
+ * A returned lot is a credit only for the units the return did not credit already (stockRowsOf decides).
  * Rows embed stock_issues(project_id, approval_status, ...).
  */
 export function lotTransfersOutOf(usage = [], projectId) {
   return (usage || []).filter((u) => {
     const iss = u?.stock_issues
-    return u?.lot_type === 'receipt' && projectId && u.source_project_id === projectId && iss &&
+    return (u?.lot_type === 'receipt' || u?.lot_type === 'adjustment') && projectId && u.source_project_id === projectId && iss &&
       iss.project_id !== projectId && !isCancelledStatus(iss.status) && isStockIssuePosted(iss)
   })
 }
