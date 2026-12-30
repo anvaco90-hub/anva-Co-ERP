@@ -1,7 +1,7 @@
 import { retentionPaymentCosts } from '../src/lib/retention.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadProjectCost, loadProjectTotals } from '../src/lib/projectCostData.js'
+import { loadProjectCost, loadProjectTotals, loadWriteOffs } from '../src/lib/projectCostData.js'
 
 const fakeClient = (errors = {}) => {
   const tables = []
@@ -138,4 +138,33 @@ test('a source past 1000 rows is read in full', async () => {
   }
   const { input } = await loadProjectCost('p1', { client, canSeeOffice: false })
   assert.equal(input.fleet.length, 1005)
+})
+
+test('write-offs take their lots from the history row of the same item and moment', async () => {
+  const at = '2026-12-30T07:00:00.123456+00:00'
+  const data = {
+    stock_lot_moves: [
+      { lot_id: 'l1', item_id: 'X', qty: -2, unit_cost: 90, lot_type: 'receipt', created_at: at },
+      { lot_id: 'l2', item_id: 'Y', qty: -5, unit_cost: 1, lot_type: 'receipt', created_at: at },
+    ],
+    stock_lots: [{ id: 'l1', source_project_id: 'p1' }, { id: 'l2', source_project_id: 'p1' }],
+  }
+  const clientOf = (failing) => ({
+    from: (table) => {
+      const q = { range: async () => (table === failing ? { data: null, error: { message: 'boom' } } : { data: data[table], error: null }) }
+      for (const m of ['select', 'in', 'order']) q[m] = () => q
+      return q
+    },
+  })
+  const rows = [
+    { id: 'a1', adj_no: 'ADJ1', item_id: 'X', source_project_id: 'p2', qty_before: 5, qty_after: 3, unit_cost: 90, created_at: at },
+    { id: 'a2', adj_no: 'ADJ2', item_id: 'X', source_project_id: 'p2', qty_before: 3, qty_after: 4, unit_cost: 90, created_at: at }, // a return
+  ]
+  const { issues, usage } = await loadWriteOffs(rows, { client: clientOf() })
+  assert.deepEqual(issues.map((i) => [i.issue_no, i.project_id, i.stock_issue_items[0].quantity]), [['ADJ1', 'p2', 2]])
+  assert.deepEqual(usage.map((u) => [u.qty, u.lot_unit_cost, u.source_project_id, u.stock_issues.project_id]), [[2, 90, 'p1', 'p2']])
+
+  const warn = []
+  assert.deepEqual(await loadWriteOffs(rows, { client: clientOf('stock_lot_moves'), warn }), { issues: [], usage: [] })
+  assert.equal(warn.length, 1)
 })

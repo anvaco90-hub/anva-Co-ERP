@@ -99,13 +99,39 @@ const takeFrom = (left, id, want) => {
 }
 
 // Stock issued, returned (negative) and handed to other projects (negative) for the project.
+/**
+ * Write-offs (stock_adjustments that lower the stock) as posted issues to the project picked on them, with the lots
+ * they cut, in the shape of stock_issues / stock_issue_lot_usage rows.
+ * moves: stock_lot_moves (222) with source_project_id of the lot. They hold no adjustment id: both rows are written in
+ * one transaction, so item and created_at are equal. Without moves (before 222) the old item rule applies.
+ */
+export function writeOffIssues(adjustments = [], moves = []) {
+  const keyOf = (r) => `${r.item_id}|${r.created_at}`
+  const cuts = new Map()
+  for (const m of moves) if (Number(m.qty) < 0) cuts.set(keyOf(m), [...(cuts.get(keyOf(m)) || []), m])
+  const issues = []
+  const usage = []
+  for (const a of adjustments) {
+    const quantity = r2(Number(a.qty_before || 0) - Number(a.qty_after || 0))
+    if (!(quantity > 0)) continue
+    const head = { id: a.id, issue_no: a.adj_no, issue_date: a.created_at, project_id: a.source_project_id ?? null, projects: a.projects, approval_status: 'อนุมัติแล้ว', writeOff: true }
+    const item = a.inventory_items || {}
+    issues.push({ ...head, stock_issue_items: [{ id: a.id, item_id: a.item_id, quantity, unit_cost: a.unit_cost, inventory_items: { ...item, item_name: `${item.item_name || '-'} (ตัดชำรุด/ลดยอด)` } }] })
+    for (const m of cuts.get(keyOf(a)) || []) {
+      usage.push({ issue_item_id: a.id, item_id: a.item_id, qty: -Number(m.qty), lot_unit_cost: m.unit_cost, lot_type: m.lot_type, source_project_id: m.source_project_id ?? null, created_at: a.created_at, inventory_items: item, stock_issues: head })
+    }
+  }
+  return { issues, usage }
+}
+
 // inPo rows are already paid for through the project's PO: shown, not added. kind: issue | return | transfer.
 // Lots recorded at issue (175) decide first. Quantity no lot covers is inPo up to what the PO bought,
 // oldest issue first, at most (issued - returned).
 // Returned units go to an 'adjustment' lot of the project. Units from its own lots were never credited by the
 // return, so they stay its cost: reissued to it they are inPo again, used elsewhere they are a credit.
-// shortcut: a returned lot can mix own and charged units, own ones are taken first; stock write-offs of returned
-// lots are not recorded per lot. Upgrade when returns record which issue line they came from.
+// A write-off is costed like an issue to the project picked on it (writeOffIssues), but its units never reach the site.
+// shortcut: a returned lot can mix own and charged units, own ones are taken first.
+// Upgrade when returns record which issue line they came from.
 export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsage = [], transfersOut = []) {
   const priced = (line, qty, base, kind, inPo) => {
     const item = line.inventory_items || {}
@@ -120,7 +146,7 @@ export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsa
       const qty = Number(line.quantity) || 0
       const usage = usageByLine.get(line.id) || []
       return {
-        line, qty, itemId: itemIdOf(line),
+        line, qty, itemId: itemIdOf(line), writeOff: Boolean(i.writeOff),
         base: { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date || i.created_at },
         own: splitIssueLineQty(line, { projectId, usage }).inPoQty,
         again: projectId ? usage.filter((u) => u.lot_type === 'adjustment' && u.source_project_id === projectId).reduce((s, u) => s + (Number(u.qty) || 0), 0) : 0,
@@ -152,8 +178,8 @@ export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsa
   const timeOf = (e) => Date.parse(e.at) || 0
   const events = [
     ...issued.map((x) => ({ at: x.at, run: () => {
-      x.reused = move(inStore, atSite, x.itemId, x.again)
-      atSite.set(x.itemId, (atSite.get(x.itemId) || 0) + x.own)
+      x.reused = move(inStore, x.writeOff ? null : atSite, x.itemId, x.again)
+      if (!x.writeOff) atSite.set(x.itemId, (atSite.get(x.itemId) || 0) + x.own)
     } })),
     ...returned.map((x) => ({ at: x.base.date, run: () => { x.own = move(atSite, inStore, x.itemId, x.qty) } })),
     ...handed.map((x) => ({ at: x.at, run: () => { x.credit = x.u.lot_type === 'receipt' ? x.qty : move(inStore, null, x.itemId, x.qty) } })),
@@ -182,7 +208,7 @@ export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsa
     const to = iss.projects?.project_code || (iss.project_id ? 'โครงการอื่น' : 'ใช้ในออฟฟิศ')
     return {
       id: `out-${iss.id}-${n}`, no: iss.issue_no, date: iss.issue_date || iss.created_at, kind: 'transfer',
-      itemName: `${u.inventory_items?.item_name || '-'} (เบิกไป ${to})`, unit: u.inventory_items?.unit || '',
+      itemName: `${u.inventory_items?.item_name || '-'} (${iss.writeOff ? 'ตัดชำรุด/ลดยอด' : 'เบิกไป'} ${to})`, unit: u.inventory_items?.unit || '',
       qty: -credit, unitCost: Number(u.lot_unit_cost || 0), amount: r2(-credit * Number(u.lot_unit_cost || 0)), inPo: false,
     }
   })

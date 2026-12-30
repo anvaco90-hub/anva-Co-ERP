@@ -1,6 +1,6 @@
 // Reads everything buildJobCostSheet needs for one project. Used by the summary report and the project page.
 import { retentionPaymentCosts } from './retention.js'
-import { buildJobCostSheet } from './jobCostSheet.js'
+import { buildJobCostSheet, writeOffIssues } from './jobCostSheet.js'
 import { fetchAll, supabase as defaultSupabase } from './supabase.js'
 import { OFFICE_EXPENSE_COLUMNS, allocateOfficeCost, allocateSalaries, officeCost, officeShareValues, runsInMonth } from './siteAllocation.js'
 
@@ -25,6 +25,29 @@ const COST = {
   creditNotes: ['credit_notes', 'id, cn_no, invoice_id, issue_date, status, subtotal, vat_amount, total_amount, refund_method'],
   payroll: ['payroll_entries', 'id, run_code, emp_name, pay_date, gross_pay, ssf_employer, status'],
   stockIns: ['journal_entries', 'id, entry_no, entry_date, description, accounting_status, journal_entry_lines(debit)'],
+}
+
+// timestamps and ids go in the URL, so they are sent in parts
+const inParts = async (label, values, makeQuery, warn) => {
+  const parts = []
+  for (let i = 0; i < values.length; i += 100) parts.push(values.slice(i, i + 100))
+  return (await Promise.all(parts.map((p) => safe(label, () => makeQuery(p), warn)))).flat()
+}
+
+/** Write-offs among the adjustments as issue and lot usage rows (writeOffIssues). A failed read warns and returns none:
+ * without the lots, units the project already paid for would be costed again. */
+export async function loadWriteOffs(adjustments, { client = defaultSupabase, warn = [] } = {}) {
+  const outs = adjustments.filter((a) => Number(a.qty_after) < Number(a.qty_before))
+  const failed = []
+  const read = (values, makeQuery) => inParts('lot ที่ตัดชำรุด', [...new Set(values)], makeQuery, failed)
+  const moves = await read(outs.map((a) => a.created_at), (p) => client.from('stock_lot_moves').select('id, lot_id, item_id, qty, unit_cost, lot_type, created_at').in('created_at', p))
+  const lots = await read(moves.filter((m) => Number(m.qty) < 0).map((m) => m.lot_id), (p) => client.from('stock_lots').select('id, source_project_id').in('id', p))
+  if (failed.length) {
+    warn.push(failed[0])
+    return { issues: [], usage: [] }
+  }
+  const sourceOf = new Map(lots.map((l) => [l.id, l.source_project_id]))
+  return writeOffIssues(outs, moves.map((m) => ({ ...m, source_project_id: sourceOf.get(m.lot_id) })))
 }
 
 const laborRows = (rows) => rows.map((l) => ({ ...l, sheet_status: l.daily_labor_sheets?.status }))
@@ -123,7 +146,10 @@ export async function loadProjectTotals(projects, { client = defaultSupabase, ca
     safe('stock_issue_lot_usage', () => client.from('stock_issue_lot_usage').select('id, issue_item_id, item_id, qty, created_at, lot_unit_cost, lot_type, source_project_id, stock_issues(id, project_id, issue_date, approval_status)'), warn),
     canSeeOffice ? safe('staff_site_logs', () => client.from('staff_site_logs').select('id, project_id, month'), warn) : [],
   ])
-  const shares = await officeShares(client, siteMonths, projects.map((p) => p.id), warn, canSeeOffice)
+  const [shares, writeOffs] = await Promise.all([
+    officeShares(client, siteMonths, projects.map((p) => p.id), warn, canSeeOffice),
+    loadWriteOffs(adjustments, { client, warn }),
+  ])
   const by = (rows, keyOf = (r) => r.project_id) => {
     const map = new Map()
     for (const r of rows) {
@@ -133,10 +159,11 @@ export async function loadProjectTotals(projects, { client = defaultSupabase, ca
     }
     return (id) => map.get(id) || []
   }
-  const [poOf, expOf, fleetOf, laborOf, retOf, issOf, cnOf, payrollOf, stockInOf] = [pos, expenses, fleet, labor, retention, issues, creditNotes, payroll, stockIns].map((rows) => by(rows))
+  const [poOf, expOf, fleetOf, laborOf, retOf, issOf, cnOf, payrollOf, stockInOf] = [pos, expenses, fleet, labor, retention, [...issues, ...writeOffs.issues], creditNotes, payroll, stockIns].map((rows) => by(rows))
   const adjOf = by(adjustments, (r) => r.source_project_id)
-  const usedOf = by(lotUsage, (r) => r.stock_issues?.project_id)
-  const sourceOf = by(lotUsage, (r) => r.source_project_id)
+  const allUsage = [...lotUsage, ...writeOffs.usage]
+  const usedOf = by(allUsage, (r) => r.stock_issues?.project_id)
+  const sourceOf = by(allUsage, (r) => r.source_project_id)
   const totals = new Map()
   const credits = new Map()
   for (const p of projects) {
@@ -166,7 +193,7 @@ export async function loadProjectTotals(projects, { client = defaultSupabase, ca
 export async function loadProjectCost(projectId, { client = defaultSupabase, canSeeOffice = false } = {}) {
   const warn = []
   const eq = (t, sel, col = 'project_id') => () => client.from(t).select(sel).eq(col, projectId)
-  const [projectRows, budgetItems, quotations, billings, receipts, creditNotes, pos, expenses, fleet, labor, retention, siteMonths, stockIssues, stockAdjustments, lotUsage, lotTransfersOut, payroll, stockIns] = await Promise.all([
+  const [projectRows, budgetItems, quotations, billings, receipts, creditNotes, pos, expenses, fleet, labor, retention, siteMonths, stockIssues, stockAdjustments, lotUsage, lotTransfersOut, payroll, stockIns, lotItemAdjustments] = await Promise.all([
     safe('โครงการ', eq('projects', '*', 'id'), warn),
     safe('งบประมาณ', eq('project_budget_items', '*'), warn),
     safe('ใบเสนอราคา', eq('quotations', 'id, quotation_no, status, subtotal, after_discount, vat_amount, grand_total, total_amount, tax_type, issue_date, created_at'), warn),
@@ -187,7 +214,13 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
     safe('รอบจ่ายเงินเดือน', eq(...COST.payroll), warn),
     // 177: direct stock-in (no PO) for this project, read from its journal (Dr 1140-01)
     safe('รับเข้าสโตร์ตรง', () => eq(...COST.stockIns)().eq('reference_type', 'STK-IN'), warn),
+    // adjustments by anyone of items this project has lots of: a write-off of those lots credits it
+    safe('ตัดชำรุดโดยผู้อื่น', () => client.from('stock_adjustments').select('id, adj_no, item_id, source_project_id, qty_before, qty_after, unit_cost, created_at, projects:source_project_id(project_code), inventory_items!inner(id, item_name, unit, stock_lots!inner(id))').eq('inventory_items.stock_lots.source_project_id', projectId), warn),
   ])
+  const writeOffs = await loadWriteOffs([
+    ...stockAdjustments.map((a) => ({ ...a, source_project_id: projectId })),
+    ...lotItemAdjustments.filter((a) => a.source_project_id !== projectId),
+  ], { client, warn })
   // expenses.vendor_id has no foreign key, so the name cannot be embedded in the select above
   const vendorIds = [...new Set(expenses.map((e) => e.vendor_id).filter(Boolean))]
   const vendors = vendorIds.length ? await safe('ร้านของค่าใช้จ่าย', () => client.from('vendors').select('id, vendor_name').in('id', vendorIds), warn) : []
@@ -218,11 +251,11 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
       retentionPayments: retentionRows(retention),
       officeAllocated: share.office,
       salaryAllocated: share.salary,
-      stockIssues,
+      stockIssues: [...stockIssues, ...writeOffs.issues.filter((i) => i.project_id === projectId)],
       stockAdjustments,
       payrollEntries: payroll,
-      lotUsage,
-      lotTransfersOut,
+      lotUsage: [...lotUsage, ...writeOffs.usage.filter((u) => u.stock_issues.project_id === projectId)],
+      lotTransfersOut: [...lotTransfersOut, ...writeOffs.usage.filter((u) => u.source_project_id === projectId)],
       stockIns,
     },
   }

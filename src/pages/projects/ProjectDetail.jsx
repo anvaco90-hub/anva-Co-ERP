@@ -1093,7 +1093,7 @@ export default function ProjectDetail() {
       <ProjectDocuments
         docs={docs}
         actions={docActions}
-        storeSummary={`เบิก ${baht(storeIssuedTotal)} · คืน ${baht(storeReturnedTotal)}${storeTransferredOut > 0 ? ` · ของที่ซื้อถูกโครงการอื่นเบิก ${baht(storeTransferredOut)}` : ''} · สุทธิ ${signedStore} บาท`}
+        storeSummary={`เบิก/ตัดชำรุด ${baht(storeIssuedTotal)} · คืน ${baht(storeReturnedTotal)}${storeTransferredOut > 0 ? ` · ของที่ซื้อถูกที่อื่นเบิก/ตัดชำรุด ${baht(storeTransferredOut)}` : ''} · สุทธิ ${signedStore} บาท`}
       />
     </div>
   );

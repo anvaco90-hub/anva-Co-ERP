@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts, quotationChoices } from '../src/lib/jobCostSheet.js'
+import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts, quotationChoices, writeOffIssues } from '../src/lib/jobCostSheet.js'
 import { accountNameCodeMismatch, boqImportedRows, budgetCategoryByCode, budgetUnitCost, editedBudgetAmount } from '../src/lib/projectFinancials.js'
 
 describe('jobCostSheet', () => {
@@ -448,4 +448,67 @@ it('returned goods from central stock were credited by the return: no second cre
 it('an own unit is credited once: reissued to its project, it is no longer in the store for others', () => {
   const s = returnCase({ uses: [{ to: 'A', qty: 1, lot_type: 'adjustment' }, { to: 'B', qty: 1, lot_type: 'adjustment' }] })
   assert.equal(s.directCost, 300)
+})
+
+// write-offs: [who picked, quantity, [[lot type, lot owner, quantity]...]]; events run in order, one minute apart
+const storeCase = (events, { bought = 4, project = 'A' } = {}) => {
+  const issues = []
+  const usage = []
+  const adjustments = []
+  const moves = []
+  events.forEach(([kind, who, qty, cuts = []], n) => {
+    const at = `2026-12-30T08:${String(n + 10)}:00Z`
+    if (kind === 'issue') {
+      const head = { id: `i${n}`, issue_no: `ISS${n}`, issue_date: '2026-12-30', project_id: who, approval_status: 'อนุมัติแล้ว' }
+      issues.push({ ...head, stock_issue_items: [{ id: `l${n}`, item_id: 'X', quantity: qty, unit_cost: 100 }] })
+      for (const [lot_type, source_project_id, q] of cuts) usage.push({ issue_item_id: `l${n}`, item_id: 'X', qty: q, lot_unit_cost: 100, lot_type, source_project_id, created_at: at, stock_issues: head })
+      return
+    }
+    const [before, after] = kind === 'return' ? [0, qty] : [qty, 0]
+    adjustments.push({ id: `a${n}`, adj_no: `ADJ${n}`, item_id: 'X', source_project_id: who, qty_before: before, qty_after: after, unit_cost: 100, created_at: at })
+    for (const [lot_type, source_project_id, q] of cuts) moves.push({ item_id: 'X', qty: -q, unit_cost: 100, lot_type, source_project_id, created_at: at })
+  })
+  const w = writeOffIssues(adjustments, moves)
+  const all = [...usage, ...w.usage]
+  return buildJobCostSheet({
+    project: { id: project },
+    stockIns: project === 'A' && bought ? [{ id: 'j', entry_date: '2026-12-30', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: bought * 100 }] }] : [],
+    stockIssues: [...issues, ...w.issues].filter((i) => i.project_id === project),
+    stockAdjustments: adjustments.filter((a) => a.source_project_id === project),
+    lotUsage: all.filter((u) => u.stock_issues.project_id === project),
+    lotTransfersOut: all.filter((u) => u.source_project_id === project),
+  })
+}
+const returned = [['issue', 'A', 4, [['receipt', 'A', 4]]], ['return', 'A', 3]]
+
+it('write-off of returned own goods stays the cost of the project, once', () => {
+  assert.equal(storeCase([...returned, ['out', 'A', 2, [['adjustment', 'A', 2]]]]).directCost, 400)
+})
+
+it('written-off units are not credited again when returned goods are used elsewhere (dev case NC-028)', () => {
+  const s = storeCase([
+    ...returned,
+    ['out', 'A', 2, [['adjustment', 'A', 2]]],
+    ['issue', 'B', 1, [['adjustment', 'A', 1]]],
+    ['issue', 'A', 2, [['receipt', null, 2]]],
+    ['return', 'A', 2],
+    ['issue', 'B', 2, [['adjustment', 'A', 2]]],
+  ])
+  assert.equal(s.directCost, 300) // 4 bought, 1 on site, 2 scrapped, 1 used by B
+})
+
+it('write-off of central goods is a cost of the project picked on it', () => {
+  const s = storeCase([['out', 'A', 1, [['receipt', null, 1]]]], { bought: 0 })
+  assert.equal(s.directCost, 100)
+  assert.match(s.stockRows[0].itemName, /ตัดชำรุด/)
+})
+
+it('write-off picked by another project or the office credits the owner of the lot', () => {
+  for (const who of ['B', null]) assert.equal(storeCase([['out', who, 1, [['receipt', 'A', 1]]]]).directCost, 300)
+  assert.equal(storeCase([['out', 'B', 1, [['receipt', 'A', 1]]]], { project: 'B' }).directCost, 100)
+})
+
+it('a unit scrapped in the store was never on site: a later return of central goods is still credited', () => {
+  const s = storeCase([['out', 'A', 2, [['receipt', 'A', 2]]], ['issue', 'A', 2, [['receipt', null, 2]]], ['return', 'A', 2]])
+  assert.equal(s.directCost, 400)
 })

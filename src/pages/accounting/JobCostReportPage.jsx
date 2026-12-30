@@ -14,7 +14,7 @@ import {
   buildMonthlyJobCostRows,
   buildMonthlyTrendForProject,
 } from '../../lib/monthlyJobCostUtils'
-import { loadSiteCosts } from '../../lib/projectCostData'
+import { loadSiteCosts, loadWriteOffs } from '../../lib/projectCostData'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import {
@@ -99,17 +99,18 @@ export default function JobCostReportPage() {
       ])
 
       const site = await loadSiteCosts({ canSeeOffice, projectIds: (prjRes.data || []).map((p) => p.id) })
+      const writeOffs = await loadWriteOffs(adjRes.data || [], { warn: site.warnings })
       setSiteCosts(site)
       setLoadError(site.warnings.join(' · ') || loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
-      setStockIssues(issRes.data || [])
+      setStockIssues([...(issRes.data || []), ...writeOffs.issues])
       setStockAdjustments(adjRes.data || [])
       setSalesInvoices(invRes.data || [])
       setTaxReceipts(rcRes.data || [])
       setCreditNotes(cnRes.data || [])
-      setLotUsage(usageRes.data || [])
+      setLotUsage([...(usageRes.data || []), ...writeOffs.usage])
       setStockIns(stkInRes.data || [])
     } finally {
       setLoading(false)
