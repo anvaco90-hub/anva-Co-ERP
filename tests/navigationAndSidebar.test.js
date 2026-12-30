@@ -72,7 +72,7 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
   it('returns clean typo-free breadcrumbs with accurate parent modules', () => {
     const issuesCrumb = getLocationBreadcrumb('/store/issues', '')
     assert.doesNotMatch(issuesCrumb.feature, /พัปลด/)
-    assert.equal(issuesCrumb.feature, 'ประวัติเบิก-คืน')
+    assert.equal(issuesCrumb.feature, 'ศูนย์ประวัติ')
 
     const purchasingCrumb = getLocationBreadcrumb('/purchasing', '')
     assert.doesNotMatch(purchasingCrumb.feature, /\s{2,}/)
@@ -222,11 +222,11 @@ describe('Sidebar, tabs and breadcrumb agree on every menu page', () => {
     const cards = (role) => storeActionsFor(role).map((a) => a.path.replace('/store', ''))
     for (const role of ['accounting', 'purchasing', 'store', 'admin']) {
       const pages = navItemsFor(role).find((i) => i.path === '/store').children.map((c) => c.label)
-      assert.deepEqual(pages, ['ทำรายการ', 'คลังพัสดุ', 'รับของเข้า', 'ประวัติเบิก-คืน', 'ทะเบียนวัสดุ'])
+      assert.deepEqual(pages, ['รับของเข้า', 'คลังพัสดุ', 'ทำรายการ', 'ศูนย์ประวัติ', 'ทะเบียนวัสดุ'])
     }
     assert.deepEqual(cards('accounting'), ['/loans'])
     assert.deepEqual(cards('purchasing'), ['/issue/new', '/loans'])
-    for (const role of ['store', 'admin']) assert.deepEqual(cards(role), ['/issue/new', '/adjust', '/loans'])
+    for (const role of ['store', 'admin']) assert.deepEqual(cards(role), ['/issue/new', '/loans', '/adjust'])
   })
   it('detail pages keep the module of their menu page', () => {
     for (const [url, section] of [['/accounting/expenses/e1', '/expenses'], ['/accounting/expenses/new', '/expenses'], ['/purchasing/po/p1', '/purchasing'], ['/boq/b1', '/quotations'], ['/sales/billing/b1', '/quotations']]) {

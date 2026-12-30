@@ -36,8 +36,8 @@ import {
   CloudLightning,
   Ellipsis,
 } from 'lucide-react'
-import IssueHistory from './IssueHistory'
 import { BackToActions, ChoiceCard, FORM_FOOTER, FORM_LABEL, FormStep, ReasonStep, TASK_BUTTON, TASK_COLOR } from './StoreFormParts'
+import TaskHistory from './TaskHistory'
 
 const EMPTY_LINE = { item_id: '', quantity: '' }
 
@@ -603,7 +603,7 @@ export default function IssueForm() {
                     </Button>
                   </div>
 
-      <IssueHistory />
+      <TaskHistory task="issue" />
               </div>
               )
 }

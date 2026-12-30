@@ -31,7 +31,7 @@ Use this for every page where the user records something (issue, return, loan). 
 4. **Steps**: numbered `<FormStep>` cards, stacked from top to bottom, never side by side.
 5. **Last bar**: `FORM_FOOTER`, one row with the note, the total or error, Cancel and Save. It sticks to the bottom of the screen from 640 px up, so Save never needs scrolling.
    A step the system already answers (reasons) uses `<ReasonStep foldable>`: one line with the chosen answer and a button to change it. Keep it open when the user must choose.
-6. **History** (if any): under the form, hidden until the user opens it.
+6. **History**: `<TaskHistory task>` under the form. It is hidden, and not loaded, until the user opens it. It shows that task only and links to the history center (`/store/issues`), which lists every task.
 
 | Part | Standard |
 |---|---|
@@ -46,6 +46,7 @@ Use this for every page where the user records something (issue, return, loan). 
 | Choice height | 40 px, 36 px when `small` |
 | Save button | `TASK_BUTTON`, or `primary` for return and `danger` for damage |
 | Filter above a list | class `erp-field` (`h-10`, `rounded-lg`, `text-sm`); dropdowns, not rows of buttons |
+| Filter choice | `<Select>` or `<FilterSelect>`, always with the colored icon from `optionLook.js`; `sort` for a sort list; never `hideIcon` |
 
 Task colors: issue is amber, return is green, damage is red, loan is blue. A new task gets a new `TASK_COLOR` entry and the same color on its card in `StoreActions.jsx`.
 

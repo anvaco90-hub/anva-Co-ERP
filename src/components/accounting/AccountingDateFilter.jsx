@@ -6,6 +6,7 @@ import {
   createDefaultAccountingDateFilter,
   formatAccountingDateFilterLabel,
   getAvailableAccountingYears,
+  lastDaysFilter,
 } from '../../lib/accountingDateFilter'
 
 const MODES = [
@@ -15,6 +16,8 @@ const MODES = [
   { key: 'year', label: 'รายปี' },
   { key: 'range', label: 'ช่วงวันที่' },
 ]
+
+const LAST_DAYS = [7, 30]
 
 /**
  * แถบตัวกรอง วัน / เดือน / ปี มาตรฐานสำหรับโมดูลบัญชี
@@ -32,7 +35,7 @@ export default function AccountingDateFilter({
   const isFiltered = filter.mode !== 'all'
 
   const update = (patch) => {
-    onChange?.({ ...filter, ...patch })
+    onChange?.({ ...filter, preset: undefined, ...patch })
   }
 
   const resetToAll = () => {
@@ -45,8 +48,13 @@ export default function AccountingDateFilter({
     >
       <div className={`flex flex-wrap items-center gap-2 ${compact ? 'w-full sm:w-auto' : ''}`}>
         {compact ? (
-          <Select hideIcon className="erp-field w-full sm:w-48" aria-label={dateLabel} value={filter.mode} onChange={(e) => update({ mode: e.target.value })}>
-            {MODES.map((m) => <option key={m.key} value={m.key}>{m.key === 'all' ? `${dateLabel}: ทั้งหมด` : m.label}</option>)}
+          <Select className="erp-field w-full sm:w-52" aria-label={dateLabel} value={filter.preset || filter.mode} onChange={(e) => {
+            const days = LAST_DAYS.find((d) => e.target.value === `last${d}`)
+            update(days ? lastDaysFilter(days) : { mode: e.target.value })
+          }}>
+            <option value="all">{`${dateLabel}: ทั้งหมด`}</option>
+            {LAST_DAYS.map((d) => <option key={d} value={`last${d}`}>{d} วันล่าสุด</option>)}
+            {MODES.filter((m) => m.key !== 'all').map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
           </Select>
         ) : (<>
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shrink-0">

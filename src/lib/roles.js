@@ -13,20 +13,20 @@ const ALL_ROLES = Object.keys(ROLE_LABELS)
 const HR_ROLES = ['admin', 'management']
 const STATEMENT_ROLES = ['admin', 'management', 'accounting'] // same rule in the database: 241
 
-// Pages of สโตร์, daily work first, setup last.
+// Pages of สโตร์ in the order goods move: receive, keep, issue/lend/return, look back; setup last.
 const STORE_PAGES = [
-  { path: '/store/actions', label: 'ทำรายการ' },
-  { path: '/store', label: 'คลังพัสดุ' },
   { path: '/store/receipts', label: 'รับของเข้า' },
-  { path: '/store/issues', label: 'ประวัติเบิก-คืน' },
+  { path: '/store', label: 'คลังพัสดุ' },
+  { path: '/store/actions', label: 'ทำรายการ' },
+  { path: '/store/issues', label: 'ศูนย์ประวัติ' },
   { path: '/store/items', label: 'ทะเบียนวัสดุ' },
 ].map((t) => ({ ...t, roles: ALL_ROLES }))
 
 // Cards on ทำรายการ, not menu entries. `module` = shown only to roles that may write in it (lib/permissions.js).
 export const STORE_ACTIONS = [
   { path: '/store/issue/new', label: 'เบิกของ', module: 'stock_issue' },
-  { path: '/store/adjust', label: 'คืนของ / ตัดชำรุด', module: 'stock_master' },
   { path: '/store/loans', label: 'ยืม-คืน' },
+  { path: '/store/adjust', label: 'คืนของ / ตัดชำรุด', module: 'stock_master' },
 ]
 export const storeActionsFor = (role) => STORE_ACTIONS.filter((a) => !a.module || can(role, a.module))
 

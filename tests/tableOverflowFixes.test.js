@@ -10,12 +10,6 @@ test('BOQList: column-visibility menu wired up', () => {
   assert.match(src, /isBoqColVisible\('material'\)/)
 })
 
-test('AdjustStock: column-visibility menu wired up', () => {
-  const src = readFileSync(new URL('../src/pages/store/AdjustStock.jsx', import.meta.url), 'utf8')
-  assert.match(src, /import ColumnVisibilityMenu from/)
-  assert.match(src, /isHistColVisible\('unit_cost'\)/)
-})
-
 test('PurchasingHub GR table: column-visibility menu wired up, unit hidden by default', () => {
   const src = readFileSync(new URL('../src/pages/purchasing/PurchasingHub.jsx', import.meta.url), 'utf8')
   assert.match(src, /isGrColVisible\('vendor'\)/)

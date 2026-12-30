@@ -2,10 +2,28 @@ import { matchesAccountingDateFilter } from './accountingDateFilter.js'
 import { localYmd } from './dates.js'
 import { fmtDateTime } from './purchasing.js'
 import { loanEvents } from './stockLoans.js'
+import { supabase, fetchAll } from './supabase.js'
 
-// คอลัมน์ที่ issueRecord ใช้ (ประวัติเบิก-คืน และประวัติใต้ฟอร์มเบิกของ)
+// คอลัมน์ที่ issueRecord ใช้ (ศูนย์ประวัติ และประวัติใต้ฟอร์มเบิกของ)
 export const ISSUE_COLUMNS =
   'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, approval_status, approved_at, reject_reason, requested_by, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), approver:profiles!approved_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code))'
+
+const newestFirst = (table, cols) => fetchAll(() => supabase.from(table).select(cols).order('created_at', { ascending: false }))
+
+/** ใบเบิกทั้งหมด ใหม่สุดก่อน -> { data, error } (คิวรีสำรองเมื่อ schema ยังไม่ครบ) */
+export async function fetchIssues() {
+  const res = await newestFirst('stock_issues', ISSUE_COLUMNS)
+  if (!res.error) return res
+  console.warn('Stock issues primary query warning, fallback query:', res.error)
+  return newestFirst('stock_issues', 'id, issue_no, issue_date, notes, created_at, projects(id, project_code, project_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code))')
+}
+
+/** คืนของ / ตัดชำรุด / ปรับยอดทั้งหมด ใหม่สุดก่อน -> { data, error } */
+export async function fetchAdjustments() {
+  const cols = 'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit)'
+  const res = await newestFirst('stock_adjustments', `${cols}, projects:source_project_id(id, project_code, project_name)`)
+  return res.error ? newestFirst('stock_adjustments', cols) : res
+}
 
 /** แถว stock_issues -> รายการที่ตารางประวัติและ IssueDetailModal ใช้ */
 export function issueRecord(r) {
@@ -181,8 +199,11 @@ const COMPARE = {
   amount: (a, b) => (a.totalAmount || 0) - (b.totalAmount || 0),
 }
 
+/** kind: ประเภทของรายการ หรือ pending = ใบเบิกรออนุมัติ, back = คืนของ + ตัดชำรุด (งานหน้าเดียวกัน) */
 export const ofKind = (records, kind) =>
-  !kind || kind === 'all' ? records : records.filter((r) => (kind === 'pending' ? r.kind === 'issue' && r.approvalStatus === 'รออนุมัติ' : r.kind === kind))
+  !kind || kind === 'all' ? records : records.filter((r) => (
+    kind === 'pending' ? r.kind === 'issue' && r.approvalStatus === 'รออนุมัติ' : kind === 'back' ? r.kind === 'return' || r.kind === 'adjust' : r.kind === kind
+  ))
 
 /** `date` = AccountingDateFilter value. */
 export function filterHistory(records, { kind = 'all', projectId = '', date, search = '', sort = 'date_desc' } = {}) {

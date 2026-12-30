@@ -66,6 +66,7 @@ test('kind, project and search narrow the list; the newest comes first', () => {
   const codes = (o) => filterHistory(rows, o).map((r) => r.code)
   assert.deepEqual(codes({}), ['LN-1', 'ISS-1', 'ADJ-3'])
   assert.deepEqual(codes({ kind: 'pending' }), ['ISS-1'])
+  assert.deepEqual(codes({ kind: 'back' }).sort(), [...codes({ kind: 'return' }), ...codes({ kind: 'adjust' })].sort())
   assert.deepEqual(codes({ kind: 'return' }), ['ADJ-3'])
   assert.deepEqual(codes({ projectId: 'p1' }), ['LN-1'])
   assert.deepEqual(codes({ search: 'บันได' }), ['LN-1'])

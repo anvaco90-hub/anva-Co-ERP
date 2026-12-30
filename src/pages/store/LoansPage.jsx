@@ -6,6 +6,7 @@ import { formatThaiDate } from '../../lib/accounting'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { localToday } from '../../lib/dates'
 import { loadErrorOf } from '../../lib/loadError'
+import { loanRecords } from '../../lib/storeHistory'
 import { can } from '../../lib/permissions'
 import { rowClick } from '../../lib/rowClick'
 import { formatIntQty } from '../../lib/store'
@@ -24,6 +25,7 @@ import LoanFormModal from './LoanFormModal'
 import LoanGuideModal from './LoanGuideModal'
 import LoanReturnPanel from './LoanReturnPanel'
 import LoanStatus from './LoanStatus'
+import TaskHistory from './TaskHistory'
 import { BackToActions, ChoiceCard, TASK_BUTTON, TASK_COLOR } from './StoreFormParts'
 
 const TABS = [
@@ -67,6 +69,7 @@ export default function LoansPage() {
   useEffect(() => { load() }, [load])
 
   const views = useMemo(() => (rows || []).map((r) => loanView(r, localToday())), [rows])
+  const history = useMemo(() => loanRecords(views), [views])
   const searched = useMemo(() => {
     const q = search.trim().toLowerCase()
     return views.filter((v) => (!direction || v.direction === direction)
@@ -134,7 +137,7 @@ export default function LoansPage() {
           <>
             <BackToActions />
             <Button variant="icon" size="sm" tooltip="วิธีใช้" aria-label="วิธีใช้" onClick={() => setGuide(true)}><CircleHelp className="h-4 w-4" /></Button>
-            <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} disabled={!rows || Boolean(error)} onClick={() => setReport({})}>ประวัติ / พิมพ์</Button>
+            <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} disabled={!rows || Boolean(error)} onClick={() => setReport({})}>พิมพ์</Button>
           </>
         }
       />
@@ -172,10 +175,10 @@ export default function LoansPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input className="erp-field pl-9" aria-label="ค้นหา" value={search} onChange={(e) => pick(setSearch)(e.target.value)} placeholder="ค้นหาเลขที่ ชื่อ วัสดุ โครงการ" />
           </div>
-          <Select hideIcon className="erp-field w-full sm:w-44" aria-label="สถานะ" value={tab} onChange={(e) => showTab(e.target.value)}>
+          <Select className="erp-field w-full sm:w-52" aria-label="สถานะ" value={tab} onChange={(e) => showTab(e.target.value)}>
             {TABS.map((t) => <option key={t.key} value={t.key}>{`${t.label} (${loansOfTab(searched, t.key).length})`}</option>)}
           </Select>
-          <Select hideIcon className="erp-field w-full sm:w-36" aria-label="ประเภท" value={direction} onChange={(e) => pick((key) => setParam('dir', key))(e.target.value)}>
+          <Select className="erp-field w-full sm:w-44" aria-label="ประเภท" value={direction} onChange={(e) => pick((key) => setParam('dir', key))(e.target.value)}>
             {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
           </Select>
           <AccountingDateFilter bare compact value={dateFilter} onChange={pick(setDateFilter)} dateLabel="วันที่ยืม" />
@@ -246,6 +249,8 @@ export default function LoansPage() {
         </div>
         <Pagination className="px-3" currentPage={pageNow} totalItems={shown.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={pick(setPageSize)} />
       </div>}
+
+      <TaskHistory task="loan" records={history} loading={loading} error={error} onRetry={load} onOpen={(r) => openLoan(views.find((v) => v.loan_no === r.code)?.id)} />
 
       {open && !report && (
         <LoanDetailModal key={open.id} loan={open} startForm={startForm} canEdit={canEdit} onClose={() => setOpenId(null)} onEdit={(loan) => { setStartForm(null); openForm(loan.id) }} onPrint={(loan) => { setStartForm(null); setReport({ docNos: [loan.loan_no] }) }} onChanged={load} />

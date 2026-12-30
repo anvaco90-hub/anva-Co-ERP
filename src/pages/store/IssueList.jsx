@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase, fetchAll } from '../../lib/supabase'
+import { supabase } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import { useAuth } from '../../context/AuthContext'
@@ -9,13 +9,14 @@ import { baht } from '../../lib/projects'
 import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { localToday } from '../../lib/dates'
 import { fetchLoans, loanView } from '../../lib/stockLoans'
-import { HISTORY_SORTS, ISSUE_COLUMNS, adjustmentRecord, filterHistory, historyTotals, issueRecord, loanRecords, ofKind } from '../../lib/storeHistory'
+import { HISTORY_SORTS, adjustmentRecord, fetchAdjustments, fetchIssues, filterHistory, historyTotals, issueRecord, loanRecords, ofKind } from '../../lib/storeHistory'
 import IssueDetailModal from './IssueDetailModal'
 import HistoryTable from './HistoryTable'
+import { ChoiceCard, TASK_COLOR } from './StoreFormParts'
 import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
 import { toast } from '../../lib/toast'
 import { rpcErrorText } from '../../lib/rpcErrors'
-import { ArrowUpFromLine, Check, History, Printer, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowUpFromLine, Check, Handshake, History, PackageCheck, PackageMinus, Printer, RotateCcw, Search, X } from 'lucide-react'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import PageHeader from '../../components/common/PageHeader'
@@ -23,14 +24,14 @@ import Button from '../../components/common/Button'
 import Select from '../../components/common/Select'
 import StoreHistoryPrintModal from '../../components/reports/StoreHistoryPrintModal'
 
-const KINDS = [
-  { key: 'all', label: 'ทุกรายการ' },
-  { key: 'pending', label: 'รออนุมัติเบิก' },
-  { key: 'issue', label: 'เบิกของ' },
-  { key: 'return', label: 'คืนของ' },
-  { key: 'adjust', label: 'ตัดชำรุด / ปรับยอด' },
-  { key: 'loan', label: 'ยืม-คืน' },
+// ปุ่มเลือกงานด้านบน สีและไอคอนเดียวกับหน้าทำรายการ · sub = ตัวเลือกย่อยของงานนั้น (key แรก = ทั้งงาน)
+const TASKS = [
+  { key: 'all', label: 'ทั้งหมด', icon: History, color: '', sub: [] },
+  { key: 'issue', label: 'เบิกของ', icon: PackageMinus, color: TASK_COLOR.issue, sub: [['issue', 'ทุกใบเบิก'], ['pending', 'รออนุมัติ']] },
+  { key: 'loan', label: 'ยืม-คืน', icon: Handshake, color: TASK_COLOR.loan, sub: [] },
+  { key: 'back', label: 'คืนของ / ตัดชำรุด', icon: PackageCheck, color: TASK_COLOR.return, sub: [['back', 'คืนของและตัดชำรุด'], ['return', 'คืนของ'], ['adjust', 'ตัดชำรุด / ปรับยอด']] },
 ]
+const KINDS = TASKS.flatMap((t) => [t.key, ...t.sub.map(([key]) => key)])
 
 export default function IssueList() {
   const navigate = useNavigate()
@@ -50,7 +51,8 @@ export default function IssueList() {
   const [loadError, setLoadError] = useState('')
 
   // ประเภทอยู่ใน URL: ลิงก์จากหน้าอื่นเปิดมาตรงประเภท (?tab=pending)
-  const kind = KINDS.some((k) => k.key === searchParams.get('tab')) ? searchParams.get('tab') : 'all'
+  const kind = KINDS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'all'
+  const task = TASKS.find((t) => t.key === kind || t.sub.some(([key]) => key === kind))
   const setKind = (key) => setSearchParams((prev) => {
     const next = new URLSearchParams(prev)
     if (key === 'all') next.delete('tab')
@@ -75,54 +77,14 @@ export default function IssueList() {
       .select('id, project_code, project_name')
       .order('project_code')
 
-    // 2. Load Stock Issues (Latest first: created_at desc)
-    const issPromise = fetchAll(() => supabase
-      .from('stock_issues')
-      .select(ISSUE_COLUMNS)
-      .order('created_at', { ascending: false }))
-
-    // 3. Load Stock Adjustments & Returns (Latest first: created_at desc)
-    const adjPromise = fetchAll(() => supabase
-      .from('stock_adjustments')
-      .select(
-        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit), projects:source_project_id(id, project_code, project_name)'
-      )
-      .order('created_at', { ascending: false }))
-
-    const [pRes, issRes, adjRes, loanRes] = await Promise.all([pPromise, issPromise, adjPromise, fetchLoans()])
+    // 2. Load Stock Issues, Adjustments & Returns, Loans (Latest first: created_at desc)
+    const [pRes, issRes, adjRes, loanRes] = await Promise.all([pPromise, fetchIssues(), fetchAdjustments(), fetchLoans()])
 
     setProjects(pRes.data ?? [])
     setLoans(loanRes.data ?? [])
-    let failed = loadErrorOf(pRes, loanRes)
-
-    // Fallback for stock_issues if schema differs
-    if (issRes.error) {
-      console.warn('Stock issues primary query warning, fallback query:', issRes.error)
-      const fbIss = await fetchAll(() => supabase
-        .from('stock_issues')
-        .select(
-          'id, issue_no, issue_date, notes, created_at, projects(id, project_code, project_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code))'
-        )
-        .order('created_at', { ascending: false }))
-      setIssues(fbIss.data ?? [])
-      failed ||= loadErrorOf(fbIss)
-    } else {
-      setIssues(issRes.data ?? [])
-    }
-
-    if (adjRes.error) {
-      const fbAdj = await fetchAll(() => supabase
-        .from('stock_adjustments')
-        .select(
-          'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit)'
-        )
-        .order('created_at', { ascending: false }))
-      setAdjustments(fbAdj.data ?? [])
-      failed ||= loadErrorOf(fbAdj)
-    } else {
-      setAdjustments(adjRes.data ?? [])
-    }
-    setLoadError(failed)
+    setIssues(issRes.data ?? [])
+    setAdjustments(adjRes.data ?? [])
+    setLoadError(loadErrorOf(pRes, loanRes, issRes, adjRes))
     setLoading(false)
   }, [])
 
@@ -226,8 +188,8 @@ export default function IssueList() {
     <div className="w-full space-y-3 font-sans text-slate-900 dark:text-slate-100 pb-10">
       <PageHeader
         icon={History}
-        title="ประวัติเบิก-คืน"
-        subtitle="เบิก คืน ตัดชำรุด และยืม-คืน รวมในหน้าเดียว"
+        title="ศูนย์ประวัติ"
+        subtitle="รวมประวัติเบิก ยืม และคืนของสโตร์ กดเลือกงานที่ต้องการดู"
         actions={
           <>
             <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} disabled={loading || Boolean(loadError) || records.length === 0} onClick={() => setPrinting(true)}>พิมพ์</Button>
@@ -243,15 +205,25 @@ export default function IssueList() {
 
       <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {TASKS.map((t) => (
+          <div key={t.key} className={t.color}>
+            <ChoiceCard icon={t.icon} label={loading ? t.label : `${t.label} (${ofKind(records, t.key).length})`} selected={task === t} onSelect={() => setKind(t.key)} />
+          </div>
+        ))}
+      </div>
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 text-sm dark:border-slate-800">
           <div className="relative w-full sm:min-w-[200px] sm:max-w-xs sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input className="erp-field pl-9" aria-label="ค้นหา" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหาเลขที่ วัสดุ โครงการ ชื่อคนยืม" />
           </div>
-          <Select hideIcon className="erp-field w-full sm:w-52" aria-label="ประเภท" value={kind} onChange={(e) => setKind(e.target.value)}>
-            {KINDS.map((k) => <option key={k.key} value={k.key}>{`${k.label} (${ofKind(records, k.key).length})`}</option>)}
-          </Select>
+          {task.sub.length > 0 && (
+            <Select className="erp-field w-full sm:w-60" aria-label="ประเภท" value={kind} onChange={(e) => setKind(e.target.value)}>
+              {task.sub.map(([key, label]) => <option key={key} value={key}>{`${label} (${ofKind(records, key).length})`}</option>)}
+            </Select>
+          )}
           <AccountingDateFilter bare compact value={dateFilter} onChange={setDateFilter} dateLabel="วันที่" />
           <SearchableSelect
             className="sm:!w-56"
@@ -260,7 +232,7 @@ export default function IssueList() {
             placeholder="ทุกโครงการ"
             options={projects.map((p) => ({ value: p.id, badge: p.project_code, label: p.project_name || p.project_code, keywords: `${p.project_code} ${p.project_name || ''}` }))}
           />
-          <Select hideIcon className="erp-field w-full sm:w-48" aria-label="เรียงลำดับ" value={sort} onChange={(e) => setSort(e.target.value)}>
+          <Select sort className="erp-field w-full sm:w-60" aria-label="เรียงลำดับ" value={sort} onChange={(e) => setSort(e.target.value)}>
             {HISTORY_SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
           {hasFilters && (

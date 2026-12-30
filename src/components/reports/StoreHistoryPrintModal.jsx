@@ -22,7 +22,7 @@ const TD = 'px-2 py-2 align-top'
  */
 export default function StoreHistoryPrintModal({ records, kinds = KINDS.map(([k]) => k), initial = {}, onClose }) {
   const paper = useRef(null)
-  const [picked, setPicked] = useState(() => (initial.kind === 'pending' ? ['issue'] : kinds.includes(initial.kind) ? [initial.kind] : kinds))
+  const [picked, setPicked] = useState(() => (initial.kind === 'pending' ? ['issue'] : initial.kind === 'back' ? ['return', 'adjust'] : kinds.includes(initial.kind) ? [initial.kind] : kinds))
   const [status, setStatus] = useState(initial.kind === 'pending' ? 'waiting_approval' : '')
   const [place, setPlace] = useState('')
   const [date, setDate] = useState(() => initial.date || createDefaultAccountingDateFilter())
