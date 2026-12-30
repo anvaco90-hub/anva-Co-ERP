@@ -12,7 +12,7 @@ const qtyText = (n) => (Number(n) || 0).toLocaleString('th-TH', { maximumFractio
 /** Strip of small segments and "n/m". `states`: one of done | active | pending per segment. `label` is read aloud. */
 export function SegmentBar({ states, text, label, className = '' }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`} title={label}>
+    <span className={`relative inline-flex items-center gap-1.5 whitespace-nowrap ${className}`} title={label}>
       <span className="flex gap-0.5" aria-hidden="true">
         {states.map((s, i) => <span key={i} className={`h-1.5 w-4 rounded-full ${SEGMENT[s] || SEGMENT.pending}`} />)}
       </span>

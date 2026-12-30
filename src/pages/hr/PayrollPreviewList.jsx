@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { Pencil, X } from 'lucide-react'
 import CurrencyInput from '../../components/CurrencyInput'
 import Button from '../../components/common/Button'
 import Modal from '../../components/common/Modal'
 import { baht } from '../../lib/projects'
+import { rowClick } from '../../lib/rowClick'
 import { round2 } from '../../lib/tax'
 import { formatThaiDate } from '../../lib/accounting'
 
@@ -150,8 +150,7 @@ function EditPayModal({ line, x, set, reset, paySalary, payOt, onClose }) {
 }
 
 /** ขั้นที่ 3 ของรอบจ่าย: ตารางสรุปคนละ 1 แถว อ่านอย่างเดียว แก้ยอดในหน้าต่างของแต่ละคน */
-export default function PayrollPreviewList({ rows, extras, setExtras, payMode, total }) {
-  const [editId, setEditId] = useState(null)
+export default function PayrollPreviewList({ rows, extras, setExtras, payMode, total, editId, setEditId }) {
   const paySalary = payMode !== 'ot'
   const payOt = payMode !== 'salary'
 
@@ -183,7 +182,7 @@ export default function PayrollPreviewList({ rows, extras, setExtras, payMode, t
         </thead>
         <tbody className="divide-y divide-slate-200">
           {lines.map((l) => (
-            <tr key={l.r.emp.id} className="hover:bg-slate-50">
+            <tr key={l.r.emp.id} {...rowClick(() => setEditId(l.r.emp.id))} className="cursor-pointer hover:bg-slate-50" title="คลิกเพื่อแก้ยอด">
               <td className="px-3 py-2.5">
                 <div className="font-semibold text-slate-900">{l.r.emp.full_name}</div>
                 {paySalary && l.r.daily && (

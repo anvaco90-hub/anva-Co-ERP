@@ -117,6 +117,7 @@ import {
   Trash2,
   KeyRound,
   Gift,
+  Pencil,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import { localToday } from '../../lib/dates'
@@ -178,6 +179,7 @@ export default function HRDashboard() {
   const [leaveStatusFilter, setLeaveStatusFilter] = useState('ALL')
   const [leaveTypeFilter, setLeaveTypeFilter] = useState('ALL')
   const [payrollSearch, setPayrollSearch] = useState('')
+  const [payrollTypeFilter, setPayrollTypeFilter] = useState('ALL')
   const [assetCatFilter, setAssetCatFilter] = useState('ALL')
   const [assetSearch, setAssetSearch] = useState('')
   const [pageSize, setPageSize] = useState(10)
@@ -188,6 +190,7 @@ export default function HRDashboard() {
 
   // Modals
   const [editingEmp, setEditingEmp] = useState(null) // null | {} (new) | emp row
+  const [empModalTab, setEmpModalTab] = useState('info') // แท็บแรกที่หน้าต่างพนักงานเปิด
   const [editingAsset, setEditingAsset] = useState(null) // null | {} (new) | asset row
   const [selectedLeave, setSelectedLeave] = useState(null)
   const [selectedAttendance, setSelectedAttendance] = useState(null)
@@ -230,6 +233,7 @@ export default function HRDashboard() {
   })
   // Per-employee bonus & commission overrides: { [empId]: { diligenceBonus: number, commission: number } }
   const [empExtras, setEmpExtras] = useState({})
+  const [payEditId, setPayEditId] = useState(null) // พนักงานที่เปิดหน้าต่างแก้ยอดอยู่
   const [payrollSubTab, setPayrollSubTab] = useState('run') // 'run' | 'history'
   const [payrollSaving, setPayrollSaving] = useState(false)
   const [payrollError, setPayrollError] = useState('')
@@ -380,11 +384,12 @@ export default function HRDashboard() {
   const filteredPayrollHistory = useMemo(() => {
     const q = payrollSearch.trim().toLowerCase()
     return payrollHistory.filter((p) => {
+      if (payrollTypeFilter !== 'ALL' && (p.pay_type || 'salary') !== payrollTypeFilter) return false
       if (!matchesAccountingDateFilter(p.pay_date, dateFilter)) return false
       if (!q) return true
       return [p.run_code, p.emp_name, p.pay_date, p.department].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
     })
-  }, [payrollHistory, payrollSearch, dateFilter])
+  }, [payrollHistory, payrollSearch, payrollTypeFilter, dateFilter])
 
   const lastRunSlips = useMemo(() => (lastRun ? runPayslips(payrollHistory, lastRun) : []), [payrollHistory, lastRun])
 
@@ -792,6 +797,12 @@ export default function HRDashboard() {
     }))
   }
 
+  // คลิกชื่อ = เลือกเข้ารอบ (ถ้ายังไม่เลือก) แล้วเปิดช่องกรอกยอดทันที
+  function editEmpPay(id) {
+    if (!payrollForm.selectedEmpIds.includes(id)) toggleEmp(id)
+    setPayEditId(id)
+  }
+
   function selectAllEmps() {
     setPayrollForm((f) => ({
       ...f,
@@ -1135,7 +1146,7 @@ export default function HRDashboard() {
                   <th className="px-3 py-2">เบอร์ติดต่อ</th>
                   <th className="px-3 py-2 text-right">ค่าจ้าง</th>
                   <th className="px-3 py-2 text-center">สถานะ</th>
-                  <th className="px-3 py-2 text-center">เอกสาร / รายละเอียด</th>
+                  <th className="px-3 py-2 text-center">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1162,7 +1173,7 @@ export default function HRDashboard() {
                   paginate(filteredEmployees, 'employees').map((emp) => (
                   <tr
                     key={emp.id}
-                    {...rowClick(() => setEditingEmp(emp))}
+                    {...rowClick(() => { setEmpModalTab('info'); setEditingEmp(emp) })}
                     className={`hover:bg-slate-50 cursor-pointer transition ${emp.status === 'inactive' ? 'opacity-60 bg-slate-50/50' : ''}`}
                     title="คลิกเพื่อดูข้อมูลพนักงานและเอกสาร"
                   >
@@ -1203,12 +1214,13 @@ export default function HRDashboard() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
+                            setEmpModalTab('salary')
                             setEditingEmp(emp)
                           }}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-sky-600 px-2.5 py-1 font-semibold text-sky-700 cursor-pointer"
                         >
-                          <FileText className="h-3.5 w-3.5" />
-                          <span>ประวัติ &amp; เอกสาร</span>
+                          <Receipt className="h-3.5 w-3.5" />
+                          <span>ประวัติการจ่าย</span>
                         </button>
                         {canEdit && (
                           <button
@@ -1669,15 +1681,19 @@ export default function HRDashboard() {
                     {selectedEmployees.length === payrollEmployees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทุกคน'}
                   </button>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                <p className="text-xs text-slate-500">คลิกชื่อเพื่อกรอกยอดของคนนั้นได้ทันที ติ๊กช่องหน้าชื่อเพื่อเลือกหรือเอาออกจากรอบ</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                   {payrollEmployees.map((e) => {
                     const checked = payrollForm.selectedEmpIds.includes(e.id)
                     return (
-                      <label key={e.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 cursor-pointer transition ${checked ? 'border-sky-600 bg-sky-50 ring-1 ring-sky-600/30' : 'border-slate-200 hover:bg-slate-50'}`}>
-                        <input type="checkbox" checked={checked} onChange={() => toggleEmp(e.id)} />
-                        <span className="min-w-0 flex-1 font-semibold text-slate-900 truncate" title={e.full_name}>{e.full_name}</span>
-                        <span className="text-xs text-slate-500 tabular-nums">{baht(e.salary)}{isDailyWage(e) && ' /วัน'}</span>
-                      </label>
+                      <div key={e.id} className={`flex items-center gap-2 rounded-lg border px-2.5 transition ${checked ? 'border-sky-600 bg-sky-50 ring-1 ring-sky-600/30' : 'border-slate-200 hover:bg-slate-50'}`}>
+                        <input type="checkbox" className="cursor-pointer" aria-label={`จ่ายให้ ${e.full_name}`} checked={checked} onChange={() => toggleEmp(e.id)} />
+                        <button type="button" onClick={() => editEmpPay(e.id)} title={`กรอก / แก้ยอดของ ${e.full_name}`} className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left cursor-pointer">
+                          <span className="min-w-0 flex-1 font-semibold text-slate-900 truncate">{e.full_name}</span>
+                          <span className="text-xs text-slate-500 tabular-nums">{baht(e.salary)}{isDailyWage(e) && ' /วัน'}</span>
+                          <Pencil className="h-3.5 w-3.5 shrink-0 text-sky-700" />
+                        </button>
+                      </div>
                     )
                   })}
                 </div>
@@ -1716,7 +1732,7 @@ export default function HRDashboard() {
                 {payrollPreviewRows.length === 0 ? (
                   <div className="p-4 text-center text-slate-400">กรุณาติ๊กเลือกพนักงานในขั้นที่ 2 เพื่อดูรายละเอียดการคำนวณ</div>
                 ) : (
-                  <PayrollPreviewList rows={payrollPreviewRows} extras={empExtras} setExtras={setEmpExtras} payMode={payrollForm.payMode} total={previewTotal} />
+                  <PayrollPreviewList rows={payrollPreviewRows} extras={empExtras} setExtras={setEmpExtras} payMode={payrollForm.payMode} total={previewTotal} editId={payEditId} setEditId={setPayEditId} />
                 )}
                 {payrollDuplicateCheck.hasDuplicates && (
                   <div className="mx-4 mb-3 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-700 flex items-center gap-2">
@@ -1746,6 +1762,12 @@ export default function HRDashboard() {
                     className={SEARCH_INPUT}
                   />
                 </div>
+                <StatusTabs
+                  ariaLabel="กรองตามประเภทการจ่าย"
+                  value={payrollTypeFilter}
+                  onChange={(v) => { setPayrollTypeFilter(v); setPage('payroll', 1) }}
+                  items={[{ key: 'ALL', label: 'ทุกประเภท' }, ...Object.entries(PAY_TYPE_LABEL).map(([key, label]) => ({ key, label }))]}
+                />
                 <AccountingDateFilter
                   value={dateFilter}
                   onChange={(f) => { setDateFilter(f); setPage('payroll', 1) }}
@@ -2122,6 +2144,11 @@ export default function HRDashboard() {
           departmentsList={departmentsList}
           leaves={leaves}
           assets={assets}
+          attendance={attendance}
+          payrollHistory={payrollHistory}
+          payrollReady={payrollHistoryReady}
+          initialTab={empModalTab}
+          onOpenPayslip={setPayslipEntry}
           canEdit={canEdit}
           wageReady={wageReady}
           onClose={() => setEditingEmp(null)}

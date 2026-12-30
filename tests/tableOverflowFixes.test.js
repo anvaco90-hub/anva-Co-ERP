@@ -34,3 +34,16 @@ test('ListToolbar checkbox has an explicit accent-color', () => {
   const src = readFileSync(new URL('../src/components/common/ListToolbar.jsx', import.meta.url), 'utf8')
   assert.match(src, /accent-\[var\(--primary\)\]/)
 })
+
+// sr-only text is absolutely positioned: without a positioned parent it escapes the
+// table's scroll box and widens the whole page (loans page: 925px on a 600px screen)
+test('SegmentBar keeps its screen-reader text inside the table scroll box', () => {
+  const src = readFileSync(new URL('../src/components/common/StatusProgress.jsx', import.meta.url), 'utf8')
+  assert.match(src, /<span className=\{`relative inline-flex [^`]*`\} title=\{label\}>/)
+})
+
+// counts load after the page opens and widen the tabs, which pushed the active tab off a narrow screen
+test('ModuleTabsBar looks for the active tab again when a count loads', () => {
+  const src = readFileSync(new URL('../src/components/common/ModuleTabsBar.jsx', import.meta.url), 'utf8')
+  assert.match(src, /\[pathname, search, activeKey, badgeKey\]/)
+})

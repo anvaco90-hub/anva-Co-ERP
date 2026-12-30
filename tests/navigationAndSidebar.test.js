@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { NAV_ITEMS, navItemsFor } from '../src/lib/roles.js'
+import { NAV_ITEMS, STORE_ACTIONS, navItemsFor, storeActionsFor } from '../src/lib/roles.js'
 import {
   getLocationBreadcrumb,
   getNavSection,
@@ -72,7 +72,7 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
   it('returns clean typo-free breadcrumbs with accurate parent modules', () => {
     const issuesCrumb = getLocationBreadcrumb('/store/issues', '')
     assert.doesNotMatch(issuesCrumb.feature, /พัปลด/)
-    assert.match(issuesCrumb.feature, /พัสดุ/)
+    assert.equal(issuesCrumb.feature, 'ประวัติเบิก-คืน')
 
     const purchasingCrumb = getLocationBreadcrumb('/purchasing', '')
     assert.doesNotMatch(purchasingCrumb.feature, /\s{2,}/)
@@ -218,12 +218,15 @@ describe('Sidebar, tabs and breadcrumb agree on every menu page', () => {
       }
     }
   })
-  it('store pages are listed in the sidebar; issuing and adjusting only for roles that may do it', () => {
-    const pages = (role) => navItemsFor(role).find((i) => i.path === '/store').children.map((c) => c.path.replace('/store', '') || '/')
-    const everyone = ['/', '/items', '/receipts', '/loans', '/issues']
-    assert.deepEqual(pages('accounting'), everyone)
-    assert.deepEqual(pages('purchasing'), ['/', '/items', '/receipts', '/issue/new', '/loans', '/issues'])
-    for (const role of ['store', 'admin']) assert.equal(pages(role).length, 7)
+  it('every role sees the same five store pages; issuing and adjusting are cards only for roles that may do it', () => {
+    const cards = (role) => storeActionsFor(role).map((a) => a.path.replace('/store', ''))
+    for (const role of ['accounting', 'purchasing', 'store', 'admin']) {
+      const pages = navItemsFor(role).find((i) => i.path === '/store').children.map((c) => c.label)
+      assert.deepEqual(pages, ['ทำรายการ', 'คลังพัสดุ', 'รับของเข้า', 'ประวัติเบิก-คืน', 'ทะเบียนวัสดุ'])
+    }
+    assert.deepEqual(cards('accounting'), ['/loans'])
+    assert.deepEqual(cards('purchasing'), ['/issue/new', '/loans'])
+    for (const role of ['store', 'admin']) assert.deepEqual(cards(role), ['/issue/new', '/adjust', '/loans'])
   })
   it('detail pages keep the module of their menu page', () => {
     for (const [url, section] of [['/accounting/expenses/e1', '/expenses'], ['/accounting/expenses/new', '/expenses'], ['/purchasing/po/p1', '/purchasing'], ['/boq/b1', '/quotations'], ['/sales/billing/b1', '/quotations']]) {
@@ -232,8 +235,15 @@ describe('Sidebar, tabs and breadcrumb agree on every menu page', () => {
       assert.equal(getLocationBreadcrumb(url, '').module, item.label, url)
     }
   })
+  it('a page behind a store card selects only ทำรายการ and keeps its own name', () => {
+    const { children } = NAV_ITEMS.find((i) => i.path === '/store')
+    for (const a of STORE_ACTIONS) {
+      assert.deepEqual(children.filter((c) => isNavChildActive(c.path, a.path, '')).map((c) => c.path), ['/store/actions'])
+      assert.deepEqual(getLocationBreadcrumb(a.path, ''), { module: 'สโตร์', feature: a.label, modulePath: '/store' })
+    }
+  })
   it('every menu page has an icon', () => {
     const src = fs.readFileSync(new URL('../src/components/common/moduleTabs.js', import.meta.url), 'utf8')
-    for (const c of NAV_ITEMS.flatMap((i) => i.children || [])) assert.ok(src.includes(`'${c.path}':`), c.path)
+    for (const c of [...NAV_ITEMS.flatMap((i) => i.children || []), ...STORE_ACTIONS]) assert.ok(src.includes(`'${c.path}':`), c.path)
   })
 })

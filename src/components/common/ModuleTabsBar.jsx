@@ -25,6 +25,8 @@ export default function ModuleTabsBar({
 }) {
   const navRef = useRef(null)
   const { pathname, search } = useLocation()
+  // ตัวนับโหลดเสร็จทีหลังแล้วแท็บกว้างขึ้น ต้องเลื่อนหาแท็บที่เปิดอยู่อีกรอบ
+  const badgeKey = items.map((item) => item.badge || 0).join()
 
   // จอแคบ: เลื่อนเฉพาะแถบแท็บไปหาแท็บที่เปิดอยู่ (scrollIntoView จะเลื่อนทั้งหน้าไปด้วย)
   useEffect(() => {
@@ -38,7 +40,7 @@ export default function ModuleTabsBar({
       tabLeft: tab.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft,
       tabWidth: tab.offsetWidth,
     })
-  }, [pathname, search, activeKey])
+  }, [pathname, search, activeKey, badgeKey])
 
   const itemCls = (isAct) =>
     `group relative my-1.5 flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-sm ring-1 ring-inset transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--mod)] ${

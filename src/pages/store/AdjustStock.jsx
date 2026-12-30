@@ -17,34 +17,48 @@ import AdjustmentDetailModal from './AdjustmentDetailModal'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableSelect from '../../components/SearchableSelect'
-import TableSortFilter from '../../components/TableSortFilter'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
-import StatusTabs from '../../components/common/StatusTabs'
+import Select from '../../components/common/Select'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import StoreHistoryPrintModal from '../../components/reports/StoreHistoryPrintModal'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
+import { localYmd } from '../../lib/dates'
+import { adjustmentRecord } from '../../lib/storeHistory'
 import TableState from '../../components/common/TableState'
 import ColumnVisibilityMenu from '../../components/common/ColumnVisibilityMenu'
 import { toast } from '../../lib/toast'
+import { BackToActions, ChoiceCard, FORM_FOOTER, FORM_LABEL, FormStep, ReasonStep, TASK_COLOR } from './StoreFormParts'
 import {
+  PackageCheck,
+  Printer,
+  ChevronDown,
+  ChevronUp,
   RotateCcw,
   CheckCircle2,
   AlertCircle,
   TrendingDown,
   TrendingUp,
-  Boxes,
   ArrowUpFromLine,
   Building2,
-  FileSpreadsheet,
+  FolderGit2,
+  MapPin,
   Clock,
-  ArrowUpDown,
   List,
   Grid,
-  Calendar,
   Briefcase,
-  MapPin,
   Search,
-  X,
   Filter,
-  Tag,
+  PackageOpen,
+  Wrench,
+  Undo2,
+  Replace,
+  ClipboardCheck,
+  PackageX,
+  SearchX,
+  Trash2,
+  CloudLightning,
+  Ellipsis,
 } from 'lucide-react'
 
 const THAI_MONTHS = [
@@ -53,51 +67,53 @@ const THAI_MONTHS = [
 ]
 
 const ADJUST_SORT_OPTIONS = [
-  { value: 'latest', label: ' วันที่ (ล่าสุด  เก่าสุด)' },
-  { value: 'oldest', label: ' วันที่ (เก่าสุด  ล่าสุด)' },
-  { value: 'adj_desc', label: 'เลขที่เอกสาร (มาก  น้อย)' },
-  { value: 'adj_asc', label: 'เลขที่เอกสาร (น้อย  มาก)' },
-  { value: 'qty_desc', label: 'จำนวนปรับยอด (มาก  น้อย)' },
-  { value: 'qty_asc', label: 'จำนวนปรับยอด (น้อย  มาก)' },
-  { value: 'amount_desc', label: 'มูลค่าเงิน (มาก  น้อย)' },
-  { value: 'amount_asc', label: 'มูลค่าเงิน (น้อย  มาก)' },
+  { value: 'latest', label: 'วันที่ (ล่าสุด ไป เก่าสุด)' },
+  { value: 'oldest', label: 'วันที่ (เก่าสุด ไป ล่าสุด)' },
+  { value: 'adj_desc', label: 'เลขที่เอกสาร (มาก ไป น้อย)' },
+  { value: 'adj_asc', label: 'เลขที่เอกสาร (น้อย ไป มาก)' },
+  { value: 'qty_desc', label: 'จำนวนปรับยอด (มาก ไป น้อย)' },
+  { value: 'qty_asc', label: 'จำนวนปรับยอด (น้อย ไป มาก)' },
+  { value: 'amount_desc', label: 'มูลค่าเงิน (มาก ไป น้อย)' },
+  { value: 'amount_asc', label: 'มูลค่าเงิน (น้อย ไป มาก)' },
 ]
 
 const TARGET_OPTIONS = [
   {
     id: 'project',
-    label: 'โครงการ (Project)',
-    desc: 'ของเหลือคืนจากโครงการ หรือ ชำรุดจากไซต์งาน',
+    label: 'โครงการ',
+    icon: FolderGit2,
   },
   {
     id: 'office',
-    label: 'ออฟฟิศ (Office)',
-    desc: 'ของเหลือคืนจากสำนักงาน หรือ ชำรุดในออฟฟิศ',
+    label: 'ออฟฟิศ',
+    icon: Building2,
   },
   {
     id: 'site',
-    label: 'หน้างาน (Site)',
-    desc: 'ของเหลือคืนจากหน้างาน หรือ ชำรุดหน้างาน O&M',
+    label: 'หน้างาน',
+    icon: MapPin,
   },
 ]
 
+const FIELD = 'erp-field !h-[38px] !rounded-xl' // ช่องกรองประวัติ สูงเท่าช่องค้นหาโครงการ
+
 const RETURN_REASONS = [
-  { id: 'ของเหลือใช้จากโครงการ (ปิดงาน)', label: 'ของเหลือจากโครงการ', icon: '' },
-  { id: 'ส่งคืนเครื่องมือ / อุปกรณ์ใช้งาน', label: 'ส่งคืนเครื่องมือ/อุปกรณ์', icon: '' },
-  { id: 'เบิกเกิน / หน้างานยกเลิกงาน', label: 'เบิกเกิน/ยกเลิกงาน', icon: '' },
-  { id: 'เปลี่ยนสเปก / นำมาเปลี่ยนรุ่น', label: 'เปลี่ยนสเปก/เปลี่ยนรุ่น', icon: '' },
-  { id: 'ตรวจนับสต็อกพบของเกิน', label: 'ตรวจนับสต็อกพบของเกิน', icon: '' },
-  { id: 'คืนของชำรุดรอเคลม / รอซ่อม', label: 'ชำรุดรอเคลม/ซ่อม', icon: '' },
-  { id: 'อื่น ๆ', label: 'อื่น ๆ', icon: '' },
+  { id: 'ของเหลือใช้จากโครงการ (ปิดงาน)', label: 'ของเหลือจากโครงการ', icon: PackageOpen },
+  { id: 'ส่งคืนเครื่องมือ / อุปกรณ์ใช้งาน', label: 'ส่งคืนเครื่องมือ/อุปกรณ์', icon: Wrench },
+  { id: 'เบิกเกิน / หน้างานยกเลิกงาน', label: 'เบิกเกิน/ยกเลิกงาน', icon: Undo2 },
+  { id: 'เปลี่ยนสเปก / นำมาเปลี่ยนรุ่น', label: 'เปลี่ยนสเปก/เปลี่ยนรุ่น', icon: Replace },
+  { id: 'ตรวจนับสต็อกพบของเกิน', label: 'ตรวจนับสต็อกพบของเกิน', icon: ClipboardCheck },
+  { id: 'คืนของชำรุดรอเคลม / รอซ่อม', label: 'ชำรุดรอเคลม/ซ่อม', icon: PackageX },
+  { id: 'อื่น ๆ', label: 'อื่น ๆ', icon: Ellipsis },
 ]
 
 const REDUCE_REASONS = [
-  { id: 'สินค้าชำรุด/เสื่อมสภาพ', label: 'สินค้าชำรุด/เสื่อมสภาพ', icon: '' },
-  { id: 'สินค้าสูญหาย', label: 'สินค้าสูญหาย', icon: '' },
-  { id: 'ทำลายสินค้า', label: 'ทำลายสินค้า', icon: '' },
-  { id: 'ตรวจนับสต็อกแล้วยอดขาด', label: 'ตรวจนับสต็อกยอดขาด', icon: '' },
-  { id: 'ภัยพิบัติ / เสื่อมสภาพ', label: 'ภัยพิบัติ/เสื่อมสภาพ', icon: '' },
-  { id: 'อื่น ๆ', label: 'อื่น ๆ', icon: '' },
+  { id: 'สินค้าชำรุด/เสื่อมสภาพ', label: 'สินค้าชำรุด/เสื่อมสภาพ', icon: PackageX },
+  { id: 'สินค้าสูญหาย', label: 'สินค้าสูญหาย', icon: SearchX },
+  { id: 'ทำลายสินค้า', label: 'ทำลายสินค้า', icon: Trash2 },
+  { id: 'ตรวจนับสต็อกแล้วยอดขาด', label: 'ตรวจนับสต็อกยอดขาด', icon: ClipboardCheck },
+  { id: 'ภัยพิบัติ / เสื่อมสภาพ', label: 'ภัยพิบัติ/เสื่อมสภาพ', icon: CloudLightning },
+  { id: 'อื่น ๆ', label: 'อื่น ๆ', icon: Ellipsis },
 ]
 
 function parseAdjustReason(rawReason = '') {
@@ -149,6 +165,8 @@ export default function AdjustStock() {
   const [errors, setErrors] = useState({})
   const [histLoading, setHistLoading] = useState(true)
 
+  const [showHist, setShowHist] = useState(false)
+
   // ตัวกรองประวัติ
   const [histSearch, setHistSearch] = useState('')
   const [histCols, setHistCols] = useState([
@@ -168,9 +186,8 @@ export default function AdjustStock() {
   const [histSort, setHistSort] = useState('latest')
   const [viewMode, setViewMode] = useState('table') // 'table' | 'cards'
   const [selectedProjectId, setSelectedProjectId] = useState('all')
-  const [periodPreset, setPeriodPreset] = useState('all') // 'all' | 'today' | '7days' | '30days' | 'thisMonth' | 'thisYear' | 'custom'
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [dateFilter, setDateFilter] = useState(createDefaultAccountingDateFilter)
+  const [printing, setPrinting] = useState(false)
 
   const loadHistory = useCallback(async () => {
     setHistLoading(true)
@@ -290,6 +307,7 @@ export default function AdjustStock() {
   const selectedProj = projects.find((p) => p.id === origin)
 
   // คำนวณยอดรวมใหม่ (จำนวนเต็ม int)
+  const isReturn = activeTab === 'return_stock'
   let calculatedTotal = currentStoreQty
   if (activeTab === 'return_stock') {
     calculatedTotal = currentStoreQty + toIntQty(returnedQty || 0)
@@ -392,10 +410,6 @@ export default function AdjustStock() {
 
   // Filter & Sort History
   const filteredHistory = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const nowTime = today.getTime()
-
     const q = histSearch.trim().toLowerCase()
 
     const filtered = history.filter((h) => {
@@ -409,37 +423,8 @@ export default function AdjustStock() {
         if (pId !== selectedProjectId) return false
       }
 
-      // กรองตามช่วงเวลา Presets & กำหนดเอง
-      if (h.created_at) {
-        const recDate = new Date(h.created_at)
-        const dateStr = h.created_at.slice(0, 10)
-
-        if (periodPreset === 'today') {
-          const d = new Date(h.created_at)
-          d.setHours(0, 0, 0, 0)
-          if (d.getTime() !== nowTime) return false
-        } else if (periodPreset === '7days') {
-          const d = new Date(h.created_at)
-          d.setHours(0, 0, 0, 0)
-          const diffDays = (nowTime - d.getTime()) / (1000 * 60 * 60 * 24)
-          if (diffDays < 0 || diffDays > 7) return false
-        } else if (periodPreset === '30days') {
-          const d = new Date(h.created_at)
-          d.setHours(0, 0, 0, 0)
-          const diffDays = (nowTime - d.getTime()) / (1000 * 60 * 60 * 24)
-          if (diffDays < 0 || diffDays > 30) return false
-        } else if (periodPreset === 'thisMonth') {
-          const d = new Date(h.created_at)
-          if (d.getMonth() !== today.getMonth() || d.getFullYear() !== today.getFullYear()) return false
-        } else if (periodPreset === 'thisYear') {
-          const d = new Date(h.created_at)
-          if (d.getFullYear() !== today.getFullYear()) return false
-        }
-
-        // Custom Date Range
-        if (startDate && dateStr < startDate) return false
-        if (endDate && dateStr > endDate) return false
-      }
+      // กรองตามวันที่ไทยที่แถวแสดง (created_at เป็น UTC)
+      if (h.created_at && !matchesAccountingDateFilter(localYmd(new Date(h.created_at)), dateFilter)) return false
 
       if (q) {
         const proj = projectMap.get(h.source_project_id) || h.projects
@@ -490,7 +475,7 @@ export default function AdjustStock() {
       }
       return timeB - timeA
     })
-  }, [history, histKind, selectedProjectId, periodPreset, startDate, endDate, histSearch, histSort, projectMap])
+  }, [history, histKind, selectedProjectId, dateFilter, histSearch, histSort, projectMap])
   // a filter change can leave the page past the end
   const histPageNow = Math.min(histPage, Math.max(1, Math.ceil(filteredHistory.length / histPageSize)))
   const pagedHistory = filteredHistory.slice((histPageNow - 1) * histPageSize, histPageNow * histPageSize)
@@ -529,118 +514,72 @@ export default function AdjustStock() {
     }
   }, [filteredHistory])
 
+  const returnCount = history.filter((h) => Number(h.qty_after) > Number(h.qty_before)).length
   const hasActiveFilters = Boolean(
     histSearch.trim() ||
     selectedProjectId !== 'all' ||
-    periodPreset !== 'all' ||
-    startDate ||
-    endDate ||
+    dateFilter.mode !== 'all' ||
     histKind !== 'all'
   )
 
   const clearAllFilters = () => {
     setHistSearch('')
     setSelectedProjectId('all')
-    setPeriodPreset('all')
-    setStartDate('')
-    setEndDate('')
+    setDateFilter(createDefaultAccountingDateFilter())
     setHistKind('all')
   }
 
   return (
-    <div className="w-full space-y-3 pb-10 font-sans text-slate-900 dark:text-slate-100">
+    <div className={`w-full space-y-3 pb-10 font-sans text-slate-900 dark:text-slate-100 ${isReturn ? TASK_COLOR.return : TASK_COLOR.damage}`}>
       <PageHeader
-        icon={RotateCcw}
+        icon={PackageCheck}
         title="คืนของ / ตัดชำรุด"
-        subtitle="รับของเหลือจากโครงการ/หน้างานกลับเข้าสโตร์ หรือบันทึกตัดชำรุด/สูญหาย"
+        subtitle={isReturn ? 'รับของที่เบิกไปแล้วเหลือกลับเข้าสโตร์ สต็อกเพิ่มทันทีที่บันทึก' : 'ตัดของชำรุดหรือสูญหายออก สต็อกลดทันทีที่บันทึก'}
         actions={
-          <Button as={Link} to="/store/issue/new" size="sm" variant="secondary" icon={<ArrowUpFromLine className="h-4 w-4" />}>เบิกของ</Button>
+          <>
+            <BackToActions />
+            <Button as={Link} to="/store/issue/new" size="sm" variant="secondary" icon={<ArrowUpFromLine className="h-4 w-4" />}>เบิกของ</Button>
+          </>
         }
       />
 
       <LoadError error={loadError} onRetry={() => { loadHistory(); loadItems() }} loading={histLoading} />
 
-      {/* 2. Main Action Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-3">
-
-        {/* เลือกแท็บการทำงาน: 1. คืนของเหลือ | 2. ตัดชำรุด/ปรับยอด */}
-        <div className="flex items-center gap-2 max-w-md">
-          <button
-            type="button"
-            onClick={() => handleTabChange('return_stock')}
-            className={`flex-1 rounded-lg h-9 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
-                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-md font-semibold ring-2 ring-emerald-500/20'
-                : 'border-emerald-300/80 dark:border-emerald-800/80 bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
-              }`}
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>คืนของเหลือ (บวกเข้าสโตร์)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange('reduce_stock')}
-            className={`flex-1 rounded-lg h-9 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
-                ? 'bg-rose-600 text-white border-rose-700 shadow-md font-semibold ring-2 ring-rose-500/20'
-                : 'border-rose-300/80 dark:border-rose-800/80 bg-white dark:bg-slate-800 text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-slate-700'
-              }`}
-          >
-            <TrendingDown className="h-4 w-4" />
-            <span>ตัดชำรุด / ปรับลดสต็อก</span>
-          </button>
+      {/* เลือกแท็บการทำงาน: 1. คืนของเหลือ | 2. ตัดชำรุด/ปรับยอด */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className={TASK_COLOR.return}>
+          <ChoiceCard icon={RotateCcw} label="คืนของเหลือ (บวกเข้าสโตร์)" selected={isReturn} onSelect={() => handleTabChange('return_stock')} />
         </div>
+        <div className={TASK_COLOR.damage}>
+          <ChoiceCard icon={TrendingDown} label="ตัดชำรุด / ปรับลดสต็อก" selected={!isReturn} onSelect={() => handleTabChange('reduce_stock')} />
+        </div>
+      </div>
 
-        {/* ฟอร์มกรอกข้อมูล */}
-        <div className="space-y-3 text-sm">
-
-          {/* ส่วนที่ 1: เลือกแหล่งที่มา (โครงการ / ออฟฟิศ / หน้างาน) */}
-          <div className="space-y-3">
-            <span className="text-sm sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Building2 className="h-4 w-4 text-slate-700 dark:text-slate-400" />
-              <span>
-                1. {activeTab === 'return_stock' ? 'เลือกต้นทางที่ส่งของคืนมา *' : 'เลือกสถานที่ที่วัสดุชำรุด/สูญหาย *'}
-              </span>
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="space-y-3">
+          <FormStep no={1} title={isReturn ? 'เลือกต้นทางที่ส่งของคืนมา' : 'เลือกสถานที่ที่วัสดุชำรุด/สูญหาย'}>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {TARGET_OPTIONS.map((opt) => {
-                const isSelected = targetType === opt.id
                 return (
-                  <button
+                  <ChoiceCard
                     key={opt.id}
-                    type="button"
-                    onClick={() => {
+                    icon={opt.icon}
+                    label={opt.label}
+                    selected={targetType === opt.id}
+                    onSelect={() => {
                       setTargetType(opt.id)
                       if (activeTab === 'return_stock') setSelectedReason(reasonForTarget(RETURN_REASON_BY_TARGET, targetType, opt.id, selectedReason))
                       if (errors.origin) setErrors((prev) => ({ ...prev, origin: '' }))
                       if (errors.targetLocation) setErrors((prev) => ({ ...prev, targetLocation: '' }))
                     }}
-                    className={`rounded-xl p-3 text-left transition border cursor-pointer ${isSelected
-                        ? activeTab === 'return_stock'
-                          ? 'border-[var(--primary)] dark:border-emerald-500 bg-[var(--primary)] dark:bg-emerald-950 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-500/30'
-                          : 'border-rose-700 dark:border-rose-500 bg-rose-900 dark:bg-rose-950 text-white shadow-sm ring-2 ring-rose-300 dark:ring-rose-500/30'
-                        : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
-                  >
-                    <div className="text-sm font-black flex items-center justify-between">
-                      <span className={isSelected ? 'text-white dark:text-emerald-200' : ''}>{opt.label}</span>
-                      {isSelected && <CheckCircle2 className="h-4 w-4 text-hivis dark:text-amber-400" />}
-                    </div>
-                    <div
-                      className={`text-xs mt-1 line-clamp-2 ${isSelected ? 'text-slate-200 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                    >
-                      {opt.desc}
-                    </div>
-                  </button>
+                  />
                 )
               })}
             </div>
 
             {/* Dynamic Input Based on Target Type */}
             {targetType === 'project' ? (
-              <div className="pt-2">
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <div>
+                <label className={FORM_LABEL}>
                   ค้นหาและเลือกโครงการ *
                 </label>
                 <SearchableProjectSelect
@@ -655,8 +594,8 @@ export default function AdjustStock() {
                 />
               </div>
             ) : targetType === 'office' ? (
-              <div className="pt-2">
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <div>
+                <label className={FORM_LABEL}>
                   ระบุแผนก / ส่วนงานในออฟฟิศ
                 </label>
                 <input
@@ -668,8 +607,8 @@ export default function AdjustStock() {
                 />
               </div>
             ) : (
-              <div className="pt-2">
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <div>
+                <label className={FORM_LABEL}>
                   ระบุชื่อหน้างาน / สถานที่ *
                 </label>
                 <input
@@ -689,54 +628,12 @@ export default function AdjustStock() {
                 <FieldError error={errors.targetLocation} />
               </div>
             )}
-          </div>
+          </FormStep>
 
-          {/* ส่วนที่ 2: เหตุผลในการทำรายการ (7 ปุ่มตรงตามตัวอย่าง) */}
-          <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex items-center justify-between">
-              <span className="text-sm sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                <FileSpreadsheet className="h-4 w-4 text-slate-700 dark:text-slate-400" />
-                <span>
-                  2. วัตถุประสงค์ / เหตุผลในการ{activeTab === 'return_stock' ? 'คืนของ' : 'ตัดชำรุด'} *
-                </span>
-              </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {activeTab === 'return_stock' ? 'ระบบเลือกให้ตามต้นทาง เปลี่ยนเองได้' : 'เลือกประเภทเหตุผลที่ตรงกับความเป็นจริง'}
-              </span>
-            </div>
+          <ReasonStep no={2} key={activeTab} title={isReturn ? 'เหตุผลในการคืนของ' : 'เหตุผลในการตัดชำรุด'} foldable={isReturn} options={isReturn ? RETURN_REASONS : REDUCE_REASONS} value={selectedReason} onChange={setSelectedReason} />
+        </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(activeTab === 'return_stock' ? RETURN_REASONS : REDUCE_REASONS).map((r) => {
-                const active = selectedReason === r.id
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setSelectedReason(r.id)}
-                    className={`rounded-xl px-3 py-2 text-sm font-semibold transition flex items-center gap-2 border cursor-pointer ${active
-                        ? activeTab === 'return_stock'
-                          ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                          : 'bg-rose-600 text-white border-rose-700'
-                        : 'bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                      }`}
-                  >
-                    <span className="text-base">{r.icon}</span>
-                    <span className="truncate">{r.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* ส่วนที่ 3: เลือกพัสดุและระบุจำนวน */}
-          <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <label className="block text-sm sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Boxes className="h-4 w-4 text-slate-700 dark:text-slate-400" />
-              <span>
-                3. เลือกวัสดุที่ต้องการ{activeTab === 'return_stock' ? 'คืน' : 'ตัดลด'} *
-              </span>
-            </label>
-
+          <FormStep no={3} title={isReturn ? 'เลือกวัสดุที่ต้องการคืน' : 'เลือกวัสดุที่ต้องการตัดลด'}>
             <SearchableItemSelect
               items={items}
               value={itemId}
@@ -748,47 +645,31 @@ export default function AdjustStock() {
               placeholder="พิมพ์รหัสพัสดุ หรือชื่อวัสดุเพื่อค้นหา..."
             />
             <FieldError error={errors.itemId} />
-          </div>
 
-          {/* เมื่อเลือกวัสดุแล้ว */}
+          {/* เมื่อเลือกวัสดุแล้ว: ยอดเดิม · จำนวนที่ทำ · ยอดหลังทำ */}
           {item && (
-            <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-
-              {/* แถบยอดคงเหลือเดิม (int) */}
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">วัสดุที่เลือก</span>
-                  <div className="font-bold text-slate-900 dark:text-white text-sm">{item.item_name}</div>
-                  <div className="text-sm text-slate-600 dark:text-slate-300 font-mono">
-                    รหัส: <b>{item.item_code}</b> · ราคาซื้อล่าสุด/หน่วย: <b>{baht(lastPriceOf(item))}</b> บาท/{item.unit}
-                  </div>
+            <>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                <b className="text-slate-900 dark:text-slate-100">{item.item_name}</b> · {item.item_code} · ราคาซื้อล่าสุด <b className="tabular-nums">{baht(lastPriceOf(item))}</b> บาท/{item.unit}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                  <div className="text-sm text-slate-500 dark:text-slate-400">มีในสโตร์</div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums">{formatIntQty(currentStoreQty)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{item.unit}</span></div>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">ยอดเดิมในสโตร์</span>
-                  <div className="text-xl font-mono font-black text-slate-900 dark:text-amber-400">
-                    {formatIntQty(currentStoreQty)}{' '}
-                    <span className="text-sm font-normal text-slate-600 dark:text-slate-400">{item.unit}</span>
-                  </div>
-                </div>
-              </div>
 
-              {/* ฟอร์มตามแท็บที่เลือก */}
-              {activeTab === 'return_stock' ? (
-                /* โหมดคืนของเหลือ (int) */
-                <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30 p-4 space-y-3">
-                  <div>
-                    <label className="block text-sm font-bold text-emerald-950 dark:text-emerald-200 mb-1">
-                      จำนวนที่เหลือคืนมา ({item.unit}) *
-                    </label>
+                <div className="p-1">
+                  <label htmlFor="adjust-qty" className="mb-1 block text-sm font-bold">
+                    {isReturn ? 'จำนวนที่คืน' : 'จำนวนที่ตัด'} ({item.unit}) <span className="text-rose-600 dark:text-rose-400">*</span>
+                  </label>
+                  {isReturn ? (
                     <input
-                      className={fieldErrorClass(
-                        errors.returnedQty,
-                        'input w-full font-mono text-base font-black text-emerald-900 dark:text-emerald-200'
-                      )}
+                      id="adjust-qty"
+                      className={fieldErrorClass(errors.returnedQty, 'input w-full text-right text-base font-bold tabular-nums')}
                       type="number"
                       min="1"
                       step="1"
-                      placeholder="เช่น 6"
+                      placeholder="0"
                       value={returnedQty}
                       onChange={(e) => {
                         const val = e.target.value
@@ -796,108 +677,40 @@ export default function AdjustStock() {
                         if (errors.returnedQty) setErrors((prev) => ({ ...prev, returnedQty: '' }))
                       }}
                     />
-                    <FieldError error={errors.returnedQty} />
-                    {returnable !== null && (
-                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                        โครงการนี้คืนได้อีกไม่เกิน <b>{formatIntQty(returnable)}</b> {item.unit}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* สมการแสดงผลสด (int) */}
-                  <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-emerald-200 dark:border-emerald-800/60">
-                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">
-                      สรุปยอดคงคลังสโตร์หลักหลังรับคืน
-                    </div>
-                    <div className="mt-1 flex items-center gap-2 text-sm sm:text-sm font-mono font-bold flex-wrap">
-                      <span className="text-slate-600 dark:text-slate-300">
-                        เดิมมี: {formatIntQty(currentStoreQty)} {item.unit}
-                      </span>
-                      <span className="text-emerald-700 dark:text-emerald-400 font-bold">+</span>
-                      <span className="text-emerald-800 dark:text-emerald-300 font-black">
-                        คืนมา: {returnedQty ? formatIntQty(toIntQty(returnedQty)) : 0} {item.unit}
-                      </span>
-                      <span className="text-slate-600 dark:text-slate-400 font-bold">=</span>
-                      <span className="text-emerald-900 dark:text-emerald-200 font-black">
-                        รวมเป็น {formatIntQty(calculatedTotal)} {item.unit} ในสโตร์
-                      </span>
-                    </div>
-                  </div>
+                  ) : (
+                    <input
+                      id="adjust-qty"
+                      className={fieldErrorClass(errors.reducedQty, 'input w-full text-right text-base font-bold tabular-nums')}
+                      type="number"
+                      min="1"
+                      max={currentStoreQty}
+                      step="1"
+                      placeholder="0"
+                      value={reducedQty}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setReducedQty(val === '' ? '' : String(Math.floor(Number(val))))
+                        if (errors.reducedQty) setErrors((prev) => ({ ...prev, reducedQty: '' }))
+                      }}
+                    />
+                  )}
+                  <FieldError error={isReturn ? errors.returnedQty : errors.reducedQty} />
+                  {isReturn && returnable !== null && (
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                      โครงการนี้คืนได้อีกไม่เกิน <b>{formatIntQty(returnable)}</b> {item.unit}
+                    </p>
+                  )}
+                  {!isReturn && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">ระบบใช้ต้นทุนของล็อตเก่าสุดที่ถูกตัด</p>}
                 </div>
-              ) : (
-                /* โหมดตัดชำรุด / ปรับลดสต็อก (int) */
-                <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/30 p-4 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-                    <div>
-                      <label className="block text-sm font-bold text-rose-950 dark:text-rose-200 mb-1">
-                        จำนวนที่ต้องการตัดลด ({item.unit}) *
-                      </label>
-                      <input
-                        className={fieldErrorClass(
-                          errors.reducedQty,
-                          'input w-full font-mono text-base font-black text-rose-900 dark:text-rose-200'
-                        )}
-                        type="number"
-                        min="1"
-                        max={currentStoreQty}
-                        step="1"
-                        placeholder="เช่น 2"
-                        value={reducedQty}
-                        onChange={(e) => {
-                          const val = e.target.value
-                          setReducedQty(val === '' ? '' : String(Math.floor(Number(val))))
-                          if (errors.reducedQty) setErrors((prev) => ({ ...prev, reducedQty: '' }))
-                        }}
-                      />
-                      <FieldError error={errors.reducedQty} />
-                      <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">ระบบใช้ต้นทุนของล็อตเก่าสุดที่ถูกตัด</p>
-                    </div>
 
-                    <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-rose-200 dark:border-rose-800/60">
-                      <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">
-                        คงเหลือในสโตร์หลังตัดลด
-                      </div>
-                      <div className="mt-1 flex items-center gap-2 text-sm sm:text-sm font-mono font-bold flex-wrap">
-                        <span className="text-slate-600 dark:text-slate-300">
-                          เดิมมี: {formatIntQty(currentStoreQty)} {item.unit}
-                        </span>
-                        <span className="text-rose-700 dark:text-rose-400 font-bold">-</span>
-                        <span className="text-rose-800 dark:text-rose-300 font-black">
-                          ตัดออก: {reducedQty ? formatIntQty(toIntQty(reducedQty)) : 0} {item.unit}
-                        </span>
-                        <span className="text-slate-600 dark:text-slate-400 font-bold">=</span>
-                        <span className="text-rose-900 dark:text-rose-200 font-black">
-                          คงเหลือ {formatIntQty(calculatedTotal)} {item.unit}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                <div className={`rounded-xl p-3 ${isReturn ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200'}`}>
+                  <div className="text-sm">{isReturn ? 'หลังรับคืน' : 'หลังตัด'}</div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums">{formatIntQty(calculatedTotal)} <span className="text-sm font-normal">{item.unit}</span></div>
                 </div>
-              )}
-
-              {/* หมายเหตุเพิ่มเติม */}
-              <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ / รายละเอียด" editLabel="หมายเหตุ / รายละเอียด" placeholder="เช่น ช่างนำของเหลือมาคืนหลังเสร็จงาน, แผงร้าวระหว่างขนย้าย..." />
-
-              {/* ปุ่มบันทึก */}
-              <button
-                className={`rounded-xl w-full sm:w-auto px-6 py-2.5 text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 ${activeTab === 'return_stock'
-                    ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
-                    : 'bg-rose-800 hover:bg-rose-700 text-white'
-                  }`}
-                onClick={save}
-                disabled={busy}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                <span>
-                  {busy
-                    ? 'กำลังบันทึก...'
-                    : activeTab === 'return_stock'
-                      ? `บันทึกคืนของเข้าสโตร์ (รวมเป็น ${formatIntQty(calculatedTotal)} ${item.unit})`
-                      : `บันทึกตัดยอด (คงเหลือ ${formatIntQty(calculatedTotal)} ${item.unit})`}
-                </span>
-              </button>
-            </div>
+              </div>
+            </>
           )}
+          </FormStep>
 
           {error && (
             <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
@@ -905,191 +718,80 @@ export default function AdjustStock() {
               <span>{error}</span>
             </div>
           )}
-        </div>
-      </div>
+
+          {/* หมายเหตุและปุ่มบันทึก */}
+          <div className={FORM_FOOTER}>
+            <CollapsibleDetailField className="mr-auto min-w-0 flex-1 basis-64" value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ / รายละเอียด" editLabel="หมายเหตุ / รายละเอียด" placeholder="เช่น ช่างนำของเหลือมาคืนหลังเสร็จงาน, แผงร้าวระหว่างขนย้าย..." />
+            <Button variant="secondary" onClick={() => navigate('/store/actions')}>ยกเลิก</Button>
+            <Button variant={isReturn ? 'primary' : 'danger'} icon={<CheckCircle2 className="h-4 w-4" />} disabled={busy || !item} onClick={save}>
+              {busy ? 'กำลังบันทึก...' : isReturn ? 'บันทึกคืนของเข้าสโตร์' : 'บันทึกตัดยอด'}
+            </Button>
+          </div>
 
       {/* 3. สรุปมูลค่าการเคลื่อนไหว & ประวัติการคืนของและปรับยอด */}
       <div>
         {/* แผงตาราง/การ์ดประวัติ */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-          <div className="space-y-2 border-b border-slate-200 p-2 dark:border-slate-800">
-          <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
-            <RotateCcw className="h-4 w-4 text-slate-500 dark:text-slate-400" /> ประวัติการคืนของและปรับยอด
-          </h2>
-          <StatusTabs
-            items={[
-              { key: 'all', label: 'ทั้งหมด', count: history.length },
-              { key: 'return', label: 'คืนของ', count: history.filter((h) => Number(h.qty_after) > Number(h.qty_before)).length, tone: 'success' },
-              { key: 'damage', label: 'ตัดชำรุด/ลดยอด', count: history.filter((h) => Number(h.qty_after) <= Number(h.qty_before)).length, tone: 'danger' },
-            ]}
-            value={histKind}
-            onChange={setHistKind}
-            summary={
-              <>
-                แสดง <b>{metrics.totalCount}</b> รายการ · รับคืน <b className="text-emerald-700 dark:text-emerald-400">{baht(metrics.returnTotalVal)}</b> · ตัดลด <b className="text-rose-700 dark:text-rose-400">{baht(metrics.damageTotalVal)}</b> · สุทธิ <b>{metrics.netVal > 0 ? 'เพิ่ม ' : metrics.netVal < 0 ? 'ลด ' : ''}{baht(Math.abs(metrics.netVal))}</b> บาท
-              </>
-            }
-          />
+          <div className={`space-y-3 p-3 ${showHist ? 'border-b border-slate-200 dark:border-slate-800' : ''}`}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">ประวัติ</h2>
+              <p className="text-sm tabular-nums text-slate-600 sm:ml-auto dark:text-slate-300">
+                {metrics.totalCount} รายการ · รับคืน <b className="text-emerald-700 dark:text-emerald-400">{baht(metrics.returnTotalVal)}</b> · ตัดลด <b className="text-rose-700 dark:text-rose-400">{baht(metrics.damageTotalVal)}</b> · สุทธิ <b>{metrics.netVal > 0 ? 'เพิ่ม ' : metrics.netVal < 0 ? 'ลด ' : ''}{baht(Math.abs(metrics.netVal))}</b> บาท
+              </p>
+              <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} disabled={histLoading || Boolean(loadError) || history.length === 0} onClick={() => setPrinting(true)}>พิมพ์</Button>
+              <Button size="sm" variant="secondary" aria-expanded={showHist} icon={showHist ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />} onClick={() => setShowHist(!showHist)}>
+                {showHist ? 'ซ่อนประวัติ' : 'แสดงประวัติ'}
+              </Button>
+            </div>
 
-          {/* แถบตัวกรองแถว 1: ค้นหา + เรียงลำดับ + สลับโหมดมุมมอง */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-              <input
-                type="text"
-                placeholder="ค้นหาเลขที่, วัสดุ, รหัส, โครงการ, หมายเหตุ..."
-                className="w-full h-9 pl-9 pr-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
-                value={histSearch}
-                onChange={(e) => setHistSearch(e.target.value)}
+            <div className={`${showHist ? 'flex' : 'hidden'} flex-wrap items-center gap-2 text-sm`}>
+              <div className="relative w-full sm:min-w-[200px] sm:max-w-xs sm:flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input type="text" aria-label="ค้นหาประวัติ" placeholder="ค้นหาเลขที่ วัสดุ โครงการ" className={`${FIELD} pl-9`} value={histSearch} onChange={(e) => setHistSearch(e.target.value)} />
+              </div>
+              <Select hideIcon className={`${FIELD} w-full sm:w-40`} aria-label="ประเภท" value={histKind} onChange={(e) => setHistKind(e.target.value)}>
+                <option value="all">{`ทุกประเภท (${history.length})`}</option>
+                <option value="return">{`คืนของ (${returnCount})`}</option>
+                <option value="damage">{`ตัดชำรุด (${history.length - returnCount})`}</option>
+              </Select>
+              <SearchableSelect
+                className="sm:!w-56"
+                value={selectedProjectId}
+                onChange={(val) => setSelectedProjectId(val || 'all')}
+                options={[
+                  { value: 'all', label: 'ทุกโครงการ' },
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    label: p.project_name,
+                    badge: p.project_code,
+                    keywords: `${p.project_code} ${p.project_name}`,
+                  })),
+                ]}
+                placeholder="เลือกโครงการ"
               />
-              {histSearch && (
-                <button
-                  type="button"
-                  onClick={() => setHistSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer dark:text-slate-500"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <TableSortFilter
-                value={histSort}
-                onChange={setHistSort}
-                options={ADJUST_SORT_OPTIONS}
-              />
-
-              {viewMode === 'table' && <ColumnVisibilityMenu columns={histCols} onToggle={toggleHistCol} />}
-
-              {/* สลับมุมมอง ตาราง / การ์ด */}
-              <div className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`px-2.5 py-1 text-sm font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
-                  title="มุมมองตาราง"
-                >
-                  <List className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">ตาราง</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('cards')}
-                  className={`px-2.5 py-1 text-sm font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'cards'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
-                  title="มุมมองการ์ด"
-                >
-                  <Grid className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">การ์ด</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* แถบตัวกรองแถว 2: โครงการ + ช่วงเวลา presets + ปฏิทินกำหนดเอง */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              {/* เลือกโครงการ */}
-              <div className="min-w-[240px]">
-                <SearchableSelect
-                  value={selectedProjectId}
-                  onChange={(val) => setSelectedProjectId(val)}
-                  options={[
-                    { value: 'all', label: 'ทุกโครงการ (หรือส่วนกลาง)' },
-                    ...projects.map((p) => ({
-                      value: p.id,
-                      label: p.project_name,
-                      badge: p.project_code,
-                      keywords: `${p.project_code} ${p.project_name}`,
-                    })),
-                  ]}
-                  size="sm"
-                  placeholder="พิมพ์ค้นหาโครงการ..."
-                />
-              </div>
-
-              {/* ช่วงเวลา presets */}
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="font-bold text-slate-600 dark:text-slate-300 mr-1 flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" /> ช่วงเวลา:
-                </span>
-                {[
-                  { id: 'all', label: 'ทั้งหมด' },
-                  { id: 'today', label: 'วันนี้' },
-                  { id: '7days', label: '7 วันล่าสุด' },
-                  { id: '30days', label: '30 วันล่าสุด' },
-                  { id: 'thisMonth', label: 'เดือนนี้' },
-                  { id: 'thisYear', label: `ปีนี้ (${new Date().getFullYear() + 543})` },
-                ].map((p) => {
-                  const active = periodPreset === p.id && !startDate && !endDate
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setPeriodPreset(p.id)
-                        setStartDate('')
-                        setEndDate('')
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-sm font-semibold transition cursor-pointer border ${active
-                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs font-semibold'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                        }`}
-                    >
-                      {p.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Custom Date Inputs & Clear Filter */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-slate-500 dark:text-slate-400 text-sm">ตั้งแต่:</span>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => {
-                    setStartDate(e.target.value)
-                    setPeriodPreset('custom')
-                  }}
-                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
-                />
-                <span className="text-slate-400 text-sm dark:text-slate-500">ถึง:</span>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => {
-                    setEndDate(e.target.value)
-                    setPeriodPreset('custom')
-                  }}
-                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
+              <AccountingDateFilter bare compact value={dateFilter} onChange={(v) => { setDateFilter(v); setHistPage(1) }} dateLabel="วันที่" />
+              <Select hideIcon className={`${FIELD} w-full sm:w-52`} aria-label="เรียงลำดับ" value={histSort} onChange={(e) => setHistSort(e.target.value)}>
+                {ADJUST_SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Select>
               {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="px-2.5 py-1 text-sm text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-900 transition flex items-center gap-1 font-semibold cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                  <span>ล้างตัวกรอง</span>
-                </button>
+                <button type="button" onClick={clearAllFilters} className="cursor-pointer px-1 font-semibold text-rose-700 hover:underline dark:text-rose-400">ล้างตัวกรอง</button>
               )}
+              <div className="ml-auto flex items-center gap-1">
+                {viewMode === 'table' && <ColumnVisibilityMenu columns={histCols} onToggle={toggleHistCol} />}
+                <Button
+                  variant="icon"
+                  size="sm"
+                  tooltip={viewMode === 'table' ? 'ดูแบบการ์ด' : 'ดูแบบตาราง'}
+                  aria-label={viewMode === 'table' ? 'ดูแบบการ์ด' : 'ดูแบบตาราง'}
+                  onClick={() => setViewMode(viewMode === 'table' ? 'cards' : 'table')}
+                >
+                  {viewMode === 'table' ? <Grid className="h-4 w-4" /> : <List className="h-4 w-4" />}
+                </Button>
+              </div>
             </div>
           </div>
 
-          </div>
-
-          {viewMode === 'table' ? (
+          {showHist && (viewMode === 'table' ? (
             /* 1. มุมมองตาราง (Table View) พร้อมคอลัมน์ราคาต่อหน่วยและมูลค่ารวม */
             <div className="overflow-x-auto">
                 <table className="table-auto w-full text-sm text-left">
@@ -1407,8 +1109,8 @@ export default function AdjustStock() {
                 )
               })}
             </div>
-          )}
-          {filteredHistory.length > 0 && (
+          ))}
+          {showHist && filteredHistory.length > 0 && (
             <Pagination
               className="px-3 border-t border-slate-200 dark:border-slate-800"
               currentPage={histPageNow}
@@ -1420,6 +1122,14 @@ export default function AdjustStock() {
           )}
         </div>
       </div>
+      {printing && (
+        <StoreHistoryPrintModal
+          records={history.map((h) => adjustmentRecord({ ...h, projects: projectMap.get(h.source_project_id) || h.projects }))}
+          kinds={['return', 'adjust']}
+          initial={{ kind: histKind === 'damage' ? 'adjust' : histKind, date: dateFilter, projectId: selectedProjectId === 'all' ? '' : selectedProjectId, search: histSearch }}
+          onClose={() => setPrinting(false)}
+        />
+      )}
       {viewingAdj && <AdjustmentDetailModal {...viewingAdj} onClose={() => setViewingAdj(null)} />}
     </div>
   )

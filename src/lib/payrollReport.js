@@ -106,3 +106,17 @@ export function buildPayrollReport(entries = [], { by = 'entry', department = ''
     || a.empCode.localeCompare(b.empCode) || a.name.localeCompare(b.name, 'th'))
   return { rows, totals, people: new Set(lines.map((l) => l.person)).size }
 }
+
+/**
+ * ประวัติการจ่ายของพนักงาน 1 คน แยก เงินเดือน / OT / โบนัส เรียงตามที่รับมา (fetchPayrollHistory = ล่าสุดก่อน)
+ * รายการก่อน migration 227 เก็บเงินเดือนกับ OT ในแถวเดียว จึงแยก OT และโบนัสตามยอด ไม่ใช่ตาม pay_type
+ * totals ไม่นับรายการที่ยกเลิก
+ */
+export function employeePayHistory(payrollHistory = [], empId) {
+  const mine = empId ? payrollHistory.filter((e) => e.emp_id === empId) : []
+  const salary = mine.filter((e) => (e.pay_type || 'salary') === 'salary')
+  const ot = mine.filter((e) => n(e.ot_amount) > 0)
+  const bonus = mine.filter((e) => n(e.bonus) > 0)
+  const sum = (rows, key) => rows.reduce((s, e) => (e.status === 'cancelled' ? s : round2(s + n(e[key]))), 0)
+  return { salary, ot, bonus, totals: { salary: sum(salary, 'net_pay'), ot: sum(ot, 'ot_amount'), bonus: sum(bonus, 'bonus') } }
+}

@@ -525,7 +525,7 @@ export default function ReceiptsList() {
       {/* ส่วนหัว และปุ่มรับเข้า */}
       <PageHeader
         icon={ArrowDownToLine}
-        title="รับของเข้า (RI)"
+        title="รับของเข้า"
         subtitle="ล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง (ลงบัญชีให้ทั้งสองแบบ)"
         actions={canEdit && (
           <Button size="sm" icon={showStockInForm ? <ChevronUp className="h-4 w-4" /> : <Plus className="h-4 w-4" />} onClick={() => setShowStockInForm(!showStockInForm)}>

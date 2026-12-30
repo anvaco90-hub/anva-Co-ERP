@@ -1,8 +1,8 @@
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, History, Layers, RotateCcw,
+  ArrowDownToLine, Handshake, History, Layers, PackageCheck, PackageMinus,
   Briefcase, Clock, DollarSign, Gift, KeyRound,
   BookOpen, Boxes, Building2, Calculator, ChartNoAxesCombined, CreditCard, FileCheck2, FileMinus2, FileSpreadsheet, FileText, Fuel, HardHat, Landmark, Lock,
-  LayoutDashboard, MapPin, Network, Package, Percent, Receipt, ClipboardList, Scale, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Workflow,
+  LayoutDashboard, LayoutGrid, MapPin, Network, Package, Percent, Receipt, ClipboardList, Scale, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Workflow,
 } from 'lucide-react'
 import { navItemsFor } from '../../lib/roles'
 import { isNavChildActive } from '../../lib/navigation'
@@ -18,12 +18,13 @@ export const NAV_ICONS = {
   '/purchasing?tab=pr': ClipboardList,
   '/purchasing?tab=po': ShoppingCart,
   '/purchasing?tab=receipts': Package,
+  '/store/actions': LayoutGrid,
   '/store': Package,
   '/store/items': Layers,
   '/store/receipts': ArrowDownToLine,
-  '/store/issue/new': ArrowUpFromLine,
-  '/store/adjust': RotateCcw,
-  '/store/loans': ArrowLeftRight,
+  '/store/issue/new': PackageMinus,
+  '/store/adjust': PackageCheck,
+  '/store/loans': Handshake,
   '/store/issues': History,
   '/expenses': LayoutDashboard,
   '/accounting/expenses': Receipt,

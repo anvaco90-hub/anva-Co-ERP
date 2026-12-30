@@ -16,8 +16,8 @@ import RowActionMenu from '../../components/common/RowActionMenu'
 import { FieldError } from '../../components/FieldError'
 import LoanStatus from './LoanStatus'
 
-/** Record a return or a loss (`entry` null), or correct one return (`entry`). */
-function ReturnForm({ loan, kind, entry = null, onCancel, onDone }) {
+/** Record a return or a loss (`entry` null), or correct one return (`entry`). `page` = inside a step card: no frame of its own, normal-size buttons. */
+export function ReturnForm({ loan, kind, entry = null, page = false, onCancel, onDone }) {
   const [date, setDate] = useState(entry?.return_date || localToday())
   const [notes, setNotes] = useState(entry?.notes || '')
   const rows = entry
@@ -45,10 +45,10 @@ function ReturnForm({ loan, kind, entry = null, onCancel, onDone }) {
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-[var(--primary)] p-3">
+    <div className={page ? 'space-y-3' : 'space-y-2 rounded-xl border border-[var(--primary)] p-3'}>
       <div className="flex items-center justify-between gap-2">
         <h4 className="font-bold text-slate-900 dark:text-slate-100">{entry ? 'แก้ไขรายการคืน' : lost ? 'ปิดยอดที่ไม่ได้คืน' : loan.direction === 'in' ? 'คืนของให้เขา' : 'รับของคืน'}</h4>
-        {!entry && <Button size="sm" variant="ghost" onClick={() => setQty(Object.fromEntries(rows.map((l) => [l.item_id, String(l.owed)])))}>ใส่ยอดค้างทั้งหมด</Button>}
+        {!entry && <Button size="sm" variant={page ? 'secondary' : 'ghost'} onClick={() => setQty(Object.fromEntries(rows.map((l) => [l.item_id, String(l.owed)])))}>ใส่ยอดค้างทั้งหมด</Button>}
       </div>
       {rows.map((l) => (
         <label key={l.id} className="flex items-center justify-between gap-3">
@@ -66,8 +66,8 @@ function ReturnForm({ loan, kind, entry = null, onCancel, onDone }) {
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="mr-auto" role="alert"><FieldError error={error} /></div>
-        <Button size="sm" variant="secondary" onClick={onCancel} disabled={busy}>ไม่บันทึก</Button>
-        <Button size="sm" onClick={save} loading={busy}>บันทึก</Button>
+        <Button size={page ? 'md' : 'sm'} variant="secondary" onClick={onCancel} disabled={busy}>{page ? 'ยกเลิก' : 'ไม่บันทึก'}</Button>
+        <Button size={page ? 'md' : 'sm'} onClick={save} loading={busy}>{page ? 'บันทึกการคืน' : 'บันทึก'}</Button>
       </div>
     </div>
   )

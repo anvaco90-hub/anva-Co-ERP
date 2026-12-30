@@ -382,7 +382,7 @@ export default function StockList() {
       {/* 1. Standard PageHeader */}
       <PageHeader
         icon={Boxes}
-        title="คลังพัสดุ (Stock)"
+        title="คลังพัสดุ"
         subtitle="ตรวจสอบยอดคงเหลือ จุดเตือนสั่งซื้อ และเบิกจ่ายเข้าโครงการ"
         actions={
           <>

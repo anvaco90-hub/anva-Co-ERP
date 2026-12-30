@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CircleHelp, Printer, Search } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AlertTriangle, CircleHelp, Handshake, List, Printer, RotateCcw, Search } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { formatThaiDate } from '../../lib/accounting'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
@@ -15,27 +15,30 @@ import Pagination from '../../components/Pagination'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
+import Select from '../../components/common/Select'
 import StatusProgress, { CountBar } from '../../components/common/StatusProgress'
-import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
 import LoanHistoryModal from '../../components/reports/LoanHistoryModal'
 import LoanDetailModal from './LoanDetailModal'
 import LoanFormModal from './LoanFormModal'
 import LoanGuideModal from './LoanGuideModal'
+import LoanReturnPanel from './LoanReturnPanel'
 import LoanStatus from './LoanStatus'
+import { BackToActions, ChoiceCard, TASK_BUTTON, TASK_COLOR } from './StoreFormParts'
 
 const TABS = [
-  { key: 'owed', label: 'ค้างคืน', tone: 'warning' },
-  { key: 'waiting', label: 'รอรับของ', tone: 'info' },
-  { key: 'overdue', label: 'เกินกำหนด', tone: 'danger' },
-  { key: 'closed', label: 'ปิดแล้ว', tone: 'success' },
-  { key: 'cancelled', label: 'ยกเลิก', tone: 'neutral' },
-  { key: 'all', label: 'ทั้งหมด', tone: 'neutral' },
+  { key: 'owed', label: 'ค้างคืน' },
+  { key: 'waiting', label: 'รอรับของ' },
+  { key: 'overdue', label: 'เกินกำหนด' },
+  { key: 'closed', label: 'ปิดแล้ว' },
+  { key: 'cancelled', label: 'ยกเลิก' },
+  { key: 'all', label: 'ทุกสถานะ' },
 ]
-const KINDS = [{ key: '', label: 'ทั้งหมด' }, { key: 'in', label: LOAN_DIRECTION.in }, { key: 'out', label: LOAN_DIRECTION.out }]
+const KINDS = [{ key: '', label: 'ทุกประเภท' }, { key: 'in', label: LOAN_DIRECTION.in }, { key: 'out', label: LOAN_DIRECTION.out }]
 const itemNames = (v) => v.lines.map((l) => l.inventory_items?.item_name).filter(Boolean).join(', ')
 
 export default function LoansPage() {
+  const navigate = useNavigate()
   const { profile } = useAuth()
   const canEdit = can(profile?.role, 'stock_issue')
   const [params, setParams] = useSearchParams()
@@ -50,7 +53,6 @@ export default function LoansPage() {
   const [pageSize, setPageSize] = useState(20)
   const [openId, setOpenId] = useState(null)
   const [startForm, setStartForm] = useState(null) // detail window opens with this form: 'receive' or 'return'
-  const [form, setForm] = useState(null) // { direction } or { loan }
   const [selected, setSelected] = useState([]) // loan ids ticked for printing
   const [guide, setGuide] = useState(false)
   const [report, setReport] = useState(null) // { docNos }, empty = every loan
@@ -72,6 +74,7 @@ export default function LoansPage() {
       && (!q || `${v.loan_no} ${v.party_name} ${v.notes || ''} ${v.projects?.project_name || ''} ${v.lines.map((l) => `${l.inventory_items?.item_code} ${l.inventory_items?.item_name}`).join(' ')}`.toLowerCase().includes(q)))
   }, [views, search, direction, dateFilter])
   const shown = loansOfTab(searched, tab)
+  const overdue = loansOfTab(searched, 'overdue').length
   const rentOf = (dir) => shown.reduce((s, v) => s + (v.direction === dir ? loanRent(v, localToday()).total : 0), 0)
   const [rentIn, rentOut] = [rentOf('in'), rentOf('out')]
   const pageNow = Math.min(page, Math.max(1, Math.ceil(shown.length / pageSize)))
@@ -83,51 +86,112 @@ export default function LoansPage() {
   const toggleAll = () => setSelected((s) => (allChecked ? s.filter((id) => !selectable.includes(id)) : [...new Set([...s, ...selectable])]))
   const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
   const open = views.find((v) => v.id === openId)
+  // the task is in the URL (?form=in or out: borrow, return: give back, a loan id: edit; ?tab=...: the list), so the browser's back button works
+  const formKey = canEdit ? params.get('form') : null
+  const editing = views.find((v) => v.id === formKey && v.status !== 'cancelled')
+  // "ยืม" is the first choice, as on the other task pages; any filter in the address means the list
+  const borrowing = canEdit && !editing && (params.size === 0 || Boolean(LOAN_DIRECTION[formKey]))
+  const returning = canEdit && formKey === 'return'
+  const listing = !borrowing && !returning
+  const draftDir = useRef(null) // the new-loan form stays mounted while the list is shown, so typed data is kept
+  if (borrowing) draftDir.current = formKey || 'in'
+  const openForm = (key) => setParams((prev) => { const next = new URLSearchParams(prev); next.set('form', key); return next })
   const openLoan = (id, formKind = null) => { setStartForm(formKind); setOpenId(id) }
   const setParam = (key, value) => setParams((prev) => {
     const next = new URLSearchParams(prev)
+    if (key !== 'form' && !next.get('tab')) next.set('tab', tab) // an empty address means the new-loan form, so a filter keeps the tab in it
     if (value) next.set(key, value)
     else next.delete(key)
     return next
   }, { replace: true })
+  const showTab = (key) => { setParam('tab', key); setPage(1) }
   const pick = (fn) => (value) => { fn(value); setPage(1) }
 
+  const saved = (id) => {
+    if (!editing) draftDir.current = null
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('form')
+      if (!next.get('tab')) next.set('tab', 'all')
+      return next
+    }, { replace: true })
+    openLoan(id)
+    load()
+  }
+  const showList = (key) => { setParams({ tab: key }); setPage(1) }
+  const waitingCount = loansOfTab(views, 'waiting').length
+  const owedCount = loansOfTab(views, 'owed').length
+
+  if (editing) return <LoanFormModal key={editing.id} loan={editing} onClose={() => setParam('form', '')} onSaved={saved} />
+
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${returning ? TASK_COLOR.return : TASK_COLOR.loan}`}>
       <PageHeader
-        icon={ArrowLeftRight}
+        icon={Handshake}
         title="ยืม-คืน"
+        subtitle={canEdit ? 'เลือกก่อนว่าจะยืม คืน หรือดูรายการ แล้วทำตามเลข 1, 2, 3' : 'รายการยืม-คืนทั้งหมด'}
         actions={
           <>
-            <Button variant="ghost" icon={<CircleHelp className="h-4 w-4" />} onClick={() => setGuide(true)}>วิธีใช้</Button>
-            <Button variant="secondary" icon={<Printer className="h-4 w-4" />} disabled={!rows || Boolean(error)} onClick={() => setReport({})}>ประวัติ / พิมพ์</Button>
-            {canEdit && <Button variant="secondary" icon={<ArrowUpFromLine className="h-4 w-4" />} onClick={() => setForm({ direction: 'out' })}>ให้ยืม</Button>}
-            {canEdit && <Button icon={<ArrowDownToLine className="h-4 w-4" />} onClick={() => setForm({ direction: 'in' })}>ยืมเข้า</Button>}
+            <BackToActions />
+            <Button variant="icon" size="sm" tooltip="วิธีใช้" aria-label="วิธีใช้" onClick={() => setGuide(true)}><CircleHelp className="h-4 w-4" /></Button>
+            <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} disabled={!rows || Boolean(error)} onClick={() => setReport({})}>ประวัติ / พิมพ์</Button>
           </>
         }
       />
 
-      <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <StatusTabs
-          items={TABS.map((t) => ({ ...t, count: loansOfTab(searched, t.key).length }))}
-          value={tab}
-          onChange={pick((key) => setParam('tab', key === 'owed' ? '' : key))}
-          summary={<>{shown.length} ใบ{rentIn > 0 && <> · ค่าเช่าที่เราต้องจ่าย <b className="text-slate-900 dark:text-slate-100">{baht(rentIn)}</b></>}{rentOut > 0 && <> · ค่าเช่าที่เราต้องได้ <b className="text-slate-900 dark:text-slate-100">{baht(rentOut)}</b></>}</>}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusTabs ariaLabel="เลือกประเภท" items={KINDS} value={direction} onChange={pick((key) => setParam('dir', key))} />
-          <div className="relative min-w-[220px] max-w-md flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input className="erp-field pl-9" aria-label="ค้นหา" value={search} onChange={(e) => pick(setSearch)(e.target.value)} placeholder="ค้นหาเลขที่ ชื่อคนยืม วัสดุ โครงการ..." />
+      {canEdit && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className={TASK_COLOR.loan}>
+            <ChoiceCard icon={Handshake} label="ยืม" selected={borrowing} onSelect={() => { if (!borrowing) openForm(draftDir.current || 'in') }} />
           </div>
-          <Button className="ml-auto" disabled={!picked.length} icon={<Printer className="h-4 w-4" />} onClick={() => setReport({ docNos: picked.map((v) => v.loan_no) })}>
-            พิมพ์ใบลงนาม ({picked.length})
-          </Button>
+          <div className={TASK_COLOR.return}>
+            <ChoiceCard icon={RotateCcw} label={owedCount > 0 ? `คืน (ค้างคืน ${owedCount} ใบ)` : 'คืน'} selected={returning} onSelect={() => { if (!returning) openForm('return') }} />
+          </div>
+          <ChoiceCard icon={List} label="ดูรายการ" selected={listing} onSelect={() => { if (!listing) showList('all') }} />
         </div>
-        <AccountingDateFilter bare value={dateFilter} onChange={pick(setDateFilter)} dateLabel="วันที่ยืม" />
-      </div>
+      )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      {!listing && waitingCount > 0 && (
+        <p className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          ของที่ยืมมายังไม่ได้กดรับ {waitingCount} ใบ
+          <Button size="sm" variant="secondary" onClick={() => showList('waiting')}>ไปกดรับของ</Button>
+        </p>
+      )}
+
+      {returning && <LoanReturnPanel views={views} loading={loading} error={error} onRetry={load} onChanged={load} />}
+
+      {draftDir.current && (
+        <div className={borrowing ? '' : 'hidden'}>
+          <LoanFormModal direction={draftDir.current} onDirection={(d) => setParam('form', d)} onClose={() => navigate('/store/actions')} onSaved={saved} />
+        </div>
+      )}
+
+      {listing && <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
+          <div className="relative w-full sm:min-w-[220px] sm:max-w-sm sm:flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input className="erp-field pl-9" aria-label="ค้นหา" value={search} onChange={(e) => pick(setSearch)(e.target.value)} placeholder="ค้นหาเลขที่ ชื่อ วัสดุ โครงการ" />
+          </div>
+          <Select hideIcon className="erp-field w-full sm:w-44" aria-label="สถานะ" value={tab} onChange={(e) => showTab(e.target.value)}>
+            {TABS.map((t) => <option key={t.key} value={t.key}>{`${t.label} (${loansOfTab(searched, t.key).length})`}</option>)}
+          </Select>
+          <Select hideIcon className="erp-field w-full sm:w-36" aria-label="ประเภท" value={direction} onChange={(e) => pick((key) => setParam('dir', key))(e.target.value)}>
+            {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+          </Select>
+          <AccountingDateFilter bare compact value={dateFilter} onChange={pick(setDateFilter)} dateLabel="วันที่ยืม" />
+          {picked.length > 0 && (
+            <Button className="ml-auto" icon={<Printer className="h-4 w-4" />} onClick={() => setReport({ docNos: picked.map((v) => v.loan_no) })}>
+              พิมพ์ใบลงนาม ({picked.length})
+            </Button>
+          )}
+        </div>
+        {(rentIn > 0 || rentOut > 0 || (overdue > 0 && tab !== 'overdue')) && (
+          <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-slate-200 px-4 py-2 text-sm tabular-nums text-slate-600 dark:border-slate-800 dark:text-slate-300">
+            {overdue > 0 && tab !== 'overdue' && <button type="button" onClick={() => showTab('overdue')} className="cursor-pointer font-semibold text-rose-700 hover:underline dark:text-rose-400">เกินกำหนด {overdue} ใบ</button>}
+            {rentIn > 0 && <span>ค่าเช่าที่เราต้องจ่าย <b className="text-slate-900 dark:text-slate-100">{baht(rentIn)}</b></span>}
+            {rentOut > 0 && <span>ค่าเช่าที่เราต้องได้ <b className="text-slate-900 dark:text-slate-100">{baht(rentOut)}</b></span>}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="erp-thead"><tr>
@@ -171,7 +235,7 @@ export default function LoansPage() {
                         {v.shortage > 0 && <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" />ต้องตรวจนับ {formatIntQty(v.shortage)}</span>}
                       </td>
                       <td className="px-3 py-1.5">
-                        {action && <Button size="sm" variant="secondary" className="-my-1 whitespace-nowrap" onClick={() => openLoan(v.id, action.kind)}>{action.label}</Button>}
+                        {action && <Button size="sm" className={`whitespace-nowrap ${action.kind === 'receive' ? TASK_BUTTON.loan : ''}`} onClick={() => openLoan(v.id, action.kind)}>{action.label}</Button>}
                       </td>
                     </tr>
                   )
@@ -181,16 +245,13 @@ export default function LoansPage() {
           </table>
         </div>
         <Pagination className="px-3" currentPage={pageNow} totalItems={shown.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={pick(setPageSize)} />
-      </div>
+      </div>}
 
-      {open && !form && !report && (
-        <LoanDetailModal key={open.id} loan={open} startForm={startForm} canEdit={canEdit} onClose={() => setOpenId(null)} onEdit={(loan) => { setStartForm(null); setForm({ loan }) }} onPrint={(loan) => { setStartForm(null); setReport({ docNos: [loan.loan_no] }) }} onChanged={load} />
+      {open && !report && (
+        <LoanDetailModal key={open.id} loan={open} startForm={startForm} canEdit={canEdit} onClose={() => setOpenId(null)} onEdit={(loan) => { setStartForm(null); openForm(loan.id) }} onPrint={(loan) => { setStartForm(null); setReport({ docNos: [loan.loan_no] }) }} onChanged={load} />
       )}
       {guide && <LoanGuideModal onClose={() => setGuide(false)} />}
-      {report && <LoanHistoryModal views={views} docNos={report.docNos} onClose={() => setReport(null)} />}
-      {form && (
-        <LoanFormModal {...form} onClose={() => setForm(null)} onSaved={(id) => { setForm(null); openLoan(id); load() }} />
-      )}
+      {report && <LoanHistoryModal views={views} docNos={report.docNos} initial={{ date: dateFilter, direction, search }} onClose={() => setReport(null)} />}
     </div>
   )
 }

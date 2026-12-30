@@ -14,6 +14,7 @@ const PRDetail = lazy(() => import('./pages/purchasing/PRDetail'))
 const POForm = lazy(() => import('./pages/purchasing/POForm'))
 const PODetail = lazy(() => import('./pages/purchasing/PODetail'))
 const StoreLayout = lazy(() => import('./pages/store/StoreLayout'))
+const StoreActions = lazy(() => import('./pages/store/StoreActions'))
 const StockList = lazy(() => import('./pages/store/StockList'))
 const IssueForm = lazy(() => import('./pages/store/IssueForm'))
 const IssueList = lazy(() => import('./pages/store/IssueList'))
@@ -133,6 +134,7 @@ export default function App() {
         <Route path="store" element={<ProtectedRoute roles={ALL_ROLES}><StoreLayout /></ProtectedRoute>}>
           <Route index element={<StockList />} />
           <Route path="receipts" element={<ReceiptsList />} />
+          <Route path="actions" element={<StoreActions />} />
           <Route path="issue/new" element={<ProtectedRoute write="stock_issue" fallback="/store/issues"><IssueForm /></ProtectedRoute>} />
           <Route path="issues" element={<IssueList />} />
           <Route path="adjust" element={<ProtectedRoute write="stock_master" fallback="/store"><AdjustStock /></ProtectedRoute>} />
