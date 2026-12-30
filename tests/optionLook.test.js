@@ -31,6 +31,12 @@ test('sort choices are read by what they sort on, not as statuses', () => {
   assert.equal(kind('คงเหลือ (น้อย → มาก)', { sort: true }), 'number')
 })
 
+test('store choices are told apart by icon and colour', () => {
+  assert.deepEqual(['รับเข้าสโตร์', 'ปรับปรุงสต็อก', 'ยกมา'].map((l) => kind(l)), ['receive', 'adjust', 'opening'])
+  assert.deepEqual(['คืนของ (3)', 'ตัดชำรุด (1)', 'ค้างคืน (2)'].map((l) => kind(l)), ['returned', 'damaged', 'soon'])
+  assert.deepEqual(['7 วันล่าสุด', 'ช่วงวันที่', 'รายปี'].map((l) => kind(l)), ['date', 'date', 'date'])
+})
+
 test('money accounts are told apart', () => {
   assert.equal(kind('ธนาคารกสิกรไทย (1110-02)'), 'bank')
   assert.equal(kind('โอนเงินผ่านธนาคาร'), 'bank')

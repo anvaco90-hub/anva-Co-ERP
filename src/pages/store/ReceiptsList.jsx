@@ -29,31 +29,33 @@ import {
   X,
   FileText,
   Layers,
-  Calendar,
+  History,
+  Search,
+  Truck,
 } from 'lucide-react'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import Pagination from '../../components/Pagination'
-import TableSortFilter from '../../components/TableSortFilter'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
-import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
 import CurrencyInput from '../../components/CurrencyInput'
 import { usePaymentAccounts } from '../../components/usePaymentAccounts'
 import { NO_PAYMENT_ACCOUNTS_MSG, paymentAccountLabel } from '../../lib/paymentAccountOptions'
 import { toast } from '../../lib/toast'
-import { localToday, localYmd } from '../../lib/dates'
+import { localToday } from '../../lib/dates'
 import { lastPriceOf } from '../../lib/lastPurchasePrice'
 import { priceAfterPick } from '../../lib/purchasingPricing'
 import { nextItemCode } from '../../lib/nextItemCode'
 import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt, withLotJournals } from '../../lib/receiptLotDedupe'
-import FilterSelect from '../../components/common/FilterSelect'
 import Select from '../../components/common/Select'
 import { toneFromClass } from '../../lib/statusTone'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
+import { ChoiceCard } from './StoreFormParts'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
 // business-status badge colors: one hue per lot type so a stock return never looks like a purchase
@@ -63,7 +65,7 @@ const TYPE_BADGE = {
   migration: 'text-violet-800 dark:text-violet-300',
 }
 const SOURCE_FILTERS = [
-  { id: 'all', label: 'ทั้งหมด' },
+  { id: 'all', label: 'ที่มา: ทั้งหมด' },
   { id: 'receipt', label: 'รับเข้าสโตร์' },
   { id: 'adjustment', label: 'ปรับปรุงสต็อก' },
   { id: 'migration', label: 'ยกมา' },
@@ -114,14 +116,14 @@ export default function ReceiptsList() {
   }
 
   const RECEIPTS_SORT_OPTIONS = [
-    { value: 'date_desc', label: ' วันที่และเวลาล่าสุด (ใหม่  เก่า)' },
-    { value: 'date_asc', label: ' วันที่ (เก่า  ใหม่)' },
-    { value: 'name_asc', label: 'ชื่อพัสดุ ก  ฮ (A  Z)' },
-    { value: 'name_desc', label: 'ชื่อพัสดุ ฮ  ก (Z  A)' },
-    { value: 'code_asc', label: 'รหัสพัสดุ (น้อย  มาก: 0  9)' },
-    { value: 'code_desc', label: 'รหัสพัสดุ (มาก  น้อย: 9  0)' },
-    { value: 'qty_desc', label: 'จำนวนรับเข้า (มาก  น้อย)' },
-    { value: 'amount_desc', label: 'มูลค่ารับเข้า (มาก  น้อย)' },
+    { value: 'date_desc', label: 'วันที่ (ใหม่ ไป เก่า)' },
+    { value: 'date_asc', label: 'วันที่ (เก่า ไป ใหม่)' },
+    { value: 'name_asc', label: 'ชื่อพัสดุ (ก ไป ฮ)' },
+    { value: 'name_desc', label: 'ชื่อพัสดุ (ฮ ไป ก)' },
+    { value: 'code_asc', label: 'รหัสพัสดุ (น้อย ไป มาก)' },
+    { value: 'code_desc', label: 'รหัสพัสดุ (มาก ไป น้อย)' },
+    { value: 'qty_desc', label: 'จำนวน (มาก ไป น้อย)' },
+    { value: 'amount_desc', label: 'มูลค่า (มาก ไป น้อย)' },
   ]
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(20) // 10 | 20 | 50 | 100
@@ -133,42 +135,17 @@ export default function ReceiptsList() {
   const [loadError, setLoadError] = useState('')
   const [posLoading, setPosLoading] = useState(true)
 
-  // ตัวกรองช่วงเวลา (Date Range Filters)
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
-  const [datePreset, setDatePreset] = useState('all') // 'all' | 'today' | '7days' | '30days' | 'thisMonth' | 'thisYear' | 'custom'
-
-  const handleDatePreset = (preset) => {
-    setDatePreset(preset)
-    const today = new Date()
-    const formatDate = localYmd
-
-    if (preset === 'all') {
-      setStartDate('')
-      setEndDate('')
-    } else if (preset === 'today') {
-      const t = formatDate(today)
-      setStartDate(t)
-      setEndDate(t)
-    } else if (preset === '7days') {
-      const p = new Date()
-      p.setDate(today.getDate() - 7)
-      setStartDate(formatDate(p))
-      setEndDate(formatDate(today))
-    } else if (preset === '30days') {
-      const p = new Date()
-      p.setDate(today.getDate() - 30)
-      setStartDate(formatDate(p))
-      setEndDate(formatDate(today))
-    } else if (preset === 'thisMonth') {
-      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1)
-      setStartDate(formatDate(firstDay))
-      setEndDate(formatDate(today))
-    } else if (preset === 'thisYear') {
-      const firstDay = new Date(today.getFullYear(), 0, 1)
-      setStartDate(formatDate(firstDay))
-      setEndDate(formatDate(today))
-    }
+  const [dateFilter, setDateFilter] = useState(createDefaultAccountingDateFilter)
+  const hasFilters = activeMainTab === 'received'
+    ? Boolean(search.trim()) || dateFilter.mode !== 'all' || docViewMode !== 'business' || sourceFilter !== 'all'
+    : Boolean(search.trim()) || pendingStatusFilter !== 'all' || pendingDueFilter !== 'all'
+  const clearFilters = () => {
+    setSearch('')
+    setDateFilter(createDefaultAccountingDateFilter())
+    setDocViewMode('business')
+    setSourceFilter('all')
+    setPendingStatusFilter('all')
+    setPendingDueFilter('all')
   }
 
   // Form state สำหรับรับวัสดุเข้าโดยตรง
@@ -424,7 +401,7 @@ export default function ReceiptsList() {
   // รีเซ็ตหน้าเมื่อตัวกรองค้นหาหรือช่วงเวลาเปลี่ยน (ต้องอยู่ก่อน Early Return)
   useEffect(() => {
     setCurrentPage(1)
-  }, [search, startDate, endDate, pendingSortBy, pendingStatusFilter, pendingDueFilter])
+  }, [search, dateFilter, docViewMode, sourceFilter, pendingSortBy, pendingStatusFilter, pendingDueFilter])
 
   // ป้องกันการแสดงผลล็อตซ้ำซ้อน (Deduplication) ทั้งกรณีล็อตตรงกับ GRN และล็อตที่บันทึกซ้ำซ้อน
   const deduplicatedRows = useMemo(() => {
@@ -485,12 +462,10 @@ export default function ReceiptsList() {
         if (!match) return false
       }
 
-      if (startDate && r.received_date < startDate) return false
-      if (endDate && r.received_date > endDate) return false
-      return true
+      return matchesAccountingDateFilter(r.received_date, dateFilter)
     })
     return filterReceiptView(searched, { view: docViewMode, source: sourceFilter })
-  }, [deduplicatedRows, search, startDate, endDate, docViewMode, sourceFilter])
+  }, [deduplicatedRows, search, dateFilter, docViewMode, sourceFilter])
 
   const paginatedRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize
@@ -518,19 +493,31 @@ export default function ReceiptsList() {
   }, [filteredPendingPos, currentPage, pageSize])
 
   const totalValue = receiptTotalValue(shown)
+  const searchBox = (placeholder) => (
+    <div className="relative w-full sm:min-w-[200px] sm:max-w-xs sm:flex-1">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input className="erp-field pl-9" aria-label="ค้นหา" placeholder={placeholder} value={search} onChange={(e) => setSearch(e.target.value)} />
+    </div>
+  )
+  const clearButton = hasFilters && (
+    <button type="button" onClick={clearFilters} className="cursor-pointer px-1 font-semibold text-rose-700 hover:underline dark:text-rose-400">ล้างตัวกรอง</button>
+  )
 
   return (
     <div className="space-y-3 pb-10">
       {/* ส่วนหัว และปุ่มรับเข้า */}
       <PageHeader
         icon={ArrowDownToLine}
-        title="รับของเข้า (RI)"
-        subtitle="ล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง (ลงบัญชีให้ทั้งสองแบบ)"
-        actions={canEdit && (
+        title="รับของเข้า"
+        subtitle="ตรวจรับของตามใบสั่งซื้อ (PO) หรือรับวัสดุเข้าโดยตรง สต็อกเพิ่มทันทีที่บันทึก"
+        actions={<>
+          {activeMainTab === 'received' && <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} tooltip="พิมพ์ประวัติรับเข้า เลือกวัน เดือน ปี และโครงการได้" onClick={() => setShowReportModal(true)}>พิมพ์</Button>}
+          {canEdit && (
           <Button size="sm" icon={showStockInForm ? <ChevronUp className="h-4 w-4" /> : <Plus className="h-4 w-4" />} onClick={() => setShowStockInForm(!showStockInForm)}>
             {showStockInForm ? 'ซ่อนแบบฟอร์ม' : 'รับวัสดุเข้าโดยตรง'}
           </Button>
-        )}
+          )}
+        </>}
       />
 
       <LoadError error={loadError} onRetry={loadData} loading={!rows || posLoading} />
@@ -682,63 +669,10 @@ export default function ReceiptsList() {
         </div>
       )}
 
-      {/* แท็บหลัก: รับเข้าสโตร์แล้ว (ประวัติ RI) vs ใบสั่งซื้อรอรับเข้า (Pending Deliveries) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <StatusTabs
-            items={[
-              { key: 'received', label: 'ประวัติรับเข้า', count: shown.length },
-              { key: 'pending_po', label: 'รอรับของ', count: pendingPos.length, tone: 'warning' },
-            ]}
-            value={activeMainTab}
-            onChange={(k) => {
-              setActiveMainTab(k)
-              setCurrentPage(1)
-            }}
-          />
-
-          {/* ช่องค้นหาด่วน & ตัวเลือกการเรียงลำดับมาตรฐาน */}
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <input
-              className="input text-sm w-full sm:w-64"
-              placeholder={activeMainTab === 'received' ? "ค้นหารหัส / ชื่อพัสดุ / เลขที่ RI..." : "ค้นหาเลขที่ PO / ผู้ขาย / วัสดุ..."}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {activeMainTab === 'received' && (
-              <TableSortFilter
-                value={sortBy}
-                onChange={setSortBy}
-                options={RECEIPTS_SORT_OPTIONS}
-              />
-            )}
-            {activeMainTab === 'pending_po' && (
-              <>
-                <FilterSelect
-                  value={pendingStatusFilter}
-                  ariaLabel="กรองตามสถานะ"
-                  onChange={setPendingStatusFilter}
-                  options={[{ value: 'all', label: 'สถานะ: ทั้งหมด' }, { value: 'waiting', label: 'รอรับของ' }, { value: 'partial', label: 'รับบางส่วน' }]}
-                  className="w-44"
-                  buttonClassName="erp-field !h-9 !py-1"
-                />
-                <FilterSelect
-                  value={pendingDueFilter}
-                  ariaLabel="กรองตามกำหนดส่ง"
-                  onChange={setPendingDueFilter}
-                  options={[{ value: 'all', label: 'กำหนดส่ง: ทั้งหมด' }, { value: 'overdue', label: 'เกินกำหนด' }, { value: 'soon', label: 'ใกล้ถึงกำหนด (≤ 7 วัน)' }, { value: 'no_date', label: 'ไม่ระบุกำหนดส่ง' }]}
-                  className="w-56"
-                  buttonClassName="erp-field !h-9 !py-1"
-                />
-                <TableSortFilter
-                  value={pendingSortBy}
-                  onChange={setPendingSortBy}
-                  options={PENDING_PO_SORT_OPTIONS}
-                />
-              </>
-            )}
-          </div>
-        </div>
+      {/* เลือกงาน: ของที่ต้องรับ หรือดูของที่รับแล้ว */}
+      <div className="grid grid-cols-2 gap-3">
+        <ChoiceCard icon={Truck} label={posLoading ? 'รอรับของ' : `รอรับของ (${pendingPos.length} ใบ)`} selected={activeMainTab === 'pending_po'} onSelect={() => { setActiveMainTab('pending_po'); setCurrentPage(1) }} />
+        <ChoiceCard icon={History} label={rows ? `ประวัติรับเข้า (${deduplicatedRows.length} รายการ)` : 'ประวัติรับเข้า'} selected={activeMainTab === 'received'} onSelect={() => { setActiveMainTab('received'); setCurrentPage(1) }} />
       </div>
 
       {activeMainTab === 'pending_po' && (
@@ -754,7 +688,25 @@ export default function ReceiptsList() {
             </Link>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 text-sm dark:border-slate-800">
+              {searchBox('ค้นหาเลขที่ PO ผู้ขาย วัสดุ')}
+              <Select className="erp-field w-full sm:w-48" aria-label="สถานะ" value={pendingStatusFilter} onChange={(e) => setPendingStatusFilter(e.target.value)}>
+                <option value="all">สถานะ: ทั้งหมด</option>
+                <option value="waiting">รอรับของ</option>
+                <option value="partial">รับบางส่วน</option>
+              </Select>
+              <Select className="erp-field w-full sm:w-64" aria-label="กำหนดส่ง" value={pendingDueFilter} onChange={(e) => setPendingDueFilter(e.target.value)}>
+                <option value="all">กำหนดส่ง: ทั้งหมด</option>
+                <option value="overdue">เกินกำหนด</option>
+                <option value="soon">ใกล้ถึงกำหนด (≤ 7 วัน)</option>
+                <option value="no_date">ไม่ระบุกำหนดส่ง</option>
+              </Select>
+              <Select sort className="erp-field w-full sm:w-60" aria-label="เรียงลำดับ" value={pendingSortBy} onChange={(e) => setPendingSortBy(e.target.value)}>
+                {PENDING_PO_SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Select>
+              {clearButton}
+            </div>
             <div className="relative overflow-x-auto">
             <table className="table-auto w-full min-w-[860px] text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
               <thead className="erp-thead">
@@ -992,138 +944,26 @@ export default function ReceiptsList() {
       )}
 
       {activeMainTab === 'received' && (
-        <div className="space-y-2">
-          {/* แถบตัวกรองมุมมอง Dual-Status และช่วงเวลา */}
-          <div className="space-y-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-20 shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">มุมมอง</span>
-                <button
-                  onClick={() => { setDocViewMode('business'); setCurrentPage(1) }}
-                  className={`px-3 py-1 text-sm font-semibold rounded-lg transition ${
-                    docViewMode === 'business' ? 'bg-[var(--primary)] text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  เอกสารสโตร์
-                </button>
-                <button
-                  onClick={() => { setDocViewMode('accounting'); setCurrentPage(1) }}
-                  className={`px-3 py-1 text-sm font-semibold rounded-lg transition ${
-                    docViewMode === 'accounting' ? 'bg-[var(--primary)] text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  เอกสารบัญชีสต็อก (RI / GL)
-                </button>
-                <span className="hidden md:inline text-xs text-slate-500 dark:text-slate-400">
-                  {docViewMode === 'business'
-                    ? 'ทุกล็อตที่เข้าสโตร์ รวมปรับปรุง/ยกมา'
-                    : 'เฉพาะล็อตที่ลงบัญชีแล้ว (RI)'}
-                </span>
-              </div>
-
-              {/* ปุ่มพิมพ์รายงานประวัตินำเข้า (เลือกวัน/เดือน/ปี/โครงการ ได้) */}
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<Printer className="h-4 w-4" />}
-                tooltip="ออกรายงานและพิมพ์ประวัติการรับเข้าสโตร์ (เลือกวัน/เดือน/ปี ได้)"
-                onClick={() => setShowReportModal(true)}
-              >
-                พิมพ์รายงาน
-              </Button>
-            </div>
-
-        {/* ตัวกรองที่มา (ประเภทล็อต) */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-sm">
-          <span className="w-20 shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">ที่มา</span>
-          {SOURCE_FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => { setSourceFilter(f.id); setCurrentPage(1) }}
-              className={`px-2.5 py-1 rounded-lg text-sm font-semibold transition ${
-                sourceFilter === f.id
-                  ? 'bg-[var(--primary)] text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 text-sm dark:border-slate-800">
+          {searchBox('ค้นหารหัส ชื่อพัสดุ เลขที่ RI')}
+          <AccountingDateFilter bare compact value={dateFilter} onChange={setDateFilter} dateLabel="วันที่รับ" />
+          <Select className="erp-field w-full sm:w-48" aria-label="ที่มา" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
+            {SOURCE_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </Select>
+          <Select className="erp-field w-full sm:w-48" aria-label="การลงบัญชี" value={docViewMode} onChange={(e) => setDocViewMode(e.target.value)}>
+            <option value="business">บัญชี: ทั้งหมด</option>
+            <option value="accounting">ลงบัญชีแล้ว</option>
+          </Select>
+          <Select sort className="erp-field w-full sm:w-60" aria-label="เรียงลำดับ" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            {RECEIPTS_SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+          {clearButton}
         </div>
-
-        {/* ตัวกรองช่วงเวลาดูประวัติย้อนหลัง */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-sm">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="w-20 shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> ช่วงเวลา</span>
-            {[
-              { id: 'all', label: 'ทั้งหมด' },
-              { id: 'today', label: 'วันนี้' },
-              { id: '7days', label: '7 วันล่าสุด' },
-              { id: '30days', label: '30 วันล่าสุด' },
-              { id: 'thisMonth', label: 'เดือนนี้' },
-              { id: 'thisYear', label: `ปีนี้ (${new Date().getFullYear() + 543})` },
-            ].map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => handleDatePreset(p.id)}
-                className={`px-2.5 py-1 rounded-lg text-sm font-semibold transition ${
-                  datePreset === p.id
-                    ? 'bg-[var(--primary)] text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-500 dark:text-slate-400">ตั้งแต่</span>
-            <input
-              type="date"
-              className="input !py-1 !px-2 text-sm w-36"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value)
-                setDatePreset('custom')
-              }}
-            />
-            <span className="text-xs text-slate-500 dark:text-slate-400">ถึง</span>
-            <input
-              type="date"
-              className="input !py-1 !px-2 text-sm w-36"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value)
-                setDatePreset('custom')
-              }}
-            />
-            {(startDate || endDate) && (
-              <button
-                type="button"
-                onClick={() => handleDatePreset('all')}
-                className="text-sm text-rose-600 hover:underline px-1"
-                title="ล้างตัวกรองวันที่"
-              >
-                ล้าง
-              </button>
-            )}
-          </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-slate-200 px-4 py-2 text-sm tabular-nums text-slate-600 dark:border-slate-800 dark:text-slate-300">
+          <span><b className="text-slate-900 dark:text-slate-100">{shown.length}</b> รายการ{shown.some((r) => !isRealReceipt(r)) && ` (รับเข้าจริง ${shown.filter(isRealReceipt).length})`}</span>
+          <span>{docViewMode === 'accounting' ? 'มูลค่าตามบัญชี' : 'มูลค่ารับเข้าจริง (ไม่รวมปรับปรุง/ยกมา)'} <b className="text-slate-900 dark:text-slate-100">{baht(totalValue)}</b> บาท</span>
         </div>
-      </div>
-
-      <div className="text-sm text-slate-700 dark:text-slate-300 flex justify-between items-center font-medium">
-        <span>{docViewMode === 'accounting' ? 'มูลค่าตามบัญชี RI' : 'มูลค่ารับเข้าจริง (ไม่รวมปรับปรุง/ยกมา)'}: <b className="text-sky-800 dark:text-amber-400 font-mono text-sm font-bold">{baht(totalValue)}</b> บาท</span>
-        <span className="text-slate-500 dark:text-slate-400">
-          แสดง {shown.length} รายการ
-          {shown.some((r) => !isRealReceipt(r)) && ` (รับเข้าจริง ${shown.filter(isRealReceipt).length})`}
-        </span>
-      </div>
-
-      {/* ตารางแสดงล็อตรับเข้าพร้อม Dual Status Badges */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="relative overflow-x-auto">
         <table className="w-full text-sm min-w-[960px]">
           <thead className="erp-thead">
@@ -1275,7 +1115,6 @@ export default function ReceiptsList() {
           />
         )}
       </div>
-        </div>
       )}
       {/* Modal ลงทะเบียนพัสดุใหม่ด่วน (Quick Create New Item) */}
       {showQuickItemModal && (
@@ -1597,7 +1436,7 @@ export default function ReceiptsList() {
       {/* Modal พิมพ์รายงานประวัตินำเข้าสโตร์ (เลือกวัน/เดือน/ปี/โครงการ ได้) */}
       {showReportModal && (
         <GoodsReceiptReportModal
-          rows={rows || []}
+          rows={deduplicatedRows}
           projects={projects || []}
           userProfile={profile}
           sourceModule="store"

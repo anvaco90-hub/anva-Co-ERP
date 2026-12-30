@@ -650,7 +650,7 @@ export default function ItemsMaster() {
       {/* 1. Standard PageHeader */}
       <PageHeader
         icon={Layers}
-        title="ทะเบียนวัสดุ & หมวดหมู่"
+        title="ทะเบียนวัสดุ"
         subtitle="กำหนดข้อมูลหลัก รหัสพัสดุ จุดเตือนสั่งซื้อ และจัดการหมวดหมู่อย่างเป็นระบบ"
         actions={
           <>

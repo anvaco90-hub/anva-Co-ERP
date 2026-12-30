@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { Outlet, useLocation, Link } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
-import { moduleTabs } from '../../components/common/moduleTabs'
+import { NAV_ICONS, moduleTabs } from '../../components/common/moduleTabs'
+import { storeActionsFor } from '../../lib/roles'
 import { supabase } from '../../lib/supabase'
 
 export default function StoreLayout() {
@@ -35,16 +36,18 @@ export default function StoreLayout() {
   }, [location.pathname])
 
   const badges = { '/store/receipts': pendingPoCount, '/store/issues': pendingIssueCount }
-  const flatItems = moduleTabs('/store', location, profile?.role).map((t) => ({ ...t, badge: badges[t.to], badgeHighlight: true }))
+  const tabs = moduleTabs('/store', location, profile?.role).map((t) => ({ ...t, badge: badges[t.to], badgeHighlight: true }))
+
+  const actions = storeActionsFor(profile?.role).map((a) => ({ to: a.path, label: a.label, icon: NAV_ICONS[a.path] }))
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      <ModuleTabsBar attached items={flatItems} />
+      <ModuleTabsBar attached items={tabs} />
 
-      {/* Main Page Content */ }
-                < div >
-                <Outlet />
+      {/* Main Page Content */}
+      <div>
+        <Outlet context={actions} />
       </div>
-          </div>
-          )
+    </div>
+  )
 }

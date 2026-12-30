@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildPayrollReport, payrollPeriod, payPeriodLabel } from '../src/lib/payrollReport.js'
+import { buildPayrollReport, employeePayHistory, payrollPeriod, payPeriodLabel } from '../src/lib/payrollReport.js'
 import { nextHrAssetCode } from '../src/lib/hrUtils.js'
 import { rowClick } from '../src/lib/rowClick.js'
 
@@ -88,4 +88,19 @@ test('a pay period is named by its Thai month, or by its days when it is not a w
   assert.equal(payPeriodLabel('2026-12-25', '2026-12-25'), '25 ธันวาคม 2569')
   assert.equal(payPeriodLabel('2026-12-16', '2027-01-15'), '16 ธันวาคม 2569 - 15 มกราคม 2570')
   assert.equal(payPeriodLabel('', '2026-12-31'), '')
+})
+
+test('employee pay history splits salary, OT and bonus, finds OT inside old mixed rows and leaves cancelled out of totals', () => {
+  const h = employeePayHistory([
+    { id: 1, emp_id: 'a', pay_type: 'salary', net_pay: 1000, ot_amount: 0, bonus: 0 },
+    { id: 2, emp_id: 'a', pay_type: 'ot', net_pay: 200, ot_amount: 200, bonus: 0 },
+    { id: 3, emp_id: 'a', pay_type: 'bonus', net_pay: 450, ot_amount: 0, bonus: 500 },
+    { id: 4, emp_id: 'a', pay_type: null, net_pay: 1100, ot_amount: 100 },
+    { id: 5, emp_id: 'a', pay_type: 'salary', net_pay: 9999, status: 'cancelled' },
+    { id: 6, emp_id: 'b', pay_type: 'salary', net_pay: 7777, ot_amount: 50 },
+  ], 'a')
+  const ids = (rows) => rows.map((r) => r.id)
+  assert.deepEqual([ids(h.salary), ids(h.ot), ids(h.bonus)], [[1, 4, 5], [2, 4], [3]])
+  assert.deepEqual(h.totals, { salary: 2100, ot: 300, bonus: 500 })
+  assert.deepEqual(employeePayHistory([{ emp_id: undefined, net_pay: 1 }], undefined).salary, [])
 })

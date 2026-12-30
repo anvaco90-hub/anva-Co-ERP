@@ -613,7 +613,7 @@ export default function ProjectDetail() {
     canReturnStock && { group: "store", label: "คืนคลัง", to: `/store/adjust?project=${id}&tab=return_stock` },
     { group: "accounting", label: "ค่าใช้จ่าย", to: "/accounting/expenses" },
     { group: "accounting", label: "ลูกหนี้ AR", to: "/accounting/ar-aging" },
-    { group: "store", label: "ประวัติเบิก-คืน", to: "/store/issues" },
+    { group: "store", label: "ศูนย์ประวัติ", to: "/store/issues" },
   ].filter(Boolean);
   const signedStore = netStoreDelta < 0 ? `-${baht(Math.abs(netStoreDelta))}` : baht(netStoreCost);
   const usage = Number(budgetUsagePct);

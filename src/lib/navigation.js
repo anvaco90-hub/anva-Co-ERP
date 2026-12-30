@@ -1,7 +1,7 @@
 /**
  * Pure sidebar matching and breadcrumb helpers for Layout navigation.
  */
-import { NAV_ITEMS } from './roles.js'
+import { NAV_ITEMS, STORE_ACTIONS } from './roles.js'
 
 function matchesBasePath(basePath, pathname) {
   if (!basePath) return false
@@ -43,6 +43,9 @@ export function isNavChildActive(subPath, pathname = '/', search = '') {
   if (subPath === '/expenses' || subPath === '/store') {
     return pathname === subPath || pathname === `${subPath}/`
   }
+
+  // the pages behind its cards keep this entry selected
+  if (subPath === '/store/actions' && STORE_ACTIONS.some((a) => matchesBasePath(a.path, pathname))) return true
 
   return matchesBasePath(subPath, pathname)
 }
@@ -98,6 +101,9 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
       return { module: 'งานขายและเสนอราคา', feature, modulePath: '/quotations' }
     }
   }
+
+  const storeAction = STORE_ACTIONS.find((a) => matchesBasePath(a.path, pathname))
+  if (storeAction) return { module: 'สโตร์', feature: storeAction.label, modulePath: '/store' }
 
   const params = new URLSearchParams(search)
   const tab = params.get('tab')

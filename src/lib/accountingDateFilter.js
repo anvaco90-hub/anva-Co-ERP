@@ -1,3 +1,5 @@
+import { localYmd } from './dates.js'
+
 const THAI_MONTHS = [
   'มกราคม',
   'กุมภาพันธ์',
@@ -33,6 +35,15 @@ export function createDefaultAccountingDateFilter(now = new Date()) {
     fromDate: monthStartIso,
     toDate: todayIso,
   }
+}
+
+/**
+ * ช่วงลัด "N วันล่าสุด" นับถึงวันนี้: เป็นโหมด range ธรรมดา ส่วน preset ใช้แค่จำว่าเลือกปุ่มลัดไหน
+ */
+export function lastDaysFilter(days, now = new Date()) {
+  const from = new Date(now)
+  from.setDate(from.getDate() - days)
+  return { mode: 'range', preset: `last${days}`, fromDate: localYmd(from), toDate: localYmd(now) }
 }
 
 /**

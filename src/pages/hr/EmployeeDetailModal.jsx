@@ -13,6 +13,9 @@ import {
   findEmployeeHeldAssets,
 } from '../../lib/hrUtils'
 import LeaveTypeCard from './LeaveTypeCard'
+import EmployeePayHistory from './EmployeePayHistory'
+import { employeePayHistory } from '../../lib/payrollReport'
+import StatusTabs from '../../components/common/StatusTabs'
 import { LEAVE_TYPE_OPTIONS, leaveTypeMeta } from './leaveTypes'
 import { normalizeTaxId } from '../../lib/companyProfile'
 import { isValidTaxId } from '../../lib/whtPayee'
@@ -42,6 +45,11 @@ export default function EmployeeDetailModal({
   departmentsList = DEFAULT_HR_DEPARTMENTS,
   leaves = [],
   assets = [],
+  attendance = [],
+  payrollHistory = [],
+  payrollReady = true, // false = ประวัติเงินเดือนโหลดไม่สำเร็จหรือยังโหลดไม่เสร็จ
+  initialTab = 'info',
+  onOpenPayslip,
   canEdit = true,
   wageReady = false, // ฐานข้อมูลมีคอลัมน์ของ migration 234 แล้ว
   onClose,
@@ -49,6 +57,8 @@ export default function EmployeeDetailModal({
   onRequestDelete,
 }) {
   const isNew = !employee?.id
+  const [tab, setTab] = useState(isNew ? 'info' : initialTab)
+  const pay = useMemo(() => employeePayHistory(payrollHistory, employee?.id), [payrollHistory, employee?.id])
   const [form, setForm] = useState({
     emp_code: employee?.emp_code || '',
     full_name: employee?.full_name || '',
@@ -77,7 +87,7 @@ export default function EmployeeDetailModal({
   const [docName, setDocName] = useState('')
   const [uploadingDoc, setUploadingDoc] = useState(false)
   const [historyList, setHistoryList] = useState([])
-  const [showLeaveHistory, setShowLeaveHistory] = useState(false)
+  const [showLeaveHistory, setShowLeaveHistory] = useState(true)
   const [leaveTypeFilter, setLeaveTypeFilter] = useState('ALL')
   const [leaveYearFilter, setLeaveYearFilter] = useState('ALL')
   const [leaveMonthFilter, setLeaveMonthFilter] = useState('ALL')
@@ -235,13 +245,34 @@ export default function EmployeeDetailModal({
           />
         </div>
 
-        <form onSubmit={handleSave} className="p-4 space-y-3 text-sm">
+        <form
+          onSubmit={handleSave}
+          // Enter ในช่องค้นหา / ชื่อเอกสาร ต้องไม่บันทึกแล้วปิดหน้าต่าง
+          onKeyDown={(e) => { if (e.key === 'Enter' && tab !== 'info' && e.target.tagName === 'INPUT') e.preventDefault() }}
+          className="p-4 space-y-3 text-sm"
+        >
+          {!isNew && (
+            <StatusTabs
+              ariaLabel="ประวัติพนักงาน"
+              value={tab}
+              onChange={setTab}
+              items={[
+                { key: 'info', label: 'ข้อมูลพนักงาน' },
+                { key: 'salary', label: 'เงินเดือน', count: payrollReady ? pay.salary.length : null },
+                { key: 'ot', label: 'OT', count: payrollReady ? pay.ot.length : null },
+                { key: 'bonus', label: 'โบนัส', count: payrollReady ? pay.bonus.length : null },
+                { key: 'leave', label: 'การลา' },
+                { key: 'docs', label: 'เอกสาร', count: docs.length },
+              ]}
+            />
+          )}
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
             </div>
           )}
 
+          {tab === 'info' && (<>
           {/* Top Profile Header: Photo + Core Info */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col sm:flex-row gap-3 items-center sm:items-start">
             <div className="flex flex-col items-center gap-2 shrink-0">
@@ -496,7 +527,10 @@ export default function EmployeeDetailModal({
             )}
           </div>
 
+          </>)}
+
           {/* Section 3: Leave rights (company rule, the same for everyone) and what is left this year */}
+          {(isNew || tab === 'leave') && (
           <div className="rounded-xl border border-slate-200 p-3 space-y-2">
             <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">สิทธิ์ลาปี {new Date().getFullYear() + 543}</h4>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -505,9 +539,10 @@ export default function EmployeeDetailModal({
               ))}
             </div>
           </div>
+          )}
 
-          {/* Section 3.5: Employee Leave History (Collapsed by default + filterable by type & date) */}
-          {!isNew && (() => {
+          {/* Section 3.5: Employee Leave History (filterable by type & date) */}
+          {tab === 'leave' && (() => {
             const empLeaves = (leaves || []).filter((l) => l.emp_id === employee.id || l.emp_name === employee.full_name)
             const availableYears = [...new Set(empLeaves.map((l) => String(l.start_date || '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))].sort((a, b) => b.localeCompare(a))
             const thaiMonths = [
@@ -664,8 +699,20 @@ export default function EmployeeDetailModal({
             )
           })()}
 
+          {['salary', 'ot', 'bonus'].includes(tab) && (
+            <EmployeePayHistory
+              kind={tab}
+              rows={pay[tab]}
+              total={pay.totals[tab]}
+              ready={payrollReady}
+              attendance={attendance}
+              empId={employee.id}
+              onOpenPayslip={onOpenPayslip}
+            />
+          )}
+
           {/* Section 3.6: Salary, Position & Department History */}
-          {!isNew && (
+          {tab === 'salary' && (
             <div className="rounded-xl border border-slate-200 p-3 space-y-2.5">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-2">
                 <History className="h-4 w-4 text-[#1E88E5]" />
@@ -707,7 +754,7 @@ export default function EmployeeDetailModal({
           )}
 
           {/* Section 4: Online Documents */}
-          {!isNew && (
+          {tab === 'docs' && (
             <div className="rounded-xl border border-slate-200 p-3 space-y-3">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-[#1E88E5]" />
@@ -777,7 +824,7 @@ export default function EmployeeDetailModal({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div className="sticky bottom-0 -mx-4 !-mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
             <div>
               {!isNew && canEdit && onRequestDelete && (
                 <button

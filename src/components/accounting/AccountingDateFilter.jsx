@@ -1,10 +1,12 @@
 import { Calendar, RotateCcw } from 'lucide-react'
 import SearchableSelect from '../SearchableSelect'
+import Select from '../common/Select'
 import {
   THAI_MONTHS,
   createDefaultAccountingDateFilter,
   formatAccountingDateFilterLabel,
   getAvailableAccountingYears,
+  lastDaysFilter,
 } from '../../lib/accountingDateFilter'
 
 const MODES = [
@@ -15,6 +17,8 @@ const MODES = [
   { key: 'range', label: 'ช่วงวันที่' },
 ]
 
+const LAST_DAYS = [7, 30]
+
 /**
  * แถบตัวกรอง วัน / เดือน / ปี มาตรฐานสำหรับโมดูลบัญชี
  */
@@ -24,13 +28,14 @@ export default function AccountingDateFilter({
   dateLabel = 'ช่วงเวลา',
   className = '',
   bare = false, // วางในแถบเครื่องมือเดียวกับช่องค้นหา: ไม่มีกรอบของตัวเอง
+  compact = false, // เลือกโหมดจาก dropdown เดียวแทนแถวปุ่ม ไม่มีป้ายสรุป
 }) {
   const filter = value || createDefaultAccountingDateFilter()
   const years = getAvailableAccountingYears()
   const isFiltered = filter.mode !== 'all'
 
   const update = (patch) => {
-    onChange?.({ ...filter, ...patch })
+    onChange?.({ ...filter, preset: undefined, ...patch })
   }
 
   const resetToAll = () => {
@@ -39,9 +44,19 @@ export default function AccountingDateFilter({
 
   return (
     <div
-      className={`${bare ? '' : 'rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 px-3 py-2 '}flex flex-wrap items-center justify-between gap-2.5 ${className}`}
+      className={`${bare ? '' : 'rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 px-3 py-2 '}flex flex-wrap items-center justify-between gap-2.5 ${compact ? 'w-full sm:w-auto ' : ''}${className}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`flex flex-wrap items-center gap-2 ${compact ? 'w-full sm:w-auto' : ''}`}>
+        {compact ? (
+          <Select className="erp-field w-full sm:w-52" aria-label={dateLabel} value={filter.preset || filter.mode} onChange={(e) => {
+            const days = LAST_DAYS.find((d) => e.target.value === `last${d}`)
+            update(days ? lastDaysFilter(days) : { mode: e.target.value })
+          }}>
+            <option value="all">{`${dateLabel}: ทั้งหมด`}</option>
+            {LAST_DAYS.map((d) => <option key={d} value={`last${d}`}>{d} วันล่าสุด</option>)}
+            {MODES.filter((m) => m.key !== 'all').map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+          </Select>
+        ) : (<>
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shrink-0">
           <Calendar className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
           <span>{dateLabel}:</span>
@@ -67,6 +82,8 @@ export default function AccountingDateFilter({
             )
           })}
         </div>
+
+        </>)}
 
         {/* Contextual Date Inputs */}
         {filter.mode === 'day' && (
@@ -148,7 +165,7 @@ export default function AccountingDateFilter({
       </div>
 
       {/* Active Filter Pill + Reset */}
-      <div className="flex items-center gap-2">
+      {!compact && <div className="flex items-center gap-2">
         <span
           className={`text-xs font-medium tabular-nums ${
             isFiltered
@@ -170,7 +187,7 @@ export default function AccountingDateFilter({
             <span>ดูทั้งหมด</span>
           </button>
         )}
-      </div>
+      </div>}
     </div>
   )
 }
