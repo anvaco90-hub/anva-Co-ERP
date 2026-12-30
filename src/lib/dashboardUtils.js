@@ -1,21 +1,44 @@
 import { round2 } from './tax.js'
+import { preVat, siteCostLines } from './jobCostSheet.js'
+import { isCancelledStatus } from './projectFinancials.js'
+
+/** Expenses that are a cost of their own; the cost of a PO-linked expense is already in its PO. */
+export const isCostExpense = (exp) => !exp.po_id && !isCancelledStatus(exp.status)
+
 /**
- * Determine whether Supabase returned any real operational records across ERP modules.
- * Prevents Dashboard from forcing fake simulation data just because `sales_invoices` is empty.
+ * Revenue before VAT, one dated row per document: BL and cash sales (receipts without a BL), less credit notes.
+ * An opening balance is an old debt carried in, not a new sale.
  */
-export function hasAnyLiveData(realData) {
-  if (!realData || typeof realData !== 'object') return false
-  const keys = [
-    'invoices',
-    'quotations',
-    'purchaseOrders',
-    'apList',
-    'expenses',
-    'paymentTx',
-    'projects',
-    'inventoryItems',
+export function dashboardRevenueRows({ invoices = [], cashSales = [], creditNotes = [] }) {
+  const sales = [...invoices, ...cashSales]
+  const byId = new Map(sales.map((d) => [d.id, d]))
+  const row = (doc, sale, amount, isSale) => ({
+    date: doc.issue_date,
+    amount,
+    isSale,
+    projectId: sale.project_id || null,
+    projectName: sale.projects?.project_name || sale.notes || 'งานทั่วไป',
+    projectCode: sale.projects?.project_code || 'PRJ',
+  })
+  const live = (rows) => rows.filter((d) => !isCancelledStatus(d.status))
+  return [
+    ...live(sales).filter((d) => !d.is_opening_balance).map((d) => row(d, d, round2(preVat(d)), true)),
+    ...live(creditNotes)
+      .filter((c) => c.invoice_id || c.tax_receipt_id)
+      .map((c) => row(c, byId.get(c.invoice_id) || byId.get(c.tax_receipt_id) || c, -round2(preVat(c)), false)),
   ]
-  return keys.some((k) => Array.isArray(realData[k]) && realData[k].length > 0)
+}
+
+/** Cost before VAT, one dated row per document: expenses without a PO, and POs in the month they are ordered. */
+export function dashboardCostRows({ expenses = [], purchaseOrders = [], stockIns = [], fleet = [], laborLines = [], retentionPayments = [], payrollEntries = [] }) {
+  return [
+    ...siteCostLines({ fleet, laborLines, retentionPayments, payrollEntries }).map((l) => ({ date: l.date, amount: l.amount })),
+    // 177: bought straight into the store for a project, no PO and no expense
+    ...stockIns.filter((j) => j.accounting_status === 'อนุมัติแล้ว')
+      .map((j) => ({ date: j.entry_date, amount: round2((j.journal_entry_lines || []).reduce((s, l) => s + Number(l.debit || 0), 0)) })),
+    ...expenses.filter(isCostExpense).map((e) => ({ date: e.expense_date, amount: round2(preVat(e)) })),
+    ...purchaseOrders.filter((po) => !isCancelledStatus(po.status)).map((po) => ({ date: po.order_date, amount: round2(preVat(po)) })),
+  ]
 }
 
 /**
@@ -23,6 +46,46 @@ export function hasAnyLiveData(realData) {
  */
 export function getDashboardAgingReferenceDate(isDemoMode) {
   return isDemoMode ? new Date('2026-11-13') : new Date()
+}
+
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+const TH_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const EN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * Dashboard quick presets relative to refDate: this year, this quarter, this month, previous month.
+ * Each preset carries the filter state it sets (filterYear, filterMonth, start/end for a custom range).
+ */
+export function getDashboardPeriodPresets(refDate) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const y = refDate.getFullYear()
+  const m = refDate.getMonth() + 1
+  const q = Math.ceil(m / 3)
+  const qFirst = q * 3 - 2
+  const qLast = q * 3
+  const monthPreset = (id, yy, mm) => ({
+    id,
+    label: `${TH_SHORT[mm - 1]} ${String(yy + 543).slice(-2)}`,
+    title: `ประจำเดือน ${TH_MONTHS[mm - 1]} ${yy + 543} (${EN_SHORT[mm - 1]} ${yy})`,
+    filterYear: String(yy),
+    filterMonth: String(mm),
+    start: '',
+    end: '',
+  })
+  return [
+    { id: 'year', label: `ปี ${y + 543}`, title: `ปี พ.ศ. ${y + 543} (${y} ทั้งปี)`, filterYear: String(y), filterMonth: 'all', start: '', end: '' },
+    {
+      id: 'quarter',
+      label: `ไตรมาส ${q}`,
+      title: `ไตรมาสที่ ${q} / ${y + 543} (${TH_SHORT[qFirst - 1]} - ${TH_SHORT[qLast - 1]} ${y})`,
+      filterYear: String(y),
+      filterMonth: 'all',
+      start: `${y}-${pad(qFirst)}-01`,
+      end: `${y}-${pad(qLast)}-${pad(new Date(y, qLast, 0).getDate())}`,
+    },
+    monthPreset('month', y, m),
+    m === 1 ? monthPreset('prevMonth', y - 1, 12) : monthPreset('prevMonth', y, m - 1),
+  ]
 }
 
 /**
@@ -45,7 +108,7 @@ export function computeDashboardPaymentMetrics({
   )
 
   const disburseTx = (paymentTx || []).filter(
-    (t) => t?.document_type !== 'INV' && t?.document_type !== 'RC'
+    (t) => t?.document_type !== 'INV' && t?.document_type !== 'RC' && t?.status !== 'cancelled'
   )
 
   let transfer = 0

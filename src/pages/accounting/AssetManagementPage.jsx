@@ -1,32 +1,45 @@
+import { assetReportHtml } from '../../lib/documentPrints'
+import { printDoc } from '../../lib/printDoc'
+import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { useSearchParams } from 'react-router-dom'
+import { rowClick } from '../../lib/rowClick'
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { toast } from '../../lib/toast'
-import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
+import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument } from '../../lib/deleteFlow'
+import { rpcErrorText } from '../../lib/rpcErrors'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { localToday } from '../../lib/dates'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
-import { exportToCSV } from '../../lib/accounting'
-import { uploadFile } from '../../lib/files'
+import { exportToCSV, formatThaiDate } from '../../lib/accounting'
+import { ACCEPT_IMAGES, discardUnusedFile, uploadFile } from '../../lib/files'
+import R2Image from '../../components/R2Image'
 import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import StatusPillMenu from '../../components/common/StatusPillMenu'
 import SearchableSelect from '../../components/SearchableSelect'
 import AssetPurchaseExpenseModal from './AssetPurchaseExpenseModal'
+import AssetDisposalModal from './AssetDisposalModal'
 import {
+  ASSET_STATUS,
   DEFAULT_ASSET_CATEGORIES,
   generateAssetCode,
   calcMonthsUsed,
-  formatThaiDateDMY,
-  hasOverlappingDepreciationPeriod,
+  canRepostPeriod,
   computePeriodDepreciation,
   buildDepreciationCsvRows,
+  assetPostings,
+  computeReportFigures,
+  postDepreciation,
 } from '../../lib/assetManagementUtils'
 import {
   Landmark,
   Plus,
-  Settings2,
-  Calculator,
   CheckCircle2,
   X,
   Receipt,
@@ -54,59 +67,41 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
+import StatusBadge from '../../components/common/StatusBadge'
+import StatusTabs from '../../components/common/StatusTabs'
+import TableState from '../../components/common/TableState'
+import Select from '../../components/common/Select'
 
 const ASSET_STATUS_META = {
-  in_use: {
-    value: 'in_use',
-    label: 'ใช้งานอยู่',
-    pill: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/80',
-    iconColor: 'text-emerald-600',
-    Icon: CheckCircle2,
-  },
-  disposed: {
-    value: 'disposed',
-    label: 'จำหน่ายแล้ว',
-    pill: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/80',
-    iconColor: 'text-amber-600',
-    Icon: Tag,
-  },
-  inactive: {
-    value: 'inactive',
-    label: 'ชำรุด/ตัดจำหน่าย',
-    pill: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100/80',
-    iconColor: 'text-rose-600',
-    Icon: Ban,
-  },
+  in_use: { ...ASSET_STATUS.in_use, Icon: CheckCircle2 },
+  disposed: { ...ASSET_STATUS.disposed, Icon: Tag },
+  inactive: { ...ASSET_STATUS.inactive, Icon: Ban },
 }
 
-const ASSET_COA_OPTIONS = [
-  { code: '1510-01', name: '1510-01 อาคารสำนักงานและสโตร์' },
-  { code: '1520-01', name: '1520-01 ยานพาหนะและเครื่องจักรกลหนัก' },
-  { code: '12612', name: '12612 คอมพิวเตอร์และอุปกรณ์' },
-  { code: '1590-01', name: '1590-01 ค่าเสื่อมราคาสะสม' },
-  { code: '18612', name: '18612 ค่าเสื่อมราคาสะสม คอมพิวเตอร์' },
-  { code: '5240-01', name: '5240-01 ค่าเสื่อมราคาและค่าตัดจำหน่าย' },
-  { code: '58612', name: '58612 ค่าเสื่อมราคา คอมพิวเตอร์' },
-  { code: '58711', name: '58711 ค่าตัดจำหน่าย ซอฟต์แวร์' },
-]
-
 export default function AssetManagementPage() {
+  const company = useCompanyProfile()
   const { profile } = useAuth()
   const today = localToday()
   const yearStart = `${today.slice(0, 4)}-01-01`
 
-  const [activeSubMenu, setActiveSubMenu] = useState('register') // 'register' | 'depreciation' | 'categories'
+  const [searchParams] = useSearchParams()
+  const [activeSubMenu, setActiveSubMenu] = useState(() => (searchParams.get('tab') === 'depreciation' ? 'depreciation' : 'register')) // 'register' | 'depreciation' | 'categories'
   const [assets, setAssets] = useState([])
   const [assetExpenses, setAssetExpenses] = useState([])
   const [vendors, setVendors] = useState([])
   const [projects, setProjects] = useState([])
   const [categories, setCategories] = useState(DEFAULT_ASSET_CATEGORIES)
   const [postings, setPostings] = useState([])
+  const [coaAccounts, setCoaAccounts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [formError, setFormError] = useState('') // of whichever dialog is open
   const [showBuyAssetExpModal, setShowBuyAssetExpModal] = useState(false)
 
   // Register List View Filters & Pagination
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [statusFilter, setStatusFilter] = useState('ALL') // 'ALL' | 'in_use' | 'disposed' | 'inactive'
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -115,6 +110,7 @@ export default function AssetManagementPage() {
   const [pageSize, setPageSize] = useState(20)
   const [openRowMenuId, setOpenRowMenuId] = useState(null)
   const [reportAsset, setReportAsset] = useState(null)
+  const [disposingAsset, setDisposingAsset] = useState(null)
 
   // Register / Detail Form Modal
   const [showRegisterModal, setShowRegisterModal] = useState(false)
@@ -145,11 +141,13 @@ export default function AssetManagementPage() {
   const [assignedTo, setAssignedTo] = useState('')
   const [notes, setNotes] = useState('')
   const [imageUrl, setImageUrl] = useState('')
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [attachments, setAttachments] = useState([])
   const [savingAsset, setSavingAsset] = useState(false)
 
   // Category Modal
   const [showCatModal, setShowCatModal] = useState(false)
+  useEffect(() => { setFormError('') }, [showRegisterModal, showCatModal])
   const [editingCatId, setEditingCatId] = useState(null)
   const [catNameTh, setCatNameTh] = useState('')
   const [catNameEn, setCatNameEn] = useState('')
@@ -170,35 +168,36 @@ export default function AssetManagementPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [assetRes, expRes, catRes, postRes, venList, prjRes] = await Promise.all([
-        supabase.from('company_assets').select('*').order('created_at', { ascending: false }),
-        supabase
+      const [assetRes, expRes, catRes, postRes, venRes, prjRes, coaRes] = await Promise.all([
+        fetchAll(() => supabase.from('company_assets').select('*').order('created_at', { ascending: false })),
+        fetchAll(() => supabase
           .from('expenses')
           .select('id, expense_no, expense_date, description, subtotal, total_amount, is_asset')
           .eq('is_asset', true)
           .neq('status', 'ยกเลิก')
-          .order('expense_date', { ascending: false }),
+          .order('expense_date', { ascending: false })),
         supabase
           .from('asset_categories')
           .select('*')
-          .order('created_at', { ascending: true })
-          .then((r) => (r.error ? { data: null } : r)),
-        supabase
+          .order('created_at', { ascending: true }),
+        fetchAll(() => supabase
           .from('asset_depreciation_postings')
           .select('*')
-          .order('period_end', { ascending: false })
-          .then((r) => (r.error ? { data: [] } : r)),
-        fetchUnifiedVendors().catch(() => []),
+          .order('period_end', { ascending: false })),
+        asResult(fetchUnifiedVendors()),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
+        fetchAll(() => supabase.from('chart_of_accounts').select('id, account_code, account_name_th, account_category').eq('is_active', true).order('account_code')),
       ])
 
+      setLoadError(loadErrorOf(assetRes, expRes, catRes, postRes, venRes, prjRes, coaRes))
+      setCoaAccounts(coaRes.data || [])
       setAssets(assetRes.data || [])
       setAssetExpenses(expRes.data || [])
       if (Array.isArray(catRes.data) && catRes.data.length > 0) {
         setCategories(catRes.data)
       }
       setPostings(postRes.data || [])
-      setVendors(venList || [])
+      setVendors(venRes.data || [])
       setProjects(prjRes?.data || [])
     } finally {
       setLoading(false)
@@ -209,7 +208,18 @@ export default function AssetManagementPage() {
     loadData()
   }, [loadData])
 
-  const hasActivePostings = postings.some((p) => p.status !== 'cancelled')
+  // a code saved earlier but missing from the chart stays visible, so it can be seen and replaced
+  const coaOptions = useMemo(() => {
+    // 15xx fixed assets and accumulated depreciation, 52xx expenses
+    const known = coaAccounts.filter((a) => /^(15|52)/.test(a.account_code)).map((a) => ({ code: a.account_code, name: `${a.account_code} ${a.account_name_th || ''}`.trim() }))
+    const saved = [catAssetAcc, catDeprAcc, catAccumAcc].filter((code, i, all) => code && all.indexOf(code) === i && !known.some((k) => k.code === code))
+    return [...known, ...saved.map((code) => ({ code, name: `${code} (ไม่มีในผังบัญชี)` }))]
+  }, [coaAccounts, catAssetAcc, catDeprAcc, catAccumAcc])
+
+  // posted depreciation is worked out from these figures again on disposal, so they are locked (also in the DB, 207 and 208)
+  const editingAsset = editingAssetId && assets.find((a) => a.id === editingAssetId)
+  const figuresLocked = Boolean(editingAsset && (editingAsset.disposal_journal_entry_id || assetPostings(editingAsset, postings).length))
+  const editingStatus = ASSET_STATUS[editingAsset?.status] || ASSET_STATUS.in_use
 
   const resetAssetForm = (mode = 'opening_balance') => {
     setEditingAssetId(null)
@@ -290,11 +300,12 @@ export default function AssetManagementPage() {
   const handleSaveAsset = async (e) => {
     e.preventDefault()
     if (!assetName.trim()) return
+    setFormError('')
     setSavingAsset(true)
     try {
       const catObj = categories.find((c) => c.name === categoryName) || categories[0]
       const yearsNum = Math.max(0.1, Number(usefulLifeYears) || catObj?.useful_life_years || 5)
-      let payload = {
+      const payload = {
         asset_code: assetCode.trim() || generateAssetCode(purchaseDate),
         asset_name: assetName.trim(),
         description: description.trim() || null,
@@ -320,33 +331,25 @@ export default function AssetManagementPage() {
         attachments,
         source_type: registerMode,
         source_expense_id: registerMode === 'expense_purchase' ? selectedExpId || null : null,
-        asset_account_code: catObj?.asset_account_code || '1520-01',
-        depreciation_account_code: catObj?.depreciation_account_code || '5240-01',
-        accum_depr_account_code: catObj?.accum_depr_account_code || '1590-01',
-        status: 'in_use',
+        ...(figuresLocked ? {} : {
+          asset_account_code: catObj?.asset_account_code || '1520-01',
+          depreciation_account_code: catObj?.depreciation_account_code || '5240-01',
+          accum_depr_account_code: catObj?.accum_depr_account_code || '1590-01',
+        }),
+        ...(editingAssetId ? {} : { status: 'in_use' }), // an edit must not bring a disposed asset back
       }
 
-      for (let i = 0; i < 16; i++) {
-        const query = editingAssetId
-          ? supabase.from('company_assets').update(payload).eq('id', editingAssetId)
-          : supabase.from('company_assets').insert(payload)
-        const { error: saveErr } = await query
-        if (!saveErr) break
-        const colMatch =
-          saveErr?.message?.match(/column "(.*?)" of relation "company_assets" does not exist/i) ||
-          saveErr?.message?.match(/Could not find the '(.*?)' column of 'company_assets'/i)
-        if (colMatch && colMatch[1]) {
-          delete payload[colMatch[1]]
-          continue
-        }
-        throw saveErr
-      }
+      const { error: saveErr } = editingAssetId
+        ? await supabase.from('company_assets').update(payload).eq('id', editingAssetId)
+        : await supabase.from('company_assets').insert(payload)
+      if (saveErr) throw saveErr
 
+      discardUnusedFile('company_assets', assets.find((a) => a.id === editingAssetId)?.image_url, imageUrl)
       setShowRegisterModal(false)
       resetAssetForm()
       await loadData()
     } catch (err) {
-      toast(err.message || 'บันทึกสินทรัพย์ไม่สำเร็จ')
+      setFormError(err.message || 'บันทึกสินทรัพย์ไม่สำเร็จ')
     } finally {
       setSavingAsset(false)
     }
@@ -365,8 +368,10 @@ export default function AssetManagementPage() {
       salvage_value: formSalvageNum,
       useful_life_years: formYearsNum,
       brought_forward_depreciation: hasBroughtForward ? Number(broughtForwardDepr) || 0 : 0,
+      brought_forward_date: hasBroughtForward ? broughtForwardDate : null,
       start_use_date: startUseDate,
       depreciate_enabled: depreciateEnabled,
+      status: editingStatus.value,
     },
     startUseDate || today,
     today
@@ -413,14 +418,17 @@ export default function AssetManagementPage() {
     }
     if (editingCatId && !String(editingCatId).startsWith('cat-') && !String(editingCatId).startsWith('local-')) {
       const { error: catErr } = await supabase.from('asset_categories').update(row).eq('id', editingCatId)
-      if (catErr) { toast(`บันทึกหมวดสินทรัพย์ไม่สำเร็จ: ${catErr.message}`); return }
+      if (catErr) { setFormError(`บันทึกหมวดสินทรัพย์ไม่สำเร็จ: ${catErr.message}`); return }
       setCategories((prev) => prev.map((c) => (c.id === editingCatId ? { ...c, ...row } : c)))
     } else if (editingCatId) {
       setCategories((prev) => prev.map((c) => (c.id === editingCatId ? { ...c, ...row } : c)))
     } else {
       const { data, error } = await supabase.from('asset_categories').insert(row).select().single()
       if (!error && data) setCategories((prev) => [...prev, data])
-      else setCategories((prev) => [...prev, { id: `local-${Date.now()}`, ...row }])
+      else {
+        setCategories((prev) => [...prev, { id: `local-${Date.now()}`, ...row }])
+        toast(`หมวด ${row.name} ยังไม่ลงฐานข้อมูล ใช้ได้จนกว่าจะรีเฟรชหน้า: ${error?.message || 'ไม่ทราบสาเหตุ'}`, 'error')
+      }
     }
     setShowCatModal(false)
   }
@@ -497,7 +505,7 @@ export default function AssetManagementPage() {
   }, [depreciationRows])
 
   const isPeriodLocked = useMemo(
-    () => hasOverlappingDepreciationPeriod(postings, periodStart, periodEnd),
+    () => !canRepostPeriod(postings, { start: periodStart, end: periodEnd }),
     [postings, periodStart, periodEnd]
   )
 
@@ -505,6 +513,25 @@ export default function AssetManagementPage() {
     const y = Number(periodStart.slice(0, 4)) + delta
     setPeriodStart(`${y}-01-01`)
     setPeriodEnd(`${y}-12-31`)
+  }
+
+  const setAssetStatus = async (asset, status) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    if (status === (asset.status || 'in_use')) return
+    if (status === 'disposed') return setDisposingAsset(asset)
+    if (asset.disposal_journal_entry_id) {
+      const reason = await promptDialog(
+        'ยกเลิกการจำหน่าย {subject}?\nระบบจะกลับรายการสมุดรายวันการจำหน่าย (ลงวันที่วันนี้) แล้วเปลี่ยนสถานะเป็นใช้งานอยู่',
+        { title: 'ยกเลิกการจำหน่าย', confirmLabel: 'ยกเลิกการจำหน่าย', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการยกเลิก (บังคับ)', subject: asset.asset_code }
+      )
+      if (!reason?.trim()) return
+      const { error: cancelErr } = await supabase.rpc('cancel_asset_disposal', { p_asset_id: asset.id, p_reason: reason.trim() })
+      if (cancelErr) return toast(`ยกเลิกการจำหน่ายไม่สำเร็จ: ${rpcErrorText(cancelErr)}`, 'error')
+      return loadData()
+    }
+    const { error } = await supabase.from('company_assets').update({ status }).eq('id', asset.id)
+    if (error) return toast(`เปลี่ยนสถานะไม่สำเร็จ: ${error.message}`, 'error')
+    setAssets((prev) => prev.map((x) => (x.id === asset.id ? { ...x, status } : x)))
   }
 
   const handlePostDepreciationGL = async () => {
@@ -523,108 +550,35 @@ export default function AssetManagementPage() {
     setPostingDepr(true)
     setPostingMsg('')
     try {
+      // one transaction (214, 217): the database refuses an overlapping period or a disposed asset, and leaves no half-posted journal
       const totalDepr = Math.round(deprTotals.periodDepr * 100) / 100
-      const jvNo = `DEP${periodEnd.replace(/-/g, '').slice(0, 6)}${Math.floor(100 + Math.random() * 900)}`
-      const { data: coaRows } = await supabase
-        .from('chart_of_accounts')
-        .select('id, account_code')
-        .in('account_code', ['5240-01', '1590-01'])
-
-      const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
-      const { data: jvRow, error: jvErr } = await supabase
-        .from('journal_entries')
-        .insert({
-          entry_no: jvNo,
-          entry_date: periodEnd,
-          source_module: 'manual',
-          reference_type: 'ADJ',
-          description: `บันทึกค่าเสื่อมราคาสินทรัพย์ถาวร งวด ${periodStart} ถึง ${periodEnd}`,
-          accounting_status: 'อนุมัติแล้ว',
-        })
-        .select()
-        .single()
-
-      if (jvErr) throw jvErr
-
-      const rollbackDeprJv = async () => {
-        if (!jvRow?.id) return
-        await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', jvRow.id)
-        await supabase.from('journal_entries').delete().eq('id', jvRow.id)
-      }
-      if (!jvRow?.id || !coaMap['5240-01'] || !coaMap['1590-01']) {
-        await rollbackDeprJv()
-        throw new Error('ไม่พบผังบัญชี 5240-01 / 1590-01 จึงยกเลิกการบันทึกค่าเสื่อมราคา')
-      }
-      const { error: linesErr } = await supabase.from('journal_entry_lines').insert([
-        {
-          journal_entry_id: jvRow.id,
-          account_id: coaMap['5240-01'],
-          debit: totalDepr,
-          credit: 0,
-          line_description: `ค่าเสื่อมราคาสินทรัพย์ (${depreciationRows.length} รายการ)`,
-        },
-        {
-          journal_entry_id: jvRow.id,
-          account_id: coaMap['1590-01'],
-          debit: 0,
-          credit: totalDepr,
-          line_description: `ค่าเสื่อมราคาสะสม (${periodStart} - ${periodEnd})`,
-        },
-      ])
-      if (linesErr) {
-        await rollbackDeprJv()
-        throw linesErr
-      }
-
-      const { error: postErr } = await supabase
-        .from('asset_depreciation_postings')
-        .insert({
-          posting_no: jvNo,
-          period_start: periodStart,
-          period_end: periodEnd,
-          total_depreciation: totalDepr,
-          asset_count: depreciationRows.length,
-          journal_entry_id: jvRow?.id || null,
-          status: 'posted',
-        })
-      if (postErr) {
-        await rollbackDeprJv()
-        throw postErr
-      }
+      const jvNo = await postDepreciation(supabase, { start: periodStart, end: periodEnd, rows: depreciationRows })
 
       setPostingMsg(`บันทึกบัญชีค่าเสื่อมราคาเลขที่ ${jvNo} ยอด ${baht(totalDepr)} บาท ลงสมุดรายวันเรียบร้อยแล้ว`)
       await loadData()
     } catch (err) {
       toast(err.message || 'บันทึกบัญชีค่าเสื่อมราคาไม่สำเร็จ')
+      await loadData() // refused because another tab or user changed something: show the current figures
     } finally {
       setPostingDepr(false)
     }
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Formal Enterprise Header + Unified Action Bar + 3-Submodule Tabs */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm relative z-20">
-        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="h-10 w-10 rounded-xl bg-[#E3F2FD] text-[#1E88E5] flex items-center justify-center shrink-0">
-              <Landmark className="h-5 w-5" />
-            </span>
-            <div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                จัดการสินทรัพย์และค่าเสื่อมราคา
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                ทะเบียนสินทรัพย์ถาวร ตั้งค่าหมวดหมู่ผังบัญชี 3 ขา และคำนวณบันทึกค่าเสื่อมราคาตามวันใช้งานจริง
-              </p>
-            </div>
-          </div>
-
+      <PageHeader
+        icon={Landmark}
+        title="จัดการสินทรัพย์ (Assets)"
+        subtitle="ทะเบียนสินทรัพย์ถาวร หมวดหมู่และผังบัญชี และบันทึกค่าเสื่อมราคา"
+        actions={<>
           {/* Unified Top-Right Action Bar */}
           {activeSubMenu === 'register' && (
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Download className="h-4 w-4" />}
                 onClick={() => {
                   const rows = filteredAssets.map((a, idx) => {
                     const calc = computePeriodDepreciation(a, a.start_use_date || a.purchase_date || today, today)
@@ -633,41 +587,33 @@ export default function AssetManagementPage() {
                       รหัสสินทรัพย์: a.asset_code,
                       ชื่อสินทรัพย์: a.asset_name,
                       หมวดหมู่สินทรัพย์: a.category,
-                      วันที่เริ่มใช้งาน: formatThaiDateDMY(a.start_use_date || a.purchase_date),
+                      วันที่เริ่มใช้งาน: formatThaiDate(a.start_use_date || a.purchase_date),
                       ราคาซื้อ: Number(a.purchase_cost || 0),
                       มูลค่าทางบัญชี: calc.netBookValue,
-                      สถานะสินทรัพย์: a.status === 'disposed' ? 'จำหน่ายแล้ว' : a.status === 'inactive' ? 'ชำรุด/ตัดจำหน่าย' : 'ใช้งานอยู่',
+                      สถานะสินทรัพย์: (ASSET_STATUS[a.status] || ASSET_STATUS.in_use).label,
                     }
                   })
                   exportToCSV(`Assets_${today}`, rows)
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
               >
-                <Download className="h-4 w-4 text-[#1E88E5]" />
-                <span>ดาวน์โหลด</span>
-              </button>
+                ดาวน์โหลด
+              </Button>
 
               <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setShowAddMenu((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>เพิ่มสินทรัพย์</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-85" />
-                </button>
+                <Button size="sm" icon={<Plus className="h-4 w-4" />} aria-haspopup="menu" aria-expanded={showAddMenu} onClick={() => setShowAddMenu((v) => !v)}>
+                  <span className="inline-flex items-center gap-1.5">เพิ่มสินทรัพย์ <ChevronDown className="h-3.5 w-3.5 opacity-85" /></span>
+                </Button>
                 {showAddMenu && (
                   <>
                     <div className="fixed inset-0 z-30" onClick={() => setShowAddMenu(false)} />
-                    <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-40 text-xs">
+                    <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-40 text-sm dark:border-slate-700 dark:bg-slate-900">
                       <button
                         type="button"
                         onClick={() => {
                           setShowAddMenu(false)
                           if (requireWrite(profile?.role, 'accounting')) setShowBuyAssetExpModal(true)
                         }}
-                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
+                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100 cursor-pointer flex items-center gap-2"
                       >
                         <Receipt className="h-3.5 w-3.5 shrink-0 text-[#68B92E]" />
                         <span>ซื้อสินทรัพย์มาใหม่</span>
@@ -679,7 +625,7 @@ export default function AssetManagementPage() {
                           resetAssetForm('opening_balance')
                           if (requireWrite(profile?.role, 'accounting')) setShowRegisterModal(true)
                         }}
-                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
+                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100 cursor-pointer flex items-center gap-2"
                       >
                         <Package className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />
                         <span>เพิ่มสินทรัพย์ยกมา</span>
@@ -692,154 +638,103 @@ export default function AssetManagementPage() {
           )}
 
           {activeSubMenu === 'depreciation' && deprTab === 'calculate' && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => exportToCSV(`Depreciation_${periodStart}_${periodEnd}`, buildDepreciationCsvRows(depreciationRows, periodStart, periodEnd))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
-              >
-                <Download className="h-4 w-4 text-[#68B92E]" />
-                <span>ดาวน์โหลดเป็น Excel</span>
-              </button>
-              <button
-                type="button"
-                disabled={postingDepr || isPeriodLocked}
-                onClick={handlePostDepreciationGL}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white shadow-2xs cursor-pointer disabled:opacity-50"
-              >
-                {isPeriodLocked ? <Lock className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                <span>{isPeriodLocked ? 'งวดนี้ลงบัญชีแล้ว' : postingDepr ? 'กำลังลงบัญชี...' : 'บันทึกบัญชีค่าเสื่อมราคา'}</span>
-              </button>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Button size="sm" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={() => exportToCSV(`Depreciation_${periodStart}_${periodEnd}`, buildDepreciationCsvRows(depreciationRows, periodStart, periodEnd))}>ดาวน์โหลดเป็น Excel</Button>
+              <Button size="sm" loading={postingDepr} disabled={isPeriodLocked} icon={isPeriodLocked ? <Lock className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />} onClick={handlePostDepreciationGL}>
+                {isPeriodLocked ? 'งวดนี้ลงบัญชีแล้ว' : postingDepr ? 'กำลังลงบัญชี...' : 'บันทึกบัญชีค่าเสื่อมราคา'}
+              </Button>
             </div>
           )}
 
           {activeSubMenu === 'categories' && (
-            <button
-              type="button"
-              onClick={() => openCategoryModal(null)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>เพิ่มหมวดหมู่สินทรัพย์</span>
-            </button>
+            <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => openCategoryModal(null)}>เพิ่มหมวดหมู่สินทรัพย์</Button>
           )}
-        </div>
+        </>}
+      />
 
-        {/* Formal 3-Submodule Navigation Bar */}
-        <div className="px-5 rounded-b-2xl border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap gap-1">
-          {[
-            { id: 'register', label: 'รายการสินทรัพย์ (Asset Register)', icon: Landmark, count: assets.length },
-            { id: 'depreciation', label: 'บันทึกค่าเสื่อมราคา', icon: Calculator, count: postings.length },
-            { id: 'categories', label: 'ตั้งค่าหมวดหมู่สินทรัพย์', icon: Settings2, count: categories.length },
-          ].map((tab) => {
-            const Icon = tab.icon
-            const isActive = activeSubMenu === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveSubMenu(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
-                  isActive
-                    ? 'border-[#1E88E5] text-[#1E88E5] bg-white dark:bg-slate-900'
-                    : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-white/60'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-                <span
-                  className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-[10px] font-semibold tabular-nums leading-none ${
-                    isActive
-                      ? 'bg-sky-50 text-sky-700 border-sky-200'
-                      : 'bg-slate-50 text-slate-600 border-slate-200'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+      {/* Formal 3-Submodule Navigation Bar */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
+        <StatusTabs
+          ariaLabel="เมนูย่อยสินทรัพย์"
+          value={activeSubMenu}
+          onChange={setActiveSubMenu}
+          items={[
+            { key: 'register', label: 'รายการสินทรัพย์ (Asset Register)', count: assets.length },
+            { key: 'depreciation', label: 'บันทึกค่าเสื่อมราคา', count: postings.length },
+            { key: 'categories', label: 'ตั้งค่าหมวดหมู่สินทรัพย์', count: categories.length },
+          ]}
+        />
       </div>
+
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* ==================================================================== */}
       {/* SUB-MENU 1: ASSET REGISTER                                           */}
       {/* ==================================================================== */}
       {activeSubMenu === 'register' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Formal Summary KPI Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
-              <div className="text-[11px] font-semibold text-slate-500">สินทรัพย์ในทะเบียน</div>
-              <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {filteredAssets.length} <span className="text-xs font-normal text-slate-500">รายการ</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
+              <div className="text-xs font-semibold text-slate-500">สินทรัพย์ในทะเบียน</div>
+              <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                {filteredAssets.length} <span className="text-sm font-normal text-slate-500">รายการ</span>
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
-              <div className="text-[11px] font-semibold text-slate-500">ราคาซื้อรวม (Cost)</div>
-              <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {baht(totalRegisterCost)} <span className="text-xs font-normal text-slate-500">บาท</span>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
+              <div className="text-xs font-semibold text-slate-500">ราคาซื้อรวม (Cost)</div>
+              <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                {baht(totalRegisterCost)} <span className="text-sm font-normal text-slate-500">บาท</span>
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
-              <div className="text-[11px] font-semibold text-slate-500">มูลค่าทางบัญชีสุทธิ (NBV)</div>
-              <div className="mt-1 text-xl font-bold tabular-nums text-[#1E88E5]">
-                {baht(deprTotals.nbv)} <span className="text-xs font-normal text-slate-500">บาท</span>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
+              <div className="text-xs font-semibold text-slate-500">มูลค่าทางบัญชีสุทธิ (NBV)</div>
+              <div className="mt-0.5 text-lg font-bold tabular-nums text-[#1E88E5]">
+                {baht(deprTotals.nbv)} <span className="text-sm font-normal text-slate-500">บาท</span>
               </div>
             </div>
           </div>
 
           {/* Top Toolbar */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <StatusTabs
+              value={statusFilter}
+              onChange={(v) => { setStatusFilter(v); setCurrentPage(1) }}
+              items={[
+                { key: 'ALL', label: 'ทั้งหมด', count: assets.length },
+                ...Object.values(ASSET_STATUS_META).map((m) => ({
+                  key: m.value,
+                  label: m.label,
+                  count: assets.filter((a) => (a.status || 'in_use') === m.value).length,
+                  tone: m.tone,
+                })),
+              ]}
+            />
             <div className="flex flex-wrap items-center gap-2">
+              <input type="date" aria-label="เริ่มใช้งานตั้งแต่วันที่" title="ตั้งแต่วันที่" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1) }} className="erp-field !h-9 !w-auto" />
+              <span className="text-slate-400">-</span>
+              <input type="date" aria-label="เริ่มใช้งานถึงวันที่" title="ถึงวันที่" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1) }} className="erp-field !h-9 !w-auto" />
               <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="ค้นหารหัส, ชื่อ, ผู้จำหน่าย, ซีเรียล..."
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
-                  className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-xs"
+                  className="erp-field !h-9 !pl-9"
                 />
               </div>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1) }}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 text-xs"
-                title="ตั้งแต่วันที่"
-              />
-              <span className="text-slate-400">-</span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1) }}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 text-xs"
-                title="ถึงวันที่"
-              />
-              <select
-                value={statusFilter}
-                onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1) }}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold"
-              >
-                <option value="ALL">สถานะ: ทั้งหมด</option>
-                <option value="in_use">ใช้งานอยู่</option>
-                <option value="disposed">จำหน่ายแล้ว</option>
-                <option value="inactive">ชำรุด/ตัดจำหน่าย</option>
-              </select>
-            </div>
-            <div className="text-xs text-slate-500">
-              รายการทั้งหมด <strong className="text-slate-900 dark:text-white">{filteredAssets.length} รายการ</strong>
             </div>
           </div>
 
           {/* Register Data Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-            <table className="w-full text-left text-xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
               <thead className="erp-thead">
                 <tr>
-                  <th className="py-3 px-3 w-12 text-center">รูป</th>
-                  <th className="py-3 px-3 min-w-[200px]">
+                  <th className="py-2 px-3 w-12 text-center">รูป</th>
+                  <th className="py-2 px-3 min-w-[200px]">
                     <button
                       type="button"
                       onClick={() => setSortAsc((v) => !v)}
@@ -849,32 +744,28 @@ export default function AssetManagementPage() {
                       <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="py-3 px-3">หมวดหมู่สินทรัพย์</th>
-                  <th className="py-3 px-3 whitespace-nowrap">วันที่เริ่มใช้งาน</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">ราคาซื้อ</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">
+                  <th className="py-2 px-3">หมวดหมู่สินทรัพย์</th>
+                  <th className="py-2 px-3 whitespace-nowrap">วันที่เริ่มใช้งาน</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">ราคาซื้อ</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">
                     <span className="inline-flex items-center gap-1" title="ราคาซื้อ - ค่าเสื่อมราคาสะสม">
                       <span>มูลค่าทางบัญชี (NBV)</span>
                       <Info className="h-3 w-3 text-[#1E88E5]" />
                     </span>
                   </th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap">สถานะสินทรัพย์</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">จัดการ</th>
+                  <th className="py-2 px-3 text-center whitespace-nowrap">สถานะสินทรัพย์</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {loading ? (
-                  <tr><td colSpan={8} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
-                ) : paginatedAssets.length === 0 ? (
-                  <tr><td colSpan={8} className="erp-empty">ยังไม่มีทะเบียนสินทรัพย์</td></tr>
-                ) : (
-                  paginatedAssets.map((a) => {
+                <TableState cols={8} loading={loading} isEmpty={paginatedAssets.length === 0} emptyText={loadError ? 'โหลดทะเบียนไม่สำเร็จ' : assets.length ? 'ไม่พบสินทรัพย์ตามเงื่อนไขที่เลือก' : 'ยังไม่มีทะเบียนสินทรัพย์'}>
+                  {paginatedAssets.map((a) => {
                     const nbvCalc = computePeriodDepreciation(a, a.start_use_date || a.purchase_date || today, today)
                     return (
-                      <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                        <td className="py-2.5 px-3 text-center">
+                      <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => setReportAsset(a))}>
+                        <td className="py-1.5 px-3 text-center">
                           {a.image_url ? (
-                            <img src={a.image_url} alt={a.asset_name} className="h-8 w-8 rounded-lg object-cover mx-auto border border-slate-200" />
+                            <R2Image fileKey={a.image_url} alt={a.asset_name} className="h-8 w-8 rounded-lg object-cover mx-auto border border-slate-200" />
                           ) : (
                             <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400">
                               <ImageIcon className="h-4 w-4" />
@@ -883,30 +774,30 @@ export default function AssetManagementPage() {
                         </td>
                         <td
                           onClick={() => setReportAsset(a)}
-                          className="py-2.5 px-3 cursor-pointer group"
+                          className="py-1.5 px-3 cursor-pointer group"
                           title="คลิกเพื่อดูรายงานรายละเอียดสินทรัพย์"
                         >
                           <div className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#1E88E5] transition-colors">
                             {a.asset_name}
                           </div>
-                          <div className="text-[11px] font-mono font-bold text-[#1E88E5]">
+                          <div className="text-sm font-mono font-bold text-[#1E88E5]">
                             {a.asset_code} {a.serial_no ? `· S/N: ${a.serial_no}` : ''}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-1.5 px-3">
                           <div className="text-slate-700 dark:text-slate-300 font-medium">{a.category}</div>
-                          <div className="text-[11px] font-mono text-slate-400">{a.asset_account_code || '1520-01'}</div>
+                          <div className="text-xs font-mono text-slate-400">{a.asset_account_code || '1520-01'}</div>
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                          {formatThaiDateDMY(a.start_use_date || a.purchase_date)}
+                        <td className="py-1.5 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {formatThaiDate(a.start_use_date || a.purchase_date)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                        <td className="py-1.5 px-3 text-right font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                           {baht(a.purchase_cost)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold tabular-nums text-[#1E88E5]">
+                        <td className="py-1.5 px-3 text-right font-bold tabular-nums text-[#1E88E5]">
                           {baht(nbvCalc.netBookValue)}
                         </td>
-                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <td className="py-1.5 px-3 text-center whitespace-nowrap">
                           {(() => {
                             const curKey = ASSET_STATUS_META[a.status] ? a.status : 'in_use'
                             return (
@@ -914,21 +805,12 @@ export default function AssetManagementPage() {
                                 currentMeta={ASSET_STATUS_META[curKey]}
                                 currentValue={curKey}
                                 options={Object.values(ASSET_STATUS_META)}
-                                onSelect={async (nextStatus) => {
-                                  if (!requireWrite(profile?.role, 'accounting')) return
-                                  await supabase
-                                    .from('company_assets')
-                                    .update({ status: nextStatus })
-                                    .eq('id', a.id)
-                                  setAssets((prev) =>
-                                    prev.map((x) => (x.id === a.id ? { ...x, status: nextStatus } : x))
-                                  )
-                                }}
+                                onSelect={(nextStatus) => setAssetStatus(a, nextStatus)}
                               />
                             )
                           })()}
                         </td>
-                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                        <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
                           <RowActionMenu
                             actions={[
                               {
@@ -946,12 +828,7 @@ export default function AssetManagementPage() {
                                 icon: Ban,
                                 warning: true,
                                 hidden: a.status === 'disposed',
-                                onClick: async () => {
-                                  if (!requireWrite(profile?.role, 'accounting')) return
-                                  const { error: dispErr } = await supabase.from('company_assets').update({ status: 'disposed' }).eq('id', a.id)
-                                  if (dispErr) { toast(`จำหน่ายสินทรัพย์ไม่สำเร็จ: ${dispErr.message}`); return }
-                                  await loadData()
-                                },
+                                onClick: () => setAssetStatus(a, 'disposed'),
                               },
                               {
                                 label: 'ลบรายการ',
@@ -959,10 +836,24 @@ export default function AssetManagementPage() {
                                 danger: true,
                                 onClick: async () => {
                                   if (!requireWrite(profile?.role, 'accounting')) return
-                                  if (!await confirmDanger(`ยืนยันลบสินทรัพย์ ${a.asset_code}?`)) return
-                                  const { error: delErr } = await supabase.from('company_assets').delete().eq('id', a.id)
-                                  if (delErr) { toast(`ลบสินทรัพย์ไม่สำเร็จ: ${delErr.message}`); return }
-                                  await loadData()
+                                  // blocked by any non-cancelled DEP posting dated after purchase (conservative rule, migration 158)
+                                  try {
+                                    const { deleted } = await tryDeleteDocument({
+                                      type: 'ASSET',
+                                      id: a.id,
+                                      docNo: a.asset_code,
+                                      remove: async () => {
+                                        const { error: delErr } = await supabase.from('company_assets').delete().eq('id', a.id)
+                                        if (delErr) throw delErr
+                                      },
+                                    })
+                                    if (deleted) {
+                                      discardUnusedFile('company_assets', a.image_url)
+                                      await loadData()
+                                    }
+                                  } catch (err) {
+                                    toast(`ลบสินทรัพย์ไม่สำเร็จ: ${rpcErrorText(err)}`)
+                                  }
                                 },
                               },
                             ]}
@@ -970,13 +861,14 @@ export default function AssetManagementPage() {
                         </td>
                       </tr>
                     )
-                  })
-                )}
+                  })}
+                </TableState>
               </tbody>
             </table>
+            </div>
 
-            {!loading && filteredAssets.length > 0 && (
-              <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            {filteredAssets.length > 0 && (
+              <div className="px-3 border-t border-slate-200 dark:border-slate-800 py-1 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex-1 min-w-[260px]">
                   <Pagination
                     currentPage={currentPage}
@@ -987,7 +879,7 @@ export default function AssetManagementPage() {
                     pageSizeOptions={[20, 50, 100]}
                   />
                 </div>
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                   รวมราคาซื้อทั้งหมด: <strong className="text-sm text-[#1E88E5] tabular-nums">{baht(totalRegisterCost)} บาท</strong>
                 </div>
               </div>
@@ -1000,92 +892,79 @@ export default function AssetManagementPage() {
       {/* SUB-MENU 2: DEPRECIATION POSTING (Grouped + Period Lock + History)   */}
       {/* ==================================================================== */}
       {activeSubMenu === 'depreciation' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setDeprTab('calculate')}
-                className={`rounded-lg px-3.5 py-1.5 font-semibold cursor-pointer ${
-                  deprTab === 'calculate' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                ตารางคำนวณค่าเสื่อมราคา
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeprTab('history')}
-                className={`rounded-lg px-3.5 py-1.5 font-semibold cursor-pointer ${
-                  deprTab === 'history' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                ประวัติการลงบัญชีค่าเสื่อมราคา ({postings.length})
-              </button>
-            </div>
-          </div>
+        <div className="space-y-3">
+          <StatusTabs
+            ariaLabel="มุมมองค่าเสื่อมราคา"
+            value={deprTab}
+            onChange={setDeprTab}
+            items={[
+              { key: 'calculate', label: 'ตารางคำนวณค่าเสื่อมราคา' },
+              { key: 'history', label: 'ประวัติการลงบัญชีค่าเสื่อมราคา', count: postings.length },
+            ]}
+          />
 
           {deprTab === 'calculate' ? (
             <>
               {/* Unified Period Picker + 3 KPI Stats Card */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm flex flex-wrap items-center justify-between gap-3 text-sm">
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     ช่วงเวลาที่ต้องการคิดค่าเสื่อม
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <button
                       type="button"
                       onClick={() => shiftPeriodYear(-1)}
-                      className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                      className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer dark:border-slate-700 dark:hover:bg-slate-800"
                       title="ปีก่อนหน้า"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
                     <input
                       type="date"
+                      aria-label="เริ่มงวด"
                       value={periodStart}
                       onChange={(e) => setPeriodStart(e.target.value)}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                      className="erp-field !h-9 !w-auto"
                     />
                     <span className="text-slate-400">-</span>
                     <input
                       type="date"
+                      aria-label="สิ้นงวด"
                       value={periodEnd}
                       onChange={(e) => setPeriodEnd(e.target.value)}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                      className="erp-field !h-9 !w-auto"
                     />
                     <button
                       type="button"
                       onClick={() => shiftPeriodYear(1)}
-                      className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                      className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer dark:border-slate-700 dark:hover:bg-slate-800"
                       title="ปีถัดไป"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
                     {isPeriodLocked && (
-                      <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[11px] font-semibold">
-                        <Lock className="h-3 w-3" /> ลงบัญชีแล้ว
-                      </span>
+                      <StatusBadge status="warning" label="ลงบัญชีแล้ว" className="ml-1" />
                     )}
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-6 sm:gap-10">
                   <div>
-                    <div className="text-[11px] font-semibold text-slate-600">รวมรายการสินทรัพย์</div>
-                    <div className="mt-0.5 text-xl font-light tabular-nums text-slate-800">
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">รวมรายการสินทรัพย์</div>
+                    <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-800 dark:text-slate-100">
                       {depreciationRows.length} รายการ
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] font-semibold text-slate-600">รวมค่าเสื่อมราคาของงวด</div>
-                    <div className="mt-0.5 text-xl font-light tabular-nums text-[#00AEEF]">
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">รวมค่าเสื่อมราคาของงวด</div>
+                    <div className="mt-0.5 text-lg font-bold tabular-nums text-sky-700 dark:text-sky-400">
                       {baht(deprTotals.periodDepr)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] font-semibold text-slate-600">รวมราคาตามบัญชีใหม่</div>
-                    <div className="mt-0.5 text-xl font-light tabular-nums text-[#00AEEF]">
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">รวมราคาตามบัญชีใหม่</div>
+                    <div className="mt-0.5 text-lg font-bold tabular-nums text-sky-700 dark:text-sky-400">
                       {baht(deprTotals.nbv)}
                     </div>
                   </div>
@@ -1093,66 +972,66 @@ export default function AssetManagementPage() {
               </div>
 
               {postingMsg && (
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800">
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800">
                   {postingMsg}
                 </div>
               )}
 
               {/* Clean Uniform White Depreciation Table */}
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                <table className="w-full text-left text-xs border-collapse bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <table className="w-full text-left text-sm border-collapse">
                   <thead className="erp-thead whitespace-nowrap">
                     <tr>
-                      <th className="py-3 px-4">สินทรัพย์ / รหัส</th>
-                      <th className="py-3 px-2.5">หมวดหมู่</th>
-                      <th className="py-3 px-2.5">เริ่มใช้งาน</th>
-                      <th className="py-3 px-2.5 text-right">ราคาซื้อ</th>
-                      <th className="py-3 px-2.5 text-right">ค่าเสื่อมยกมา</th>
-                      <th className="py-3 px-2.5 text-right">บัญชียกมา</th>
-                      <th className="py-3 px-2.5 text-center">อัตรา/ปี</th>
-                      <th className="py-3 px-2.5 text-center">วัน</th>
-                      <th className="py-3 px-2.5 text-right">ค่าเสื่อมงวดนี้</th>
-                      <th className="py-3 px-4 text-right">บัญชีใหม่ (NBV)</th>
+                      <th className="py-2 px-3">สินทรัพย์ / รหัส</th>
+                      <th className="py-2 px-3">หมวดหมู่</th>
+                      <th className="py-2 px-3">เริ่มใช้งาน</th>
+                      <th className="py-2 px-3 text-right">ราคาซื้อ</th>
+                      <th className="py-2 px-3 text-right">ค่าเสื่อมยกมา</th>
+                      <th className="py-2 px-3 text-right">บัญชียกมา</th>
+                      <th className="py-2 px-3 text-center">อัตรา/ปี</th>
+                      <th className="py-2 px-3 text-center">วัน</th>
+                      <th className="py-2 px-3 text-right">ค่าเสื่อมงวดนี้</th>
+                      <th className="py-2 px-3 text-right">บัญชีใหม่ (NBV)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {depreciationRows.length === 0 ? (
                       <tr>
                         <td colSpan={10} className="erp-empty">
-                          ไม่มีรายการสินทรัพย์สำหรับคำนวณค่าเสื่อมราคา
+                          {loading ? 'กำลังโหลดข้อมูล...' : loadError ? 'โหลดข้อมูลไม่สำเร็จ' : 'ไม่มีรายการสินทรัพย์สำหรับคำนวณค่าเสื่อมราคา'}
                         </td>
                       </tr>
                     ) : (
                       depreciationRows.map(({ asset, calc }) => (
                         <tr
                           key={asset.id}
-                          onClick={() => setReportAsset(asset)}
-                          className="hover:bg-slate-50/60 cursor-pointer transition-colors"
+                          {...rowClick(() => setReportAsset(asset))}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                           title="คลิกเพื่อดูรายงานรายละเอียดสินทรัพย์"
                         >
-                          <td className="py-3 px-4">
-                            <div className="font-medium text-slate-800">{asset.asset_name}</div>
-                            <div className="text-[11px] font-mono font-bold text-[#1E88E5]">{asset.asset_code}</div>
+                          <td className="py-1.5 px-3">
+                            <div className="font-medium text-slate-800 dark:text-slate-100">{asset.asset_name}</div>
+                            <div className="text-sm font-mono font-bold text-[#1E88E5]">{asset.asset_code}</div>
                           </td>
-                          <td className="py-3 px-2.5 text-slate-700 whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {asset.category || '-'}
                           </td>
-                          <td className="py-3 px-2.5 font-mono text-slate-600 whitespace-nowrap">
-                            {formatThaiDateDMY(asset.start_use_date || asset.purchase_date)}
+                          <td className="py-1.5 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {formatThaiDate(asset.start_use_date || asset.purchase_date)}
                           </td>
-                          <td className="py-3 px-2.5 text-right tabular-nums whitespace-nowrap">{baht(calc.cost)}</td>
-                          <td className="py-3 px-2.5 text-right tabular-nums text-slate-500 whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">{baht(calc.cost)}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums text-slate-500 whitespace-nowrap">
                             {baht(calc.broughtForward)}
                           </td>
-                          <td className="py-3 px-2.5 text-right tabular-nums whitespace-nowrap">{baht(calc.openingNbv)}</td>
-                          <td className="py-3 px-2.5 text-center tabular-nums whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">{baht(calc.openingNbv)}</td>
+                          <td className="py-1.5 px-3 text-center tabular-nums whitespace-nowrap">
                             {asset.depreciate_enabled === false ? '0.00%' : `${Number(asset.depreciation_rate || 20).toFixed(2)}%`}
                           </td>
-                          <td className="py-3 px-2.5 text-center tabular-nums text-slate-600 whitespace-nowrap">{calc.activeDays}</td>
-                          <td className="py-3 px-2.5 text-right tabular-nums font-semibold text-amber-600 whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-center tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">{calc.activeDays}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-amber-600 whitespace-nowrap">
                             {baht(calc.periodDepreciation)}
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-[#0077A8] whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-[#0077A8] whitespace-nowrap">
                             {baht(calc.netBookValue)}
                           </td>
                         </tr>
@@ -1160,26 +1039,26 @@ export default function AssetManagementPage() {
                     )}
                   </tbody>
                   {depreciationRows.length > 0 && (
-                    <tfoot className="bg-white border-t border-slate-200 font-bold text-slate-800 whitespace-nowrap">
+                    <tfoot className="border-t border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
                       <tr>
-                        <td colSpan={3} className="py-3 px-4 text-right">
+                        <td colSpan={3} className="py-1.5 px-3 text-right tabular-nums">
                           รวมทั้งหมด ({depreciationRows.length} รายการ)
                         </td>
-                        <td className="py-3 px-2.5 text-right tabular-nums">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           {baht(depreciationRows.reduce((s, r) => s + r.calc.cost, 0))}
                         </td>
-                        <td className="py-3 px-2.5 text-right tabular-nums text-slate-600">
+                        <td className="py-1.5 px-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
                           {baht(depreciationRows.reduce((s, r) => s + r.calc.broughtForward, 0))}
                         </td>
-                        <td className="py-3 px-2.5 text-right tabular-nums">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           {baht(depreciationRows.reduce((s, r) => s + r.calc.openingNbv, 0))}
                         </td>
-                        <td className="py-3 px-2.5"></td>
-                        <td className="py-3 px-2.5"></td>
-                        <td className="py-3 px-2.5 text-right tabular-nums text-amber-700">
+                        <td className="py-1.5 px-3"></td>
+                        <td className="py-1.5 px-3"></td>
+                        <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">
                           {baht(deprTotals.periodDepr)}
                         </td>
-                        <td className="py-3 px-4 text-right tabular-nums text-[#0077A8]">
+                        <td className="py-1.5 px-3 text-right tabular-nums text-[#0077A8]">
                           {baht(deprTotals.nbv)}
                         </td>
                       </tr>
@@ -1190,47 +1069,48 @@ export default function AssetManagementPage() {
             </>
           ) : (
             /* History Tab */
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <table className="w-full text-left text-sm">
                 <thead className="erp-thead">
                   <tr>
-                    <th className="py-3 px-4">เลขที่บันทึกบัญชี</th>
-                    <th className="py-3 px-3">ช่วงเวลางวด</th>
-                    <th className="py-3 px-3 text-center">จำนวนสินทรัพย์</th>
-                    <th className="py-3 px-3 text-right">ยอดค่าเสื่อมราคา</th>
-                    <th className="py-3 px-3 text-center">สถานะ</th>
-                    <th className="py-3 px-4 text-right">จัดการ</th>
+                    <th className="py-2 px-3">เลขที่บันทึกบัญชี</th>
+                    <th className="py-2 px-3">ช่วงเวลางวด</th>
+                    <th className="py-2 px-3 text-center">จำนวนสินทรัพย์</th>
+                    <th className="py-2 px-3 text-right">ยอดค่าเสื่อมราคา</th>
+                    <th className="py-2 px-3 text-center">สถานะ</th>
+                    <th className="py-2 px-3 text-right">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {postings.length === 0 ? (
-                    <tr><td colSpan={6} className="erp-empty">ยังไม่มีประวัติการบันทึกบัญชีค่าเสื่อมราคา</td></tr>
+                    <tr><td colSpan={6} className="erp-empty">{loading ? 'กำลังโหลดข้อมูล...' : loadError ? 'โหลดข้อมูลไม่สำเร็จ' : 'ยังไม่มีประวัติการบันทึกบัญชีค่าเสื่อมราคา'}</td></tr>
                   ) : (
                     postings.map((p) => (
-                      <tr key={p.id}>
-                        <td className="py-3 px-4 font-mono font-bold text-[#1E88E5]">{p.posting_no}</td>
-                        <td className="py-3 px-3 font-mono">{formatThaiDateDMY(p.period_start)} - {formatThaiDateDMY(p.period_end)}</td>
-                        <td className="py-3 px-3 text-center">{p.asset_count} รายการ</td>
-                        <td className="py-3 px-3 text-right font-bold tabular-nums">{baht(p.total_depreciation)}</td>
-                        <td className="py-3 px-3 text-center">
-                          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            p.status === 'cancelled' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
-                          }`}>
-                            {p.status === 'cancelled' ? 'ยกเลิกแล้ว' : 'ลงบัญชีแล้ว'}
-                          </span>
+                      <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                        <td className="py-1.5 px-3 font-mono font-bold text-[#1E88E5]">{p.posting_no}</td>
+                        <td className="py-1.5 px-3 tabular-nums whitespace-nowrap">{formatThaiDate(p.period_start)} - {formatThaiDate(p.period_end)}</td>
+                        <td className="py-1.5 px-3 text-center">{p.asset_count} รายการ</td>
+                        <td className="py-1.5 px-3 text-right font-bold tabular-nums">{baht(p.total_depreciation)}</td>
+                        <td className="py-1.5 px-3 text-center">
+                          <StatusBadge status={p.status === 'cancelled' ? 'cancelled' : 'success'} label={p.status === 'cancelled' ? 'ยกเลิกแล้ว' : 'ลงบัญชีแล้ว'} />
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           {p.status !== 'cancelled' && (
                             <button
                               type="button"
                               onClick={async () => {
                                 if (!requireWrite(profile?.role, 'accounting')) return
-                                if (!await confirmDanger(`ยืนยันยกเลิกงวด ${p.posting_no} เพื่อปลดล็อกช่วงเวลา?`)) return
-                                const { error: cancelErr } = await supabase.from('asset_depreciation_postings').update({ status: 'cancelled' }).eq('id', p.id)
-                                if (cancelErr) { toast(`ยกเลิกงวดไม่สำเร็จ: ${cancelErr.message}`); return }
+                                const reason = await promptDialog(
+                                  'ยกเลิกงวด {subject}?\nระบบจะกลับรายการสมุดรายวันค่าเสื่อมราคาของงวดนี้ (ลงวันที่วันนี้) แล้วปลดล็อกช่วงเวลาให้ลงบัญชีใหม่ได้',
+                                  { title: 'ยกเลิกงวดค่าเสื่อมราคา', confirmLabel: 'ยกเลิกงวด', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการยกเลิก (บังคับ)', subject: p.posting_no }
+                                )
+                                if (!reason?.trim()) return
+                                // reverses the approved JV too (migration 163); a status-only update left the depreciation in the ledger
+                                const { error: cancelErr } = await supabase.rpc('cancel_asset_depreciation_posting', { p_posting_id: p.id, p_reason: reason.trim() })
+                                if (cancelErr) { toast(`ยกเลิกงวดไม่สำเร็จ: ${rpcErrorText(cancelErr)}`); return }
                                 await loadData()
                               }}
-                              className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
                             >
                               ยกเลิกงวด
                             </button>
@@ -1251,40 +1131,35 @@ export default function AssetManagementPage() {
       {/* ==================================================================== */}
       {activeSubMenu === 'categories' && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-2xs">
-              แสดงทั้งหมด ({categories.length})
-            </span>
-          </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-            <table className="w-full min-w-[780px] text-left text-xs border-collapse">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <table className="w-full min-w-[780px] text-left text-sm border-collapse">
               <thead className="erp-thead">
                 <tr>
-                  <th className="py-2.5 px-4">ชื่อหมวดหมู่</th>
-                  <th className="py-2.5 px-3">บัญชีสินทรัพย์</th>
-                  <th className="py-2.5 px-3">บัญชีที่ลงค่าเสื่อมราคา</th>
-                  <th className="py-2.5 px-3">บัญชีที่ลงค่าเสื่อมราคาสะสม</th>
-                  <th className="py-2.5 px-4 w-16 text-right">จัดการ</th>
+                  <th className="py-2 px-3">ชื่อหมวดหมู่</th>
+                  <th className="py-2 px-3">บัญชีสินทรัพย์</th>
+                  <th className="py-2 px-3">บัญชีที่ลงค่าเสื่อมราคา</th>
+                  <th className="py-2 px-3">บัญชีที่ลงค่าเสื่อมราคาสะสม</th>
+                  <th className="py-2 px-3 w-16 text-right">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {categories.map((cat) => {
-                  const assetAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.asset_account_code)?.name || cat.asset_account_code
-                  const deprAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.depreciation_account_code)?.name || cat.depreciation_account_code
-                  const accumAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.accum_depr_account_code)?.name || cat.accum_depr_account_code
+                  const assetAcc = coaOptions.find((c) => c.code === cat.asset_account_code)?.name || cat.asset_account_code
+                  const deprAcc = coaOptions.find((c) => c.code === cat.depreciation_account_code)?.name || cat.depreciation_account_code
+                  const accumAcc = coaOptions.find((c) => c.code === cat.accum_depr_account_code)?.name || cat.accum_depr_account_code
                   return (
-                    <tr key={cat.id || cat.name} className="hover:bg-slate-50">
-                      <td className="py-3 px-4">
+                    <tr key={cat.id || cat.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => openCategoryModal(cat))}>
+                      <td className="py-1.5 px-3">
                         <div className="font-semibold text-slate-800 dark:text-slate-100">{cat.name}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           {cat.name_en ? `${cat.name_en} · ` : ''}
                           {cat.depreciate_enabled === false ? 'ไม่คิดค่าเสื่อม' : `${cat.useful_life_years} ปี (${cat.depreciation_rate}%)`}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-slate-700">{assetAcc}</td>
-                      <td className="py-3 px-3 text-slate-700">{deprAcc}</td>
-                      <td className="py-3 px-3 text-slate-700">{accumAcc}</td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300">{assetAcc}</td>
+                      <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300">{deprAcc}</td>
+                      <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300">{accumAcc}</td>
+                      <td className="py-1.5 px-3 text-right tabular-nums">
                         <RowActionMenu
                           actions={[
                             {
@@ -1307,6 +1182,19 @@ export default function AssetManagementPage() {
       {/* ==================================================================== */}
       {/* MODAL: BUY NEW ASSET VIA EXPENSE (สร้างค่าใช้จ่าย EXP)              */}
       {/* ==================================================================== */}
+      {disposingAsset && (
+        <AssetDisposalModal
+          asset={disposingAsset}
+          postings={postings}
+          accounts={coaAccounts}
+          onClose={() => setDisposingAsset(null)}
+          onDone={(jvNo) => {
+            setDisposingAsset(null)
+            toast(`จำหน่ายสินทรัพย์แล้ว ลงบัญชีเลขที่ ${jvNo}`, 'success')
+            loadData()
+          }}
+        />
+      )}
       <AssetPurchaseExpenseModal
         isOpen={showBuyAssetExpModal}
         onClose={() => setShowBuyAssetExpModal(false)}
@@ -1320,52 +1208,61 @@ export default function AssetManagementPage() {
       {/* MODAL: ASSET DETAIL FORM (2-Column Header + Basic/Depr + Tracking)   */}
       {/* ==================================================================== */}
       {showRegisterModal && (
-        <Modal onClose={() => setShowRegisterModal(false)} size="lg">
-          <form onSubmit={handleSaveAsset} className="overflow-hidden flex flex-col max-h-[93vh] text-xs">
+        <Modal onClose={savingAsset || uploadingImage ? undefined : () => setShowRegisterModal(false)} size="lg" label="ข้อมูลสินทรัพย์">
+          <form onSubmit={handleSaveAsset} className="overflow-hidden flex flex-col max-h-[93vh] text-sm">
             {/* Top Header */}
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-4">
                 <label className="h-16 w-16 rounded-xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center cursor-pointer hover:border-[#1E88E5] overflow-hidden shrink-0">
                   {imageUrl ? (
-                    <img src={imageUrl} alt="Asset" className="h-full w-full object-cover" />
+                    <R2Image fileKey={imageUrl} alt="Asset" className="h-full w-full object-cover" />
                   ) : (
                     <>
                       <ImageIcon className="h-5 w-5 text-slate-400" />
-                      <span className="text-[9px] text-slate-400 mt-0.5">อัปโหลดรูป</span>
+                      <span className="text-[11px] text-slate-400 mt-0.5">{uploadingImage ? 'กำลังอัปโหลด' : 'อัปโหลดรูป'}</span>
                     </>
                   )}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={ACCEPT_IMAGES}
+                    disabled={uploadingImage}
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0]
                       if (!f) return
-                      const reader = new FileReader()
-                      reader.onload = () => setImageUrl(String(reader.result || ''))
-                      reader.readAsDataURL(f)
+                      setUploadingImage(true)
+                      try {
+                        const key = (await uploadFile(f, 'company-assets')).r2Key
+                        discardUnusedFile('company_assets', imageUrl, key)
+                        setImageUrl(key)
+                      } catch (err) {
+                        toast(err.message, 'error')
+                      } finally {
+                        setUploadingImage(false)
+                        e.target.value = ''
+                      }
                     }}
                   />
                 </label>
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">{assetName || 'สินทรัพย์ใหม่'}</h3>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                    <span className="rounded-md bg-emerald-100 text-emerald-800 px-2 py-0.5 font-semibold">ใช้งานอยู่</span>
-                    <span>ระยะเวลาที่ใช้งาน: <strong>{calcMonthsUsed(startUseDate, today)} เดือน</strong></span>
+                  <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                    <StatusBadge status={editingStatus.tone} label={editingStatus.label} />
+                    <span>ระยะเวลาที่ใช้งาน: <strong>{calcMonthsUsed(startUseDate, editingAsset?.disposal_date || today)} เดือน</strong></span>
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-5">
                 <div className="text-right">
-                  <div className="text-[10px] text-slate-400">ราคาซื้อ</div>
+                  <div className="text-xs text-slate-400">ราคาซื้อ</div>
                   <div className="text-base font-bold tabular-nums text-slate-800">{baht(formCostNum)} บ.</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[10px] text-[#1E88E5] font-semibold">มูลค่าทางบัญชี (NBV)</div>
+                  <div className="text-xs text-[#1E88E5] font-semibold">มูลค่าทางบัญชี (NBV)</div>
                   <div className="text-lg font-bold tabular-nums text-[#1E88E5]">{baht(formNbvPreview)} บ.</div>
                 </div>
-                <button type="button" onClick={() => setShowRegisterModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="h-5 w-5" /></button>
+                <button type="button" disabled={uploadingImage} onClick={() => setShowRegisterModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer disabled:opacity-50"><X className="h-5 w-5" /></button>
               </div>
             </div>
 
@@ -1402,8 +1299,7 @@ export default function AssetManagementPage() {
                         <input type="text" required value={assetName} onChange={(e) => setAssetName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block font-semibold text-slate-700 mb-1">รายละเอียดสินทรัพย์</label>
-                        <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+                        <CollapsibleDetailField value={description} onChange={setDescription} addLabel="เพิ่มรายละเอียดสินทรัพย์" editLabel="รายละเอียดสินทรัพย์" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">เลขที่เอกสารอ้างอิง</label>
@@ -1418,7 +1314,7 @@ export default function AssetManagementPage() {
                           onChange={(val) => {
                             setCategoryName(val)
                             const cat = categories.find((c) => c.name === val)
-                            if (cat) {
+                            if (cat && !figuresLocked) {
                               setUsefulLifeYears(String(cat.useful_life_years))
                               setDepreciateEnabled(cat.depreciate_enabled !== false)
                             }
@@ -1450,27 +1346,27 @@ export default function AssetManagementPage() {
                     <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                       <span className="font-bold text-slate-800">วิธีการคำนวณค่าเสื่อมราคาทางบัญชี</span>
                       <label className="flex items-center gap-1.5 font-semibold text-[#1E88E5] cursor-pointer">
-                        <input type="checkbox" checked={depreciateEnabled} onChange={(e) => setDepreciateEnabled(e.target.checked)} className="h-3.5 w-3.5 rounded" />
+                        <input type="checkbox" disabled={figuresLocked} checked={depreciateEnabled} onChange={(e) => setDepreciateEnabled(e.target.checked)} className="h-3.5 w-3.5 rounded" />
                         <span>คิดค่าเสื่อมราคาสินทรัพย์นี้</span>
                       </label>
                     </div>
-                    {editingAssetId && hasActivePostings && (
-                      <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-[11px] text-amber-800 flex items-center gap-1.5">
-                        <Lock className="h-3.5 w-3.5 shrink-0" /> ล็อกราคาซื้อและวันที่เริ่มใช้งานเนื่องจากมีงวดค่าเสื่อมราคาที่ลงบัญชีแล้ว
+                    {figuresLocked && (
+                      <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-800 flex items-center gap-1.5">
+                        <Lock className="h-3.5 w-3.5 shrink-0" /> {editingAsset.disposal_journal_entry_id ? 'ล็อกตัวเลขที่ใช้คิดค่าเสื่อมและบัญชี เพราะจำหน่ายสินทรัพย์นี้และลงบัญชีแล้ว ถ้าต้องแก้ ให้ยกเลิกการจำหน่ายก่อน' : 'ล็อกตัวเลขที่ใช้คิดค่าเสื่อมและบัญชี เพราะลงค่าเสื่อมราคาของสินทรัพย์นี้แล้ว ถ้าต้องแก้ ให้ยกเลิกงวดค่าเสื่อมก่อน'}
                       </div>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">วันที่เริ่มต้นใช้งาน</label>
-                        <input type="date" disabled={Boolean(editingAssetId && hasActivePostings)} value={startUseDate} onChange={(e) => setStartUseDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 disabled:bg-slate-100" />
+                        <input type="date" disabled={figuresLocked} value={startUseDate} onChange={(e) => setStartUseDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 disabled:bg-slate-100" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">ราคาซื้อ (ก่อน VAT)</label>
-                        <CurrencyInput disabled={Boolean(editingAssetId && hasActivePostings)} value={purchaseCost} onChange={setPurchaseCost} placeholder="0.00" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right font-bold tabular-nums disabled:bg-slate-100" />
+                        <CurrencyInput disabled={figuresLocked} value={purchaseCost} onChange={setPurchaseCost} placeholder="0.00" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right font-bold tabular-nums disabled:bg-slate-100" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">มูลค่าซาก (บาท)</label>
-                        <CurrencyInput disabled={!depreciateEnabled} value={salvageValue} onChange={setSalvageValue} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
+                        <CurrencyInput disabled={!depreciateEnabled || figuresLocked} value={salvageValue} onChange={setSalvageValue} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-500 mb-1">มูลค่าที่คิดค่าเสื่อม (อัตโนมัติ)</label>
@@ -1478,7 +1374,7 @@ export default function AssetManagementPage() {
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">อายุการใช้งานทางบัญชี (ปี)</label>
-                        <input type="number" step="1" min="1" disabled={!depreciateEnabled} value={usefulLifeYears} onChange={(e) => setUsefulLifeYears(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
+                        <input type="number" step="1" min="1" disabled={!depreciateEnabled || figuresLocked} value={usefulLifeYears} onChange={(e) => setUsefulLifeYears(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums disabled:bg-slate-100" />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
@@ -1494,18 +1390,18 @@ export default function AssetManagementPage() {
 
                     <div className="pt-2 border-t border-slate-200 space-y-2">
                       <label className="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-                        <input type="checkbox" disabled={!depreciateEnabled} checked={hasBroughtForward} onChange={(e) => setHasBroughtForward(e.target.checked)} className="h-3.5 w-3.5 rounded" />
+                        <input type="checkbox" disabled={!depreciateEnabled || figuresLocked} checked={hasBroughtForward} onChange={(e) => setHasBroughtForward(e.target.checked)} className="h-3.5 w-3.5 rounded" />
                         <span>สินทรัพย์นี้มีค่าเสื่อมสะสมยกมา</span>
                       </label>
                       {hasBroughtForward && depreciateEnabled && (
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <label className="block font-semibold text-slate-600 mb-1">ยอดค่าเสื่อมสะสมยกมา</label>
-                            <CurrencyInput value={broughtForwardDepr} onChange={setBroughtForwardDepr} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums" />
+                            <CurrencyInput disabled={figuresLocked} value={broughtForwardDepr} onChange={setBroughtForwardDepr} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right tabular-nums" />
                           </div>
                           <div>
                             <label className="block font-semibold text-slate-600 mb-1">วันที่ยกมา</label>
-                            <input type="date" value={broughtForwardDate} onChange={(e) => setBroughtForwardDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5" />
+                            <input type="date" disabled={figuresLocked} value={broughtForwardDate} onChange={(e) => setBroughtForwardDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5" />
                           </div>
                         </div>
                       )}
@@ -1541,7 +1437,7 @@ export default function AssetManagementPage() {
 
                   <div className="rounded-xl border border-slate-200 p-4 space-y-3">
                     <div className="font-bold text-slate-800 border-b border-slate-100 pb-2">โน้ตและเอกสารแนบ</div>
-                    <textarea rows={3} placeholder="หมายเหตุเพิ่มเติม (ใบรับประกัน / คู่มือ)..." value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+                    <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" placeholder="หมายเหตุเพิ่มเติม (ใบรับประกัน / คู่มือ)..." rows={3} />
                     <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 cursor-pointer hover:border-[#1E88E5]">
                       <Upload className="h-4 w-4 text-[#1E88E5]" />
                       <span className="font-semibold text-slate-700">แนบเอกสาร/รูปภาพ ({attachments.length})</span>
@@ -1567,9 +1463,10 @@ export default function AssetManagementPage() {
               </div>
             </div>
 
+            {formError && <p role="alert" className="mx-6 mb-3 rounded-lg border border-rose-300 bg-rose-50 p-2.5 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">{formError}</p>}
             <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-              <button type="button" onClick={() => setShowRegisterModal(false)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 cursor-pointer">ปิดหน้าต่าง</button>
-              <button type="submit" disabled={savingAsset} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50">
+              <button type="button" disabled={uploadingImage} onClick={() => setShowRegisterModal(false)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 cursor-pointer disabled:opacity-50">ปิดหน้าต่าง</button>
+              <button type="submit" disabled={savingAsset || uploadingImage} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50">
                 {savingAsset ? 'กำลังบันทึก...' : 'บันทึกเอกสาร'}
               </button>
             </div>
@@ -1581,14 +1478,14 @@ export default function AssetManagementPage() {
       {/* MODAL: ASSET CATEGORY SETUP                                          */}
       {/* ==================================================================== */}
       {showCatModal && (
-        <Modal onClose={() => setShowCatModal(false)} size="sm">
-          <form onSubmit={handleSaveCategory} className="overflow-hidden text-xs">
+        <Modal onClose={() => setShowCatModal(false)} size="sm" label="หมวดหมู่สินทรัพย์">
+          <form onSubmit={handleSaveCategory} className="overflow-hidden text-sm">
             <div className="px-6 pt-5 pb-3 flex items-start justify-between">
               <div>
                 <h3 className="font-bold text-[#0077A8] text-base">
                   {editingCatId ? 'แก้ไขหมวดหมู่สินทรัพย์' : 'สร้างหมวดหมู่สินทรัพย์'}
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">รายละเอียดหมวดหมู่สินทรัพย์</p>
+                <p className="text-xs text-slate-500 mt-0.5">รายละเอียดหมวดหมู่สินทรัพย์</p>
               </div>
               <button type="button" onClick={() => setShowCatModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
                 <X className="h-5 w-5" />
@@ -1603,7 +1500,7 @@ export default function AssetManagementPage() {
                   required
                   value={catNameTh}
                   onChange={(e) => setCatNameTh(e.target.value)}
-                  className="col-span-7 rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                  className="col-span-7 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                 />
               </div>
 
@@ -1613,7 +1510,7 @@ export default function AssetManagementPage() {
                   type="text"
                   value={catNameEn}
                   onChange={(e) => setCatNameEn(e.target.value)}
-                  className="col-span-7 rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                  className="col-span-7 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                 />
               </div>
 
@@ -1640,7 +1537,7 @@ export default function AssetManagementPage() {
                   value={catYears}
                   onChange={(e) => setCatYears(e.target.value)}
                   placeholder="กรุณาระบุอายุการใช้งานทางบัญชี (ปี)"
-                  className="col-span-7 rounded-md border border-slate-300 px-3 py-1.5 text-xs disabled:bg-slate-100 focus:border-[#00AEEF] outline-none"
+                  className="col-span-7 rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-100 focus:border-[#00AEEF] outline-none"
                 />
               </div>
 
@@ -1650,7 +1547,7 @@ export default function AssetManagementPage() {
                   type="text"
                   readOnly
                   value={catDeprEnabled ? `${(100 / Math.max(0.5, Number(catYears) || 5)).toFixed(2)}%` : '0.00%'}
-                  className="col-span-7 rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  className="col-span-7 rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700"
                 />
               </div>
 
@@ -1660,13 +1557,13 @@ export default function AssetManagementPage() {
                     <span>บัญชีสินทรัพย์:</span>
                     <Info className="h-3.5 w-3.5 text-[#00AEEF]" />
                   </label>
-                  <select
+                  <Select
                     value={catAssetAcc}
                     onChange={(e) => setCatAssetAcc(e.target.value)}
-                    className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
-                    {ASSET_COA_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                  </select>
+                    {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </Select>
                 </div>
 
                 <div className="grid grid-cols-12 items-center gap-3">
@@ -1674,13 +1571,13 @@ export default function AssetManagementPage() {
                     <span>บัญชีค่าเสื่อมราคา:</span>
                     <Info className="h-3.5 w-3.5 text-[#00AEEF]" />
                   </label>
-                  <select
+                  <Select
                     value={catDeprAcc}
                     onChange={(e) => setCatDeprAcc(e.target.value)}
-                    className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
-                    {ASSET_COA_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                  </select>
+                    {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </Select>
                 </div>
 
                 <div className="grid grid-cols-12 items-center gap-3">
@@ -1688,17 +1585,18 @@ export default function AssetManagementPage() {
                     <span>บัญชีค่าเสื่อมราคาสะสม:</span>
                     <Info className="h-3.5 w-3.5 text-[#00AEEF]" />
                   </label>
-                  <select
+                  <Select
                     value={catAccumAcc}
                     onChange={(e) => setCatAccumAcc(e.target.value)}
-                    className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-7 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   >
-                    {ASSET_COA_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                  </select>
+                    {coaOptions.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </Select>
                 </div>
               </div>
             </div>
 
+            {formError && <p role="alert" className="mx-6 rounded-lg border border-rose-300 bg-rose-50 p-2.5 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">{formError}</p>}
             <div className="px-6 py-4 bg-white flex justify-center gap-3">
               <button
                 type="button"
@@ -1722,12 +1620,11 @@ export default function AssetManagementPage() {
       {/* MODAL: DETAILED ASSET & DEPRECIATION REPORT                          */}
       {/* ==================================================================== */}
       {reportAsset && (() => {
-        const repCalc = computePeriodDepreciation(reportAsset, periodStart, periodEnd)
+        const repCalc = computeReportFigures(reportAsset, periodStart, periodEnd)
         const repStatus = ASSET_STATUS_META[reportAsset.status] || ASSET_STATUS_META.in_use
-        const RepStatusIcon = repStatus.Icon
-        const monthsUsed = calcMonthsUsed(reportAsset.start_use_date || reportAsset.purchase_date, today)
+        const monthsUsed = calcMonthsUsed(reportAsset.start_use_date || reportAsset.purchase_date, reportAsset.disposal_date || today)
         return (
-          <Modal onClose={() => setReportAsset(null)} size="lg" className="overflow-hidden flex flex-col max-h-[93vh] text-xs">
+          <Modal onClose={() => setReportAsset(null)} size="lg" label={`รายงานสินทรัพย์ ${reportAsset.asset_code || ''}`} className="overflow-hidden flex flex-col max-h-[93vh] text-sm">
               {/* Report Header */}
               <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3">
@@ -1737,13 +1634,11 @@ export default function AssetManagementPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="font-bold text-slate-900 text-base">รายงานรายละเอียดสินทรัพย์และค่าเสื่อมราคา</h3>
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${repStatus.pill}`}>
-                        <RepStatusIcon className={`h-3 w-3 ${repStatus.iconColor}`} />
-                        {repStatus.label}
-                      </span>
+                      <StatusBadge status={repStatus.tone} label={repStatus.label} />
                     </div>
-                    <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
                       รหัสสินทรัพย์: <strong className="text-[#1E88E5]">{reportAsset.asset_code}</strong> · ระยะเวลาใช้งาน {monthsUsed} เดือน
+                      {reportAsset.disposal_date && ` · จำหน่ายเมื่อ ${formatThaiDate(reportAsset.disposal_date)}`}
                     </p>
                   </div>
                 </div>
@@ -1751,7 +1646,10 @@ export default function AssetManagementPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={(e) => printDoc(assetReportHtml({
+                      company, asset: reportAsset, calc: repCalc, statusLabel: repStatus.label, monthsUsed, periodStart, periodEnd, today,
+                      imageUrl: e.currentTarget.closest('[role="dialog"]').querySelector('img')?.src, // already resolved by R2Image
+                    }))}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 cursor-pointer"
                   >
                     <Printer className="h-3.5 w-3.5 text-[#1E88E5]" />
@@ -1780,34 +1678,37 @@ export default function AssetManagementPage() {
               </div>
 
               {/* Report Body */}
-              <div className="p-6 overflow-y-auto space-y-5">
+              <div className="p-6 overflow-y-auto space-y-5 print:space-y-3 print:py-3">
+                {reportAsset.image_url && (
+                  <R2Image fileKey={reportAsset.image_url} alt={reportAsset.asset_name} loading="eager" className="mx-auto h-64 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain print:w-40" />
+                )}
                 {/* 4 KPI Summary Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-                    <div className="text-[11px] text-slate-500 font-semibold">ราคาซื้อ (Cost)</div>
+                    <div className="text-xs text-slate-500 font-semibold">ราคาซื้อ (Cost)</div>
                     <div className="mt-1 text-base font-bold tabular-nums text-slate-900">{baht(repCalc.cost)} บ.</div>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-                    <div className="text-[11px] text-slate-500 font-semibold">ค่าเสื่อมสะสมยกมา</div>
+                    <div className="text-xs text-slate-500 font-semibold">ค่าเสื่อมสะสมยกมา</div>
                     <div className="mt-1 text-base font-bold tabular-nums text-slate-700">{baht(repCalc.broughtForward)} บ.</div>
                   </div>
                   <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
-                    <div className="text-[11px] text-amber-700 font-semibold">ค่าเสื่อมราคาของงวด</div>
+                    <div className="text-xs text-amber-700 font-semibold">ค่าเสื่อมราคาของงวด</div>
                     <div className="mt-1 text-base font-bold tabular-nums text-amber-700">{baht(repCalc.periodDepreciation)} บ.</div>
                   </div>
                   <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3">
-                    <div className="text-[11px] text-[#0077A8] font-semibold">มูลค่าทางบัญชีใหม่ (NBV)</div>
+                    <div className="text-xs text-[#0077A8] font-semibold">มูลค่าทางบัญชีใหม่ (NBV)</div>
                     <div className="mt-1 text-base font-bold tabular-nums text-[#0077A8]">{baht(repCalc.netBookValue)} บ.</div>
                   </div>
                 </div>
 
                 {/* 2-Column Formal Asset Info */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2">
                   <div className="rounded-xl border border-slate-200 p-4 space-y-2">
                     <div className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลสินทรัพย์และผังบัญชี</div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">ชื่อสินทรัพย์:</span><strong className="text-right text-slate-800">{reportAsset.asset_name}</strong></div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">หมวดหมู่:</span><span className="font-medium text-slate-800">{reportAsset.category || '-'}</span></div>
-                    <div className="flex justify-between gap-2"><span className="text-slate-500">วันที่ซื้อ / เริ่มใช้งาน:</span><span className="font-mono">{formatThaiDateDMY(reportAsset.purchase_date)} / {formatThaiDateDMY(reportAsset.start_use_date || reportAsset.purchase_date)}</span></div>
+                    <div className="flex justify-between gap-2"><span className="text-slate-500">วันที่ซื้อ / เริ่มใช้งาน:</span><span className="font-mono">{formatThaiDate(reportAsset.purchase_date)} / {formatThaiDate(reportAsset.start_use_date || reportAsset.purchase_date)}</span></div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">อายุการใช้งาน / อัตรา:</span><span>{reportAsset.useful_life_years || 5} ปี ({Number(reportAsset.depreciation_rate || 20).toFixed(2)}% ต่อปี)</span></div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">มูลค่าซาก:</span><span className="tabular-nums">{baht(reportAsset.salvage_value ?? 1)} บาท</span></div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">บัญชีสินทรัพย์ / ค่าเสื่อม / สะสม:</span><span className="font-mono text-[#1E88E5]">{reportAsset.asset_account_code || '1520-01'} / {reportAsset.depreciation_account_code || '5240-01'} / {reportAsset.accum_depr_account_code || '1590-01'}</span></div>
@@ -1819,36 +1720,36 @@ export default function AssetManagementPage() {
                     <div className="flex justify-between gap-2"><span className="text-slate-500">หมายเลขซีเรียล (S/N):</span><span className="font-mono">{reportAsset.serial_no || '-'}</span></div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">ที่ตั้งสินทรัพย์:</span><span>{reportAsset.location || '-'}</span></div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">ผู้ใช้งาน / ผู้รับผิดชอบ:</span><span>{reportAsset.assigned_to || '-'}</span></div>
-                    <div className="flex justify-between gap-2"><span className="text-slate-500">วันหมดอายุประกัน:</span><span className="font-mono">{reportAsset.warranty_expiry_date ? formatThaiDateDMY(reportAsset.warranty_expiry_date) : '-'}</span></div>
+                    <div className="flex justify-between gap-2"><span className="text-slate-500">วันหมดอายุประกัน:</span><span className="font-mono">{reportAsset.warranty_expiry_date ? formatThaiDate(reportAsset.warranty_expiry_date) : '-'}</span></div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">รายละเอียด / หมายเหตุ:</span><span className="text-right text-slate-600">{reportAsset.description || reportAsset.notes || '-'}</span></div>
                   </div>
                 </div>
 
                 {/* Period Calculation Breakdown */}
-                <div className="rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-[#00AEEF] text-white px-4 py-2.5 font-semibold flex justify-between items-center">
+                <div className="rounded-xl border border-slate-200 overflow-hidden print:break-inside-avoid">
+                  <div className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 px-4 py-2 font-semibold flex justify-between items-center">
                     <span>ตารางสรุปการคำนวณค่าเสื่อมราคาประจำงวด</span>
-                    <span className="font-mono text-[11px]">{formatThaiDateDMY(periodStart)} - {formatThaiDateDMY(periodEnd)}</span>
+                    <span className="font-mono text-xs">{formatThaiDate(periodStart)} - {formatThaiDate(periodEnd)}</span>
                   </div>
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-left text-sm">
                     <thead className="erp-thead">
                       <tr>
-                        <th className="py-2.5 px-4">จำนวนวันคิดค่าเสื่อม</th>
-                        <th className="py-2.5 px-3 text-right">ราคาซื้อ</th>
-                        <th className="py-2.5 px-3 text-right">ค่าเสื่อมสะสมยกมา</th>
-                        <th className="py-2.5 px-3 text-right">ราคาตามบัญชียกมา</th>
-                        <th className="py-2.5 px-3 text-right">ค่าเสื่อมราคาของงวด</th>
-                        <th className="py-2.5 px-4 text-right">ราคาตามบัญชีใหม่ (NBV)</th>
+                        <th className="py-2 px-3">จำนวนวันคิดค่าเสื่อม</th>
+                        <th className="py-2 px-3 text-right">ราคาซื้อ</th>
+                        <th className="py-2 px-3 text-right">ค่าเสื่อมสะสมยกมา</th>
+                        <th className="py-2 px-3 text-right">ราคาตามบัญชียกมา</th>
+                        <th className="py-2 px-3 text-right">ค่าเสื่อมราคาของงวด</th>
+                        <th className="py-2 px-3 text-right">ราคาตามบัญชีใหม่ (NBV)</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td className="py-3 px-4 font-bold tabular-nums">{repCalc.activeDays} วัน</td>
-                        <td className="py-3 px-3 text-right tabular-nums">{baht(repCalc.cost)}</td>
-                        <td className="py-3 px-3 text-right tabular-nums text-slate-500">{baht(repCalc.broughtForward)}</td>
-                        <td className="py-3 px-3 text-right tabular-nums">{baht(repCalc.openingNbv)}</td>
-                        <td className="py-3 px-3 text-right tabular-nums font-bold text-amber-600">{baht(repCalc.periodDepreciation)}</td>
-                        <td className="py-3 px-4 text-right tabular-nums font-bold text-[#0077A8]">{baht(repCalc.netBookValue)}</td>
+                        <td className="py-1.5 px-3 font-bold tabular-nums">{repCalc.activeDays} วัน</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums">{baht(repCalc.cost)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums text-slate-500">{baht(repCalc.broughtForward)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums">{baht(repCalc.openingNbv)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums font-bold text-amber-600">{baht(repCalc.periodDepreciation)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums font-bold text-[#0077A8]">{baht(repCalc.netBookValue)}</td>
                       </tr>
                     </tbody>
                   </table>

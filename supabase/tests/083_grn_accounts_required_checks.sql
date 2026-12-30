@@ -37,10 +37,15 @@ begin
     v_fail := v_fail || 'the 080 role check is gone'::text;
   end if;
 
+  perform set_config('app.void_journal', 'on', true);  -- allow test cleanup past 164 guard
   update public.journal_entries set accounting_status = 'ยกเลิก'
   where reference_type = 'RI' and reference_id = v_grn;
   update public.goods_receipts set journal_entry_id = null where id = v_grn;
 
+  -- allow the test renames past 164 coa_protect_code (the error at the end rolls this back too)
+  if exists (select 1 from pg_trigger where tgname = 'coa_protect_code' and tgrelid = 'public.chart_of_accounts'::regclass) then
+    execute 'alter table public.chart_of_accounts disable trigger coa_protect_code';
+  end if;
   foreach v_code in array array['1140-01', '1150-01', '2110-01'] loop
     update public.chart_of_accounts set account_code = 'X' || v_code where account_code = v_code;
     v_msg := null;

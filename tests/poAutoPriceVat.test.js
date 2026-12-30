@@ -19,7 +19,7 @@ test('a typed price is never repriced, and nothing to do returns the same array'
 test('prices prefilled from a quotation are marked as auto cost', () => {
   const [row] = buildPurchaseItemsFromQuotation({
     quotationItems: [{ item_name: 'สายไฟ', quantity: 1, unit_price: 500 }],
-    inventoryItems: [{ id: 'i1', item_name: 'สายไฟ', avg_unit_cost: 280.37 }],
+    inventoryItems: [{ id: 'i1', item_name: 'สายไฟ', last_unit_cost: 280.37, avg_unit_cost: 300 }],
   })
   assert.equal(row.autoCost, 280.37)
 })
@@ -30,4 +30,25 @@ test('picking a catalog item keeps a typed price and replaces only an auto-fille
   assert.deepEqual(priceAfterPick({ price: '280.37', autoCost: 280.37 }, 100), { price: '100', autoCost: 100 })
   assert.deepEqual(priceAfterPick({ price: '301', autoCost: 280.37 }, 100), { price: '301', autoCost: undefined })
   assert.deepEqual(priceAfterPick({ price: '' }, 0), { price: '', autoCost: undefined })
+  // the next item has no price: the suggested price of the item before it must not stay
+  assert.deepEqual(priceAfterPick({ price: '150', autoCost: 150 }, 0), { price: '', autoCost: undefined })
+})
+
+test('a fractional quotation quantity is kept when building PR/PO lines', () => {
+  const rows = buildPurchaseItemsFromQuotation({
+    quotationItems: [
+      { item_name: 'สายไฟ', quantity: 0.5, unit_price: 100 },
+      { item_name: 'ท่อ', quantity: 0, unit_price: 100 },
+    ],
+  })
+  assert.equal(rows[0].quantity, '0.5')
+  assert.equal(rows[1].quantity, '1')
+})
+
+test('BOQ unit cost divides the total by a fractional BOQ quantity instead of 1', () => {
+  const [row] = buildPurchaseItemsFromQuotation({
+    quotationItems: [{ item_name: 'ท่อ', quantity: 1, unit_price: 500 }],
+    boqItems: [{ item_name: 'ท่อ', quantity: 0.5, total_material_cost: 100 }],
+  })
+  assert.equal(row.price, '200')
 })

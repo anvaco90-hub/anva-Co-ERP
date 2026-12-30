@@ -7,6 +7,7 @@ import {
   validateSalesDocForm,
   buildDocHeader,
   referenceOptions,
+  zeroPriceWarning,
 } from '../src/lib/salesDocForm.js'
 
 describe('computeDocTotals', () => {
@@ -163,5 +164,23 @@ describe('minor fixes: item rounding and discount', () => {
   it('M4: discount % outside 0-100 is refused', () => {
     const r = validateSalesDocForm('BL', { ...base, items: [{ item_name: 'x', quantity: 1, unit_price: 10, discount_percent: 150 }] })
     assert.equal(r.errors['items.0.discount_percent'], 'ส่วนลดต้องอยู่ระหว่าง 0-100%')
+  })
+})
+
+describe('zeroPriceWarning', () => {
+  it('names the lines that would be saved at 0 baht', () => {
+    const msg = zeroPriceWarning([
+      { item_name: 'สายไฟ', unit_price: 100 },
+      { item_name: 'กาว', unit_price: 0 },
+      { item_name: 'น็อต', unit_price: '' },
+      { item_name: 'เทป', unit_price: '0.004' }, // saved with 2 decimals: 0.00
+    ])
+    assert.match(msg, /3 รายการ/)
+    for (const s of ['2. กาว', '3. น็อต', '4. เทป']) assert.ok(msg.includes(s), s)
+    assert.doesNotMatch(msg, /สายไฟ/)
+  })
+  it('is empty when every line has a price', () => {
+    assert.equal(zeroPriceWarning([{ item_name: 'a', unit_price: '0.01' }]), '')
+    assert.equal(zeroPriceWarning([]), '')
   })
 })

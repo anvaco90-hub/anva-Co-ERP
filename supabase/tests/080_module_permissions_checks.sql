@@ -81,6 +81,10 @@ begin
     ('customers', 'shared'),
     ('contact_attachments', 'shared'),
     ('contact_bank_accounts', 'shared');
+  -- the list above is the one of 080; later migrations narrowed these tables (202 for stock_lots)
+  update map_080 set module = 'accounting'
+   where tbl in ('journal_entries', 'journal_entry_lines', 'accounts_payable', 'tax_records', 'contact_bank_accounts');
+  update map_080 set module = 'stock_master' where tbl = 'stock_lots';
   grant select on map_080 to authenticated;
   for m in select * from map_080 loop
     execute format('alter table public.%I disable trigger user', m.tbl);
@@ -91,8 +95,8 @@ begin
 
     -- 1. Every table: insert allowed exactly for the roles of its module.
     for m in select * from map_080 loop
-      -- These two are written only by RPC: migration 055 revoked direct writes for every user.
-      v_expected := m.tbl not in ('sales_invoice_items', 'tax_receipt_items')
+      -- These are written only by RPC: 055 revoked direct writes of the item tables, stock_adjustments has no write policy.
+      v_expected := m.tbl not in ('sales_invoice_items', 'tax_receipt_items', 'stock_adjustments')
         and (v_role = 'admin' or v_role = any (public.module_write_roles(m.module)));
       v_denied := false;
       v_err := 'succeeded';
@@ -124,7 +128,8 @@ begin
     loop
       select coalesce(string_agg('null::' || format_type(t, null), ', ' order by i), '') into v_args
         from unnest(f.proargtypes::oid[]) with ordinality as a(t, i);
-      v_expected := v_role = 'admin' or v_role = any (public.module_write_roles(f.module));
+      -- 192 closed adjust_stock for every user; the pages use adjust_stock_by
+      v_expected := f.proname <> 'adjust_stock' and (v_role = 'admin' or v_role = any (public.module_write_roles(f.module)));
       v_denied := false;
       v_err := 'succeeded';
       begin

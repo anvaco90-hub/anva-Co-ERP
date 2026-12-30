@@ -8,25 +8,6 @@ import {
 import { createBillingForInstallment, fetchDocChain } from './salesDocumentsApi.js'
 import { installmentStatus, quotationBillingTotal, resolveInstallments } from './salesDocuments.js'
 
-/**
- * Whole-QT billing kept for existing callers: delegates to the single full installment BL.
- * The BL insert fires the DB trigger that posts the journal.
- */
-export async function ensureSalesInvoiceForQuotation(
-  { quotation, issueDate = new Date().toISOString().split('T')[0], dueDays = 30, customerPoNo = '' },
-  client = defaultSupabase
-) {
-  if (!quotation?.id) {
-    throw new Error('ไม่พบรหัสอ้างอิงใบเสนอราคาสำหรับออกใบแจ้งหนี้')
-  }
-  const [installment] = resolveInstallments({ plan: 'single', total: quotationBillingTotal(quotation) })
-  const { billing, created } = await createBillingForInstallment(
-    { quotation, installment, issueDate, dueDays, customerPoNo },
-    client
-  )
-  return { invoice: billing, created }
-}
-
 /** Installments of a QT with status and active BL, plus the receipts/BLs they derive from. */
 export async function loadQuotationInstallments(quotation, client = defaultSupabase) {
   const [{ data: dbRows, error }, chain] = await Promise.all([
@@ -64,8 +45,12 @@ export async function createNextInstallmentBilling(quotation, opts = {}, client 
  */
 export async function fetchQuotationLinkedDocs(quotation, client = defaultSupabase) {
   if (!quotation?.id) {
-    return { prs: [], pos: [], invoices: [], issues: [], taxReceipts: [] }
+    return { prs: [], pos: [], invoices: [], issues: [], taxReceipts: [], loadErrors: [] }
   }
+
+  // reads that failed: the caller must not treat their empty lists as "none exist" (e.g. the direct-issue flow)
+  const loadErrors = []
+  const noteError = (table, error) => loadErrors.push({ table, message: error?.message || String(error || 'error') })
 
   const prSpecs = buildQuotationPrQuerySpecs(quotation)
   const issueSpecs = buildQuotationIssueQuerySpecs(quotation)
@@ -90,6 +75,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       orFilter: prSpecs.fallbackOr,
       orderBy: 'request_date',
     })
+    if (fb.error) noteError('purchase_requisitions', fb.error)
     return fb.error ? [] : fb.data || []
   }
 
@@ -102,9 +88,13 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
         orFilter: issueSpecs.orFilter,
         orderBy: 'created_at',
       })
-      if (res.error) return []
+      if (res.error) {
+        noteError('stock_issues', res.error)
+        return []
+      }
       return res.data || []
-    } catch {
+    } catch (err) {
+      noteError('stock_issues', err)
       return []
     }
   }
@@ -138,36 +128,41 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       orFilter: poSpecs.fallbackOr,
       orderBy: 'order_date',
     })
+    if (fb.error) noteError('purchase_orders', fb.error)
     return fb.error ? [] : fb.data || []
   }
 
-  let enrichedPrs = prsList
-  let posList = await safePoQuery()
+  const groupBy = (rows, key) => {
+    const map = new Map()
+    for (const row of rows) {
+      const list = map.get(row[key]) || []
+      list.push(row)
+      map.set(row[key], list)
+    }
+    return map
+  }
 
-  if (matchedPrIds.length > 0) {
+  // the four follow-up reads do not depend on each other: run them together
+  const loadPrs = async () => {
+    if (matchedPrIds.length === 0) return prsList
     try {
       const prItemsRes = await client
         .from('purchase_requisition_items')
         .select('id, pr_id, item_name, quantity, unit, estimated_price')
         .in('pr_id', matchedPrIds)
       if (!prItemsRes.error && Array.isArray(prItemsRes.data)) {
-        const itemsByPr = new Map()
-        for (const row of prItemsRes.data) {
-          const list = itemsByPr.get(row.pr_id) || []
-          list.push(row)
-          itemsByPr.set(row.pr_id, list)
-        }
-        enrichedPrs = prsList.map((pr) => ({
-          ...pr,
-          purchase_requisition_items: itemsByPr.get(pr.id) || [],
-        }))
+        const itemsByPr = groupBy(prItemsRes.data, 'pr_id')
+        return prsList.map((pr) => ({ ...pr, purchase_requisition_items: itemsByPr.get(pr.id) || [] }))
       }
     } catch {
       // keep prsList without item breakdown if query is unavailable
     }
+    return prsList
   }
 
-  if (posList.length > 0) {
+  const loadPos = async () => {
+    const posList = await safePoQuery()
+    if (posList.length === 0) return posList
     try {
       const poIds = posList.map((po) => po.id).filter(Boolean)
       if (poIds.length > 0) {
@@ -176,25 +171,18 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
           .select('id, po_id, pr_item_id, item_name, unit, quantity, qty_received, unit_price')
           .in('po_id', poIds)
         if (!itemsRes.error && Array.isArray(itemsRes.data)) {
-          const itemsByPo = new Map()
-          for (const row of itemsRes.data) {
-            const list = itemsByPo.get(row.po_id) || []
-            list.push(row)
-            itemsByPo.set(row.po_id, list)
-          }
-          posList = posList.map((po) => ({
-            ...po,
-            purchase_order_items: itemsByPo.get(po.id) || [],
-          }))
+          const itemsByPo = groupBy(itemsRes.data, 'po_id')
+          return posList.map((po) => ({ ...po, purchase_order_items: itemsByPo.get(po.id) || [] }))
         }
       }
     } catch {
       // keep posList without item breakdown if query is unavailable
     }
+    return posList
   }
 
-  let enrichedIssues = issuesList
-  if (issuesList && issuesList.length > 0) {
+  const loadIssues = async () => {
+    if (!issuesList || issuesList.length === 0) return issuesList
     try {
       const issueIds = issuesList.map((iss) => iss.id).filter(Boolean)
       if (issueIds.length > 0) {
@@ -203,33 +191,35 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
           .select('id, issue_id, item_id, quantity, unit_cost')
           .in('issue_id', issueIds)
         if (issueItems && Array.isArray(issueItems)) {
-          const itemsByIssue = new Map()
-          for (const row of issueItems) {
-            const list = itemsByIssue.get(row.issue_id) || []
-            list.push(row)
-            itemsByIssue.set(row.issue_id, list)
-          }
-          enrichedIssues = issuesList.map((iss) => ({
-            ...iss,
-            stock_issue_items: itemsByIssue.get(iss.id) || [],
-          }))
+          const itemsByIssue = groupBy(issueItems, 'issue_id')
+          return issuesList.map((iss) => ({ ...iss, stock_issue_items: itemsByIssue.get(iss.id) || [] }))
         }
       }
     } catch {
       // keep safe issuesList
     }
+    return issuesList
   }
 
+  if (invRes.error) noteError('sales_invoices', invRes.error)
   const invoices = invRes.error ? [] : invRes.data || []
-  let taxReceipts = []
-  if (invoices.length > 0) {
+  const loadTaxReceipts = async () => {
+    if (invoices.length === 0) return []
     const rcRes = await client
       .from('tax_receipts')
       .select('*')
       .in('billing_id', invoices.map((b) => b.id))
       .order('created_at', { ascending: false })
-    taxReceipts = rcRes.error ? [] : rcRes.data || []
+    if (rcRes.error) noteError('tax_receipts', rcRes.error)
+    return rcRes.error ? [] : rcRes.data || []
   }
+
+  const [enrichedPrs, posList, enrichedIssues, taxReceipts] = await Promise.all([
+    loadPrs(),
+    loadPos(),
+    loadIssues(),
+    loadTaxReceipts(),
+  ])
 
   return {
     invoices,
@@ -237,5 +227,6 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
     pos: posList,
     prs: enrichedPrs,
     issues: enrichedIssues,
+    loadErrors,
   }
 }

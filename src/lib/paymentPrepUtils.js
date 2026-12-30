@@ -1,5 +1,6 @@
 import { round2 } from './tax.js'
 import { previewPaymentWht } from './expensesApi.js'
+import { localToday } from './dates.js'
 export const PAY_STATUS_OPTIONS = [
   { value: 'รอดำเนินการ', label: 'รอดำเนินการ (รออนุมัติ)' },
   { value: 'อนุมัติแล้ว', label: 'อนุมัติแล้ว (รอโอน)' },
@@ -7,8 +8,33 @@ export const PAY_STATUS_OPTIONS = [
   { value: 'ยกเลิก', label: 'ยกเลิก' },
 ]
 
-export function generatePayDocNo(dateStr = new Date().toISOString().slice(0, 10)) {
-  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || new Date().toISOString().slice(0, 7).replace('-', '')
+// a bill in one of these is already queued for a transfer
+export const OPEN_PREP_STATUSES = ['รอดำเนินการ', 'อนุมัติแล้ว']
+
+/** { expense_id: pay_no } of the unpaid preparations in `docs` (rows with payment_preparation_items). */
+export function openPrepByExpense(docs = []) {
+  const out = {}
+  for (const d of docs) {
+    if (!OPEN_PREP_STATUSES.includes(d.status)) continue
+    for (const it of d.payment_preparation_items || []) if (it.expense_id) out[it.expense_id] = d.pay_no
+  }
+  return out
+}
+
+/** Same map, read fresh for these expenses. Throws when it cannot be read: a silent miss could send the money twice. */
+export async function fetchOpenPreps(client, expenseIds) {
+  if (!expenseIds.length) return {}
+  const { data, error } = await client
+    .from('payment_preparations')
+    .select('pay_no, status, payment_preparation_items!inner(expense_id)')
+    .in('status', OPEN_PREP_STATUSES)
+    .in('payment_preparation_items.expense_id', expenseIds)
+  if (error) throw new Error(`ตรวจใบเตรียมจ่ายไม่สำเร็จ ยังไม่ได้บันทึก: ${error.message}`)
+  return openPrepByExpense(data || [])
+}
+
+export function generatePayDocNo(dateStr = localToday()) {
+  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || localToday().slice(0, 7).replace('-', '')
   const rand = Math.floor(1000 + Math.random() * 9000)
   return `PAY${ym}${rand}`
 }
@@ -75,6 +101,14 @@ export function payeeConflict(bills, payeeName) {
   // shortcut: bills with no vendor record pass any payee, fix when CSV import carries a vendor
   if (billPayee === UNKNOWN_PAYEE || payee === billPayee.trim()) return ''
   return `บิลที่เลือกเป็นของ ${billPayee} แต่ผู้รับเงินคือ ${payee || '(ว่าง)'}`
+}
+
+/** Warning when bills in the preparation withhold on another ภ.ง.ด. form than its direct lines; '' = same form. */
+export function prepWhtFormWarning(form, bills = []) {
+  const other = bills.filter((b) => Number(b.wht_amount) > 0 && b.wht_form && b.wht_form !== form)
+  if (!other.length) return ''
+  const label = (f) => (f === 'WHT_53' ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3')
+  return `ผู้รับเงินรายเดียวกันควรใช้แบบเดียวกัน: ${other.map((b) => b.expense_no).join(', ')} ตั้งไว้เป็น ${label(other[0].wht_form)} แต่รายการจ่ายตรงเป็น ${label(form)}`
 }
 
 // Deletes only a still-pending preparation (items cascade). The status filter is re-checked under the row lock,

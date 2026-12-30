@@ -25,13 +25,28 @@ async function findSourceQuotation(pr, po, client) {
   return unwrap(await (id ? query.eq('id', id) : query.eq('quotation_no', no)).maybeSingle())
 }
 
+// The stock list is the biggest read of the chain. The chain loads twice when a page opens (refreshKey changes), so loads
+// that overlap share one read. The read is dropped as soon as it settles: stock moves on other pages (receipt, issue,
+// adjust, item edit), so a later load must never be served an old list.
+const inventoryInFlight = new Map()
+
+export const loadInventory = (client) => {
+  if (inventoryInFlight.has(client)) return inventoryInFlight.get(client)
+  const promise = fetchAll(() => client.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'))
+  inventoryInFlight.set(client, promise)
+  const done = () => { if (inventoryInFlight.get(client) === promise) inventoryInFlight.delete(client) }
+  promise.then(done, done)
+  return promise
+}
+
 /** Everything buildDocumentChain needs on the PR and PO pages. */
-export async function loadDocumentChain({ pr, po }, client = defaultSupabase) {
+export async function loadDocumentChain({ pr, po, knownPos = null }, client = defaultSupabase) {
   const quotation = await findSourceQuotation(pr, po, client)
 
   if (!quotation) {
-    let pos = []
-    if (pr) {
+    // PRDetail already holds the PR's POs: pass them as knownPos to skip the query
+    let pos = knownPos || []
+    if (pr && !knownPos) {
       pos = unwrap(await client.from('purchase_orders').select('id, po_no, pr_id, status').eq('pr_id', pr.id)) || []
     }
     return { quotation: null, prs: pr ? [pr] : [], pos: withCurrent(pos, po) }
@@ -40,7 +55,7 @@ export async function loadDocumentChain({ pr, po }, client = defaultSupabase) {
   const [itemsRes, linkedDocs, invRes] = await Promise.all([
     client.from('quotation_items').select('*').eq('quotation_id', quotation.id),
     fetchQuotationLinkedDocs(quotation, client),
-    fetchAll(() => client.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
+    loadInventory(client),
   ])
   const items = unwrap(itemsRes) || []
   const docs = { ...linkedDocs, prs: withCurrent(linkedDocs.prs, pr), pos: withCurrent(linkedDocs.pos, po) }

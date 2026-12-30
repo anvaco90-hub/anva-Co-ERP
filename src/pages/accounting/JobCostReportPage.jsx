@@ -1,14 +1,22 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { rowClick } from '../../lib/rowClick'
+import { Link, useNavigate } from 'react-router-dom'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { baht } from '../../lib/projects'
 import { exportToCSV } from '../../lib/accounting'
 import SearchableSelect from '../../components/SearchableSelect'
+import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
 import {
   THAI_MONTH_SHORT,
   buildMonthlyJobCostRows,
   buildMonthlyTrendForProject,
 } from '../../lib/monthlyJobCostUtils'
+import { loadSiteCosts, loadWriteOffs } from '../../lib/projectCostData'
+import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import {
   BarChart3,
   Download,
@@ -16,6 +24,7 @@ import {
   Calendar,
   Building2,
 } from 'lucide-react'
+import FilterSelect from '../../components/common/FilterSelect'
 
 const THAI_MONTHS_FULL = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -23,12 +32,14 @@ const THAI_MONTHS_FULL = [
 ]
 
 export default function JobCostReportPage() {
+  const navigate = useNavigate()
   const now = new Date()
   const [selectedYear, setSelectedYear] = useState(now.getFullYear())
   const [selectedMonth, setSelectedMonth] = useState('ALL') // 'ALL' | 1..12
   const [selectedProjectId, setSelectedProjectId] = useState('ALL')
   const [viewTab, setViewTab] = useState('projects') // 'projects' | 'monthly'
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   const [projects, setProjects] = useState([])
   const [purchaseOrders, setPurchaseOrders] = useState([])
@@ -36,44 +47,75 @@ export default function JobCostReportPage() {
   const [stockIssues, setStockIssues] = useState([])
   const [stockAdjustments, setStockAdjustments] = useState([])
   const [salesInvoices, setSalesInvoices] = useState([])
+  const [taxReceipts, setTaxReceipts] = useState([])
+  const [creditNotes, setCreditNotes] = useState([])
+  const [lotUsage, setLotUsage] = useState([])
+  const [stockIns, setStockIns] = useState([])
+  const [siteCosts, setSiteCosts] = useState({})
+  const { profile } = useAuth()
+  const canSeeOffice = can(profile?.role, 'accounting')
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [prjRes, poRes, expRes, issRes, adjRes, invRes] = await Promise.all([
+      const [prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status'),
-        supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status'),
-        supabase
+        fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, subtotal, vat_amount, total_amount, grand_total, status, purchase_order_items(item_id, quantity, goods_receipt_items(stock_lots(item_id)))')),
+        fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, subtotal, vat_amount, total_amount, status')),
+        fetchAll(() => supabase
           .from('stock_issues')
-          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(quantity, unit_cost, inventory_items(avg_unit_cost))')
+          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(id, item_id, quantity, unit_cost)'))
           .then((r) =>
             r.error
-              ? supabase
+              ? fetchAll(() => supabase
                   .from('stock_issues')
-                  .select('id, project_id, issue_date, created_at, stock_issue_items(quantity, unit_cost, inventory_items(avg_unit_cost))')
+                  .select('id, project_id, issue_date, created_at, stock_issue_items(id, item_id, quantity, unit_cost)'))
               : r
           ),
-        supabase
+        fetchAll(() => supabase
           .from('stock_adjustments')
-          .select('id, source_project_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')
-          .then((r) => (r.error ? { data: [] } : r)),
-        supabase
+          .select('id, source_project_id, item_id, qty_before, qty_after, unit_cost, created_at')),
+        fetchAll(() => supabase
           .from('sales_invoices')
-          .select('id, project_id, issue_date, created_at, total_amount, status')
-          .then((r) => (r.error ? { data: [] } : r)),
+          .select('id, project_id, issue_date, created_at, subtotal, vat_amount, total_amount, status')),
+        // cash sales only: receipts without a BL
+        fetchAll(() => supabase
+          .from('tax_receipts')
+          .select('id, project_id, billing_id, issue_date, created_at, subtotal, vat_amount, total_amount, status')
+          .is('billing_id', null)),
+        fetchAll(() => supabase
+          .from('credit_notes')
+          .select('id, project_id, invoice_id, tax_receipt_id, issue_date, created_at, subtotal, vat_amount, total_amount, status')),
+        // 175: lots each issue line used (own PO lots are not costed again; other projects' use credits the buyer)
+        fetchAll(() => supabase
+          .from('stock_issue_lot_usage')
+          .select('id, issue_item_id, item_id, qty, created_at, lot_unit_cost, lot_type, source_project_id, stock_issues(project_id, issue_date, created_at, approval_status)')),
+        // 177: direct stock-in journals (Dr 1140-01) of projects
+        fetchAll(() => supabase
+          .from('journal_entries')
+          .select('id, project_id, entry_date, accounting_status, journal_entry_lines(debit)')
+          .eq('reference_type', 'STK-IN')
+          .not('project_id', 'is', null)),
       ])
 
+      const site = await loadSiteCosts({ canSeeOffice, projectIds: (prjRes.data || []).map((p) => p.id) })
+      const writeOffs = await loadWriteOffs(adjRes.data || [], { warn: site.warnings })
+      setSiteCosts(site)
+      setLoadError(site.warnings.join(' · ') || loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
-      setStockIssues(issRes.data || [])
+      setStockIssues([...(issRes.data || []), ...writeOffs.issues])
       setStockAdjustments(adjRes.data || [])
       setSalesInvoices(invRes.data || [])
+      setTaxReceipts(rcRes.data || [])
+      setCreditNotes(cnRes.data || [])
+      setLotUsage([...(usageRes.data || []), ...writeOffs.usage])
+      setStockIns(stkInRes.data || [])
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [canSeeOffice])
 
   useEffect(() => {
     loadData()
@@ -81,7 +123,7 @@ export default function JobCostReportPage() {
 
   const projectOptions = useMemo(
     () => [
-      { value: 'ALL', label: 'ทุกโครงการ (All Projects)' },
+      { value: 'ALL', label: 'ทุกโครงการ' },
       ...projects.map((p) => ({
         value: p.id,
         label: `${p.project_code} - ${p.project_name}`,
@@ -102,6 +144,15 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      taxReceipts,
+      creditNotes,
+      lotUsage,
+      stockIns,
+      fleet: siteCosts.fleet,
+      laborLines: siteCosts.laborLines,
+      retentionPayments: siteCosts.retentionPayments,
+      payrollEntries: siteCosts.payrollEntries,
+      officeByProject: siteCosts.officeByProject,
     })
   }, [
     selectedYear,
@@ -113,6 +164,11 @@ export default function JobCostReportPage() {
     stockIssues,
     stockAdjustments,
     salesInvoices,
+    taxReceipts,
+    creditNotes,
+    lotUsage,
+    stockIns,
+    siteCosts,
   ])
 
   const monthlyTrend = useMemo(
@@ -126,6 +182,15 @@ export default function JobCostReportPage() {
         stockIssues,
         stockAdjustments,
         salesInvoices,
+        taxReceipts,
+        creditNotes,
+        lotUsage,
+        stockIns,
+        fleet: siteCosts.fleet,
+        laborLines: siteCosts.laborLines,
+        retentionPayments: siteCosts.retentionPayments,
+        payrollEntries: siteCosts.payrollEntries,
+        officeByProject: siteCosts.officeByProject,
       }),
     [
       selectedYear,
@@ -136,6 +201,11 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      taxReceipts,
+      creditNotes,
+      lotUsage,
+      stockIns,
+      siteCosts,
     ]
   )
 
@@ -144,10 +214,12 @@ export default function JobCostReportPage() {
     const poCost = projectRows.reduce((s, r) => s + r.poCost, 0)
     const expenseCost = projectRows.reduce((s, r) => s + r.expenseCost, 0)
     const storeNetCost = projectRows.reduce((s, r) => s + r.storeNetCost, 0)
+    const laborCost = projectRows.reduce((s, r) => s + r.laborCost, 0)
+    const officeCost = projectRows.reduce((s, r) => s + r.officeCost, 0)
     const totalCost = projectRows.reduce((s, r) => s + r.totalCost, 0)
     const grossProfit = revenue - totalCost
     const marginPct = revenue > 0 ? Math.round((grossProfit / revenue) * 10000) / 100 : 0
-    return { revenue, poCost, expenseCost, storeNetCost, totalCost, grossProfit, marginPct }
+    return { revenue, poCost, expenseCost, storeNetCost, laborCost, officeCost, totalCost, grossProfit, marginPct }
   }, [projectRows])
 
   const handleExport = () => {
@@ -155,10 +227,12 @@ export default function JobCostReportPage() {
       const rows = projectRows.map((r) => ({
         รหัสโครงการ: r.project_code,
         ชื่อโครงการ: r.project_name,
-        รายได้วางบิล: r.revenue,
+        รายได้_วางบิลและขายสด: r.revenue,
         ต้นทุน_PO: r.poCost,
         ค่าใช้จ่าย_EXP: r.expenseCost,
         เบิกสโตร์สุทธิ: r.storeNetCost,
+        ค่าแรง_ฟลีต_เงินเดือน: r.laborCost,
+        ปันส่วนออฟฟิศ: r.officeCost,
         ต้นทุนรวม: r.totalCost,
         กำไรขั้นต้น: r.grossProfit,
         อัตรากำไร_เปอร์เซ็นต์: r.marginPct,
@@ -167,10 +241,12 @@ export default function JobCostReportPage() {
     } else {
       const rows = monthlyTrend.map((m) => ({
         เดือน: `${m.label} ${Number(selectedYear) + 543}`,
-        รายได้วางบิล: m.revenue,
+        รายได้_วางบิลและขายสด: m.revenue,
         ต้นทุน_PO: m.poCost,
         ค่าใช้จ่าย_EXP: m.expenseCost,
         เบิกสโตร์สุทธิ: m.storeNetCost,
+        ค่าแรง_ฟลีต_เงินเดือน: m.laborCost,
+        ปันส่วนออฟฟิศ: m.officeCost,
         ต้นทุนรวม: m.totalCost,
         กำไรขั้นต้น: m.grossProfit,
         อัตรากำไร_เปอร์เซ็นต์: m.marginPct,
@@ -181,224 +257,193 @@ export default function JobCostReportPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header Card */}
-      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="h-10 w-10 rounded-xl bg-[#E3F2FD] text-[#1E88E5] flex items-center justify-center shrink-0">
-            <BarChart3 className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-              รายงานต้นทุนและกำไรรายโครงการ (แยกตามเดือน)
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              ตรวจสอบรายได้, ต้นทุน PO, ค่าใช้จ่าย EXP และต้นทุนเบิกสโตร์สุทธิของแต่ละงานในแต่ละช่วงเวลา
-            </p>
-          </div>
-        </div>
+      <PageHeader
+        icon={BarChart3}
+        title="ต้นทุนงานรายเดือน"
+        subtitle="ยอดก่อน VAT ของแต่ละโครงการ: รายได้วางบิลและขายสด (หักใบลดหนี้) ต้นทุนซื้อ ค่าใช้จ่าย เบิกสโตร์ ค่าแรง ฟลีตการ์ด ค่าประกันงาน เงินเดือน และปันส่วนออฟฟิศ (ตามสิทธิ์ที่เห็น)"
+        actions={
+          <>
+            <Button variant="secondary" icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />} onClick={loadData} disabled={loading}>รีเฟรช</Button>
+            <Button icon={<Download className="h-4 w-4" />} onClick={handleExport}>ส่งออก Excel</Button>
+          </>
+        }
+      />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
-            <span>รีเฟรช</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs cursor-pointer"
-          >
-            <Download className="h-4 w-4" />
-            <span>ส่งออก Excel</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-slate-600 inline-flex items-center gap-1.5">
-            <Calendar className="h-4 w-4 text-[#1E88E5]" />
-            <span>ช่วงเวลา:</span>
-          </span>
-          <select
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="rounded-xl border border-slate-200 px-3 py-1.5 font-semibold bg-white"
-          >
-            {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
-              <option key={y} value={y}>ปี พ.ศ. {y + 543}</option>
-            ))}
-          </select>
-
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-            className="rounded-xl border border-slate-200 px-3 py-1.5 font-semibold bg-white"
-          >
-            <option value="ALL">ทั้งปี (ทุกเดือน)</option>
-            {THAI_MONTHS_FULL.map((m, idx) => (
-              <option key={m} value={idx + 1}>{m}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="w-full sm:w-80">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+          <Calendar className="h-4 w-4 text-slate-400" />
+          ช่วงเวลา
+        </span>
+        <FilterSelect
+          value={selectedYear}
+          ariaLabel="ปี"
+          onChange={setSelectedYear}
+          options={[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => ({ value: y, label: `ปี พ.ศ. ${y + 543}` }))}
+          className="w-44"
+        />
+        <FilterSelect
+          value={selectedMonth}
+          ariaLabel="เดือน"
+          onChange={setSelectedMonth}
+          options={[{ value: 'ALL', label: 'ทั้งปี' }, ...THAI_MONTHS_FULL.map((m, idx) => ({ value: idx + 1, label: m }))]}
+          className="w-44"
+        />
+        <div className="w-full sm:ml-auto sm:w-80">
           <SearchableSelect
             size="sm"
             value={selectedProjectId}
             onChange={setSelectedProjectId}
             options={projectOptions}
-            placeholder="พิมพ์ค้นหาโครงการ หรือดูทุกโครงการ..."
+            placeholder="ค้นหาโครงการ"
           />
         </div>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">รายได้รวม (วางบิล)</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-emerald-700">{baht(totals.revenue)} บ.</div>
-        </div>
-        <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">ต้นทุนรวมทั้งหมด</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">{baht(totals.totalCost)} บ.</div>
-        </div>
-        <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">กำไรขั้นต้นสุทธิ</div>
-          <div className={`mt-1 text-xl font-bold tabular-nums ${totals.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
-            {baht(totals.grossProfit)} บ.
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ['รายได้รวม (วางบิล + ขายสด)', `${baht(totals.revenue)} บ.`, 'text-emerald-700 dark:text-emerald-400'],
+          ['ต้นทุนรวม', `${baht(totals.totalCost)} บ.`, 'text-slate-900 dark:text-slate-100'],
+          ['กำไรขั้นต้น', `${baht(totals.grossProfit)} บ.`, totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'],
+          ['อัตรากำไรเฉลี่ย', `${totals.marginPct.toFixed(2)}%`, 'text-slate-900 dark:text-slate-100'],
+        ].map(([label, v, tone]) => (
+          <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-xs text-slate-500">{label}</div>
+            <div className={`text-lg font-bold tabular-nums ${tone}`}>{v}</div>
           </div>
-        </div>
-        <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">อัตรากำไรเฉลี่ย (Margin)</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">{totals.marginPct.toFixed(2)}%</div>
-        </div>
+        ))}
       </div>
 
       {/* Sub-Tabs */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm dark:border-slate-800 dark:bg-slate-900">
         <button
           type="button"
           onClick={() => setViewTab('projects')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer ${
-            viewTab === 'projects' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
+            viewTab === 'projects' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
           }`}
         >
-          สรุปต้นทุน-กำไรรายโครงการ ({projectRows.length})
+          รายโครงการ ({projectRows.length})
         </button>
         <button
           type="button"
           onClick={() => setViewTab('monthly')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer ${
-            viewTab === 'monthly' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
+            viewTab === 'monthly' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
           }`}
         >
-          ตารางเปรียบเทียบรายเดือน (12 เดือน)
+          รายเดือน (12 เดือน)
         </button>
       </div>
 
       {/* Table View */}
       {viewTab === 'projects' ? (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-          <table className="w-full min-w-[980px] text-left text-xs border-collapse">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <table className="w-full min-w-[1180px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">โครงการ</th>
-                <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุน PO</th>
-                <th className="py-3 px-3 text-right">ค่าใช้จ่าย EXP</th>
-                <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
-                <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
-                <th className="py-3 px-4 text-right">Margin</th>
+                <th className="py-2 px-3">โครงการ</th>
+                <th className="py-2 px-3 text-right">รายได้ (INV)</th>
+                <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
+                <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
+                <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ค่าแรง/ฟลีต/เงินเดือน</th>
+                <th className="py-2 px-3 text-right">ปันส่วนออฟฟิศ</th>
+                <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
+                <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
+                <th className="py-2 px-3 text-right">อัตรากำไร</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="erp-empty">กำลังประมวลผลรายงานต้นทุน...</td>
+                  <td colSpan={10} className="erp-empty">กำลังโหลดข้อมูล...</td>
                 </tr>
               ) : projectRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="erp-empty">ไม่มีข้อมูลต้นทุนหรือรายได้ในช่วงเวลาที่เลือก</td>
+                  <td colSpan={10} className="erp-empty">ไม่มีข้อมูลในช่วงเวลาที่เลือก</td>
                 </tr>
               ) : (
                 projectRows.map((r) => (
-                  <tr key={r.project_id} className="hover:bg-slate-50">
-                    <td className="py-3 px-4">
+                  <tr key={r.project_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(r.project_id && (() => navigate(`/projects/${r.project_id}`)))}>
+                    <td className="py-1.5 px-3">
                       <Link
                         to={`/projects/${r.project_id}`}
-                        className="inline-flex items-center gap-1.5 font-semibold text-slate-800 hover:text-[#1E88E5]"
+                        className="inline-flex items-center gap-1.5 font-semibold text-slate-800 hover:text-sky-600"
                       >
-                        <Building2 className="h-3.5 w-3.5 text-[#1E88E5] shrink-0" />
-                        <span className="font-mono text-[#1E88E5]">{r.project_code}</span>
+                        <Building2 className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+                        <span className="font-mono text-sky-600">{r.project_code}</span>
                         <span>{r.project_name}</span>
                       </Link>
                     </td>
-                    <td className="py-3 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(r.revenue)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
-                    <td className={`py-3 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(r.revenue)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.laborCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.officeCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
+                    <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                       {baht(r.grossProfit)}
                     </td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold">{r.marginPct.toFixed(1)}%</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{r.marginPct.toFixed(1)}%</td>
                   </tr>
                 ))
               )}
             </tbody>
             {projectRows.length > 0 && (
-              <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800 whitespace-nowrap">
+              <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100 whitespace-nowrap">
                 <tr>
-                  <td className="py-3 px-4">รวมทั้งหมด ({projectRows.length} โครงการ)</td>
-                  <td className="py-3 px-3 text-right tabular-nums text-emerald-700">{baht(totals.revenue)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
-                  <td className={`py-3 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
+                  <td className="py-1.5 px-3">รวมทั้งหมด ({projectRows.length} โครงการ)</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-emerald-700">{baht(totals.revenue)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.laborCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.officeCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
+                  <td className={`py-1.5 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(totals.grossProfit)}
                   </td>
-                  <td className="py-3 px-4 text-right tabular-nums">{totals.marginPct.toFixed(1)}%</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{totals.marginPct.toFixed(1)}%</td>
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-          <table className="w-full min-w-[920px] text-left text-xs border-collapse">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <table className="w-full min-w-[1120px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
-                <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุน PO</th>
-                <th className="py-3 px-3 text-right">ค่าใช้จ่าย EXP</th>
-                <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
-                <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
-                <th className="py-3 px-4 text-right">Margin</th>
+                <th className="py-2 px-3">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
+                <th className="py-2 px-3 text-right">รายได้ (INV)</th>
+                <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
+                <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
+                <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ค่าแรง/ฟลีต/เงินเดือน</th>
+                <th className="py-2 px-3 text-right">ปันส่วนออฟฟิศ</th>
+                <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
+                <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
+                <th className="py-2 px-3 text-right">อัตรากำไร</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {monthlyTrend.map((m) => (
-                <tr key={m.month} className="hover:bg-slate-50">
-                  <td className="py-2.5 px-4 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
-                  <td className={`py-2.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
+                <tr key={m.month} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <td className="py-1.5 px-3 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.laborCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.officeCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
+                  <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(m.grossProfit)}
                   </td>
-                  <td className="py-2.5 px-4 text-right tabular-nums font-semibold">{m.marginPct.toFixed(1)}%</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{m.marginPct.toFixed(1)}%</td>
                 </tr>
               ))}
             </tbody>

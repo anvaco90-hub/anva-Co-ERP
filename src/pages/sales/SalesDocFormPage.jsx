@@ -1,3 +1,4 @@
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, DollarSign, Save } from 'lucide-react'
@@ -6,14 +7,19 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CustomerSelectField from '../../components/CustomerSelectField'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
+import { normalizeTaxIdInput } from '../../lib/taxId'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import { DOC_META } from '../../components/sales/docMeta'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
 import { normalizeName } from '../../lib/contactsUtils'
-import { NO_REFERENCE, buildDocHeader, computeDocTotals, emptyItem, referenceOptions, validateSalesDocForm } from '../../lib/salesDocForm'
+import { NO_REFERENCE, buildDocHeader, computeDocTotals, emptyItem, referenceOptions, validateSalesDocForm, zeroPriceWarning } from '../../lib/salesDocForm'
+import { confirmDialog } from '../../lib/confirmDialog'
 import { computeReceiptAmounts, defaultVatPoint, docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import {
   createBillingForInstallment,
@@ -29,26 +35,30 @@ import { loadQuotationInstallments } from '../../lib/salesBilling'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
+import { RADIO, RADIO_LABEL } from '../../lib/formChoices'
+import { localToday, localYmd } from '../../lib/dates'
+import { toast } from '../../lib/toast'
+import Select from '../../components/common/Select'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localToday()
 const addDays = (d, n) => {
   const x = new Date(`${d}T00:00:00`)
   x.setDate(x.getDate() + n)
-  return x.toISOString().split('T')[0]
+  return localYmd(x)
 }
 const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
 
 const REF_LABEL = { BL: 'ใบเสนอราคา (QT)', INV: 'ใบวางบิล (BL)', CN: 'ใบกำกับภาษี/ใบเสร็จ (INV)' }
 const REF_PARAM = { BL: 'quotation_id', INV: 'billing_id', CN: 'tax_receipt_id' }
 
-const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
-const label = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1'
+const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
+const label = 'block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1'
 
 function Step({ n, title, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs space-y-4">
+    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-2xs space-y-3">
       <div className="flex items-center gap-2">
-        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 dark:bg-amber-500 text-[11px] font-black text-white dark:text-slate-950">{n}</span>
+        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 dark:bg-amber-500 text-xs font-black text-white dark:text-slate-950">{n}</span>
         <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
       </div>
       {children}
@@ -99,15 +109,23 @@ export default function SalesDocFormPage({ docType }) {
       vatPoint: defaultVatPoint('project'),
       taxType: 'vat_excluded',
       vatRate: 7,
-      whtRate: 0,
+      whtRate: '',
       discountAmount: 0,
       notes: '',
       items: [emptyItem()],
-      receiveAccountCode: COMPANY_BANKS[0]?.code || '',
+      receiveAccountCode: '',
       slipKeys: [],
     }
   })
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
+
+  const payAccounts = usePaymentAccounts()
+  // receive accounts come from account settings; preselect the first (bank, else cash) once loaded
+  useEffect(() => {
+    if (payAccounts.loading) return
+    const first = (payAccounts.banks[0] || payAccounts.cash[0])?.code || ''
+    setForm((f) => (f.receiveAccountCode ? f : { ...f, receiveAccountCode: first }))
+  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash])
 
   const [candidates, setCandidates] = useState([])
   const [projects, setProjects] = useState([])
@@ -123,8 +141,7 @@ export default function SalesDocFormPage({ docType }) {
   const [uploading, setUploading] = useState(false)
   const [cnOpen, setCnOpen] = useState(false)
   const [discountMode, setDiscountMode] = useState('none') // 'none' | 'whole_bill' | 'per_item'
-  const [billDiscountType, setBillDiscountType] = useState('amount') // 'amount' | 'percent'
-  const [billDiscountValue, setBillDiscountValue] = useState('0')
+  const [billDiscountValue, setBillDiscountValue] = useState('0') // whole-bill discount, percent
 
   const unreferenced = form.referenceId === NO_REFERENCE
   const referenced = Boolean(form.referenceId) && !unreferenced
@@ -134,12 +151,15 @@ export default function SalesDocFormPage({ docType }) {
     if (docType !== 'CN') {
       supabase.from('projects').select('id, project_code, project_name').order('project_code')
         .then(({ data }) => setProjects(data || []))
-      fetchUnifiedCustomers().then((l) => setCustomers(l || [])).catch(() => { })
+      fetchUnifiedCustomers().then((l) => setCustomers(l || [])).catch((e) => toast(`โหลดทะเบียนลูกค้าไม่สำเร็จ: ${e.message}`, 'error'))
       fetchAll(() => supabase
         .from('inventory_items')
-        .select('id, item_code, item_name, unit, avg_unit_cost, qty_on_hand, item_categories(name)')
+        .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
         .order('item_name'))
-        .then(({ data }) => setCatalogItems(data || []))
+        .then(({ data, error }) => {
+          if (error) setSubmitError(`โหลดรายการสินค้าจากสโตร์ไม่สำเร็จ: ${error.message}`)
+          setCatalogItems(data || [])
+        })
     }
   }, [docType])
 
@@ -183,7 +203,7 @@ export default function SalesDocFormPage({ docType }) {
           const items = await fetchDocItems(docType === 'INV' ? 'BL' : 'INV', data)
           if (!alive) return
           setRefItems(items)
-          if (docType === 'INV') set({ whtRate: Number(data.wht_rate) || 0 })
+          if (docType === 'INV') set({ whtRate: whtRateToInput(data.wht_rate) })
         }
       })().catch((e) => alive && setSubmitError(e.message))
     return () => { alive = false }
@@ -200,12 +220,13 @@ export default function SalesDocFormPage({ docType }) {
   }, [docType, candidates, refDoc])
 
   const selectedInstallment = installments.find((r) => r.seq === Number(form.installmentSeq))
+  const whtParsed = parseWhtRate(form.whtRate)
   const unreferencedTotals = computeDocTotals({
     items: form.items,
     taxType: form.taxType,
     vatRate: form.vatRate,
     discountAmount: form.discountAmount,
-    whtRate: form.whtRate,
+    whtRate: whtParsed.rate,
   })
   const grossBeforeItemDiscount = useMemo(
     () =>
@@ -218,24 +239,19 @@ export default function SalesDocFormPage({ docType }) {
     [form.items]
   )
   const perItemDiscountAmount = round2(Math.max(0, grossBeforeItemDiscount - unreferencedTotals.gross))
-  const receiptAmounts = docType === 'INV' && referenced && refDoc ? computeReceiptAmounts({ billing: refDoc, whtRate: form.whtRate }) : null
+  const receiptAmounts = docType === 'INV' && referenced && refDoc ? computeReceiptAmounts({ billing: refDoc, whtRate: whtParsed.rate }) : null
 
-  const computeWholeBillDiscountBaht = (mode, type, rawVal, gross) => {
-    if (mode !== 'whole_bill') return 0
-    const n = Math.max(0, Number(rawVal) || 0)
-    if (type === 'percent') return Math.round(gross * Math.min(100, n)) / 100
-    return Math.min(gross, Math.round(n * 100) / 100)
+  const wholeBillDiscount = (items, pct) => {
+    const { gross } = computeDocTotals({ items, taxType: form.taxType, vatRate: form.vatRate, discountAmount: 0, whtRate: 0 })
+    return round2((gross * Math.min(100, Math.max(0, Number(pct) || 0))) / 100)
   }
 
-  const syncDiscount = (mode, type, rawVal, nextItems = form.items) => {
-    const gross = computeDocTotals({ items: nextItems, taxType: form.taxType, vatRate: form.vatRate, discountAmount: 0, whtRate: 0 }).gross
+  // line discounts only count in per-item mode (the column is hidden otherwise), so leaving it clears them
+  const syncDiscount = (mode, pct) => {
+    const items = mode === 'per_item' ? form.items : form.items.map((it) => ({ ...it, discount_percent: 0 }))
     setDiscountMode(mode)
-    setBillDiscountType(type)
-    setBillDiscountValue(rawVal)
-    set({
-      items: mode === 'none' ? nextItems.map((it) => ({ ...it, discount_percent: 0 })) : nextItems,
-      discountAmount: computeWholeBillDiscountBaht(mode, type, rawVal, gross),
-    })
+    setBillDiscountValue(pct)
+    set({ items, discountAmount: mode === 'whole_bill' ? wholeBillDiscount(items, pct) : 0 })
   }
 
   const pickCustomer = (name) => {
@@ -268,12 +284,23 @@ export default function SalesDocFormPage({ docType }) {
   const submit = async () => {
     setSubmitError('')
     const check = validateSalesDocForm(docType, form)
+    if (docType === 'INV' && !payAccounts.loading && !payAccounts.all.length) {
+      check.ok = false
+      check.errors = { ...check.errors, receiveAccountCode: NO_PAYMENT_ACCOUNTS_MSG }
+    }
+    if (!whtParsed.ok) {
+      check.ok = false
+      check.errors = { ...check.errors, whtRate: whtParsed.error }
+    }
     setErrors(check.errors)
     if (!check.ok) {
       requestAnimationFrame(() => summaryRef.current?.focus())
       return
     }
     if (docType === 'CN') return setCnOpen(true)
+    // only typed lines: a referenced document takes its prices from the source
+    const zeroPrice = unreferenced ? zeroPriceWarning(form.items) : ''
+    if (zeroPrice && !(await confirmDialog(zeroPrice, { title: 'ราคาต่อหน่วยเป็น 0', confirmLabel: 'บันทึกต่อ', cancelLabel: 'กลับไปแก้' }))) return
 
     setSaving(true)
     try {
@@ -296,7 +323,7 @@ export default function SalesDocFormPage({ docType }) {
           issueDate: form.issueDate,
           receivedDate: form.receivedDate,
           receiveAccountCode: form.receiveAccountCode,
-          whtRate: Number(form.whtRate) || 0,
+          whtRate: whtParsed.rate,
           slipKeys: form.slipKeys,
           notes: form.notes || null,
         })
@@ -323,7 +350,7 @@ export default function SalesDocFormPage({ docType }) {
             header,
             items,
             receiveAccountCode: form.receiveAccountCode,
-            whtRate: Number(form.whtRate) || 0,
+            whtRate: whtParsed.rate,
             slipKeys: form.slipKeys,
           })
       }
@@ -339,7 +366,7 @@ export default function SalesDocFormPage({ docType }) {
   let n = 0
 
   return (
-    <div className="space-y-4 pb-12">
+    <div className="space-y-3 pb-12">
       {/* header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -354,7 +381,7 @@ export default function SalesDocFormPage({ docType }) {
       </div>
 
       {(errorList.length > 0 || submitError) && (
-        <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-4 text-xs text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400">
+        <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-3 text-sm text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400">
           <p className="font-bold">{submitError ? 'บันทึกไม่สำเร็จ' : `กรุณาแก้ไข ${errorList.length} จุด`}</p>
           {submitError && <p className="mt-1">{submitError}</p>}
           {errorList.length > 0 && (
@@ -367,7 +394,7 @@ export default function SalesDocFormPage({ docType }) {
 
       {/* 1. reference */}
       <Step n={++n} title={`เอกสารอ้างอิง: ${REF_LABEL[docType]}`}>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2">
           <SearchableSelect
             options={options}
             value={form.referenceId}
@@ -376,14 +403,14 @@ export default function SalesDocFormPage({ docType }) {
             error={errors.referenceId}
           />
           {unreferenced && (
-            <p className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-3 py-2 text-xs text-sky-900 dark:text-sky-200">
+            <p className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-3 py-2 text-sm text-sky-900 dark:text-sky-200">
               {docType === 'INV'
                 ? 'ขายเงินสด: กรอกลูกค้าและรายการด้านล่าง ระบบลงบัญชีรับเงินและรายได้ในครั้งเดียว ไม่ผ่านลูกหนี้'
                 : 'ออกตรง: กรอกลูกค้าและรายการด้านล่างได้ทันที'}
             </p>
           )}
           {docType === 'CN' && (
-            <p className="text-[11px] text-slate-500">ใบลดหนี้ต้องอ้างอิงใบกำกับภาษีเดิมเสมอ (ม.86/10)</p>
+            <p className="text-xs text-slate-500">ใบลดหนี้ต้องอ้างอิงใบกำกับภาษีเดิมเสมอ (ม.86/10)</p>
           )}
         </div>
 
@@ -391,18 +418,18 @@ export default function SalesDocFormPage({ docType }) {
           <fieldset>
             <legend className={label}>งวดที่วางบิล</legend>
             {!installmentsLoaded ? (
-              <p className="text-xs text-slate-500">กำลังโหลดงวด...</p>
+              <p className="text-sm text-slate-500">กำลังโหลดงวด...</p>
             ) : installments.length === 0 ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300">ใบเสนอราคานี้ไม่มีงวดที่วางบิลได้</p>
+              <p className="text-sm text-amber-700 dark:text-amber-300">ใบเสนอราคานี้ไม่มีงวดที่วางบิลได้</p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-xs">
+                <table className="w-full text-sm">
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {installments.map((r) => {
                       const free = r.status === 'ยังไม่วางบิล'
                       return (
                         <tr key={r.seq} className={free ? '' : 'text-slate-400'}>
-                          <td className="py-2 px-3 w-10">
+                          <td className="py-1.5 px-3 w-10">
                             <input
                               type="radio"
                               name="installment"
@@ -414,13 +441,13 @@ export default function SalesDocFormPage({ docType }) {
                               className="h-4 w-4 accent-emerald-600"
                             />
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-1.5 px-3">
                             <label htmlFor={`installment-${r.seq}`} className={free ? 'cursor-pointer' : ''}>
                               งวดที่ {r.seq} {r.label && `· ${r.label}`}
                             </label>
                           </td>
-                          <td className="py-2 px-3 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
-                          <td className="py-2 px-3 text-right">{free ? 'ยังไม่วางบิล' : `${r.status}${r.billing ? ` (${r.billing.invoice_no})` : ''}`}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums">{free ? 'ยังไม่วางบิล' : `${r.status}${r.billing ? ` (${r.billing.invoice_no})` : ''}`}</td>
                         </tr>
                       )
                     })}
@@ -429,14 +456,14 @@ export default function SalesDocFormPage({ docType }) {
               </div>
             )}
             {installments.length > 0 && !installments.some((r) => r.status === 'ยังไม่วางบิล') && (
-              <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">ใบเสนอราคานี้วางบิลครบทุกงวดแล้ว</p>
+              <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">ใบเสนอราคานี้วางบิลครบทุกงวดแล้ว</p>
             )}
             <FieldError error={errors.installmentSeq} />
           </fieldset>
         )}
 
         {refDoc && docType !== 'BL' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
             <div><span className="text-slate-500">ลูกค้า</span><div className="font-semibold">{refDoc.customer_name || '-'}</div></div>
             <div><span className="text-slate-500">วันที่</span><div className="font-semibold tabular-nums">{refDoc.issue_date}</div></div>
             <div><span className="text-slate-500">ยอดรวม</span><div className="font-semibold tabular-nums">{baht(refDoc.total_amount)}</div></div>
@@ -448,13 +475,13 @@ export default function SalesDocFormPage({ docType }) {
       {/* 2. party (unreferenced BL / INV) */}
       {unreferenced && (
         <Step n={++n} title="ลูกค้าและโครงการ">
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field id="customer" group title="ลูกค้า *" error={errors.customerName}>
                 <CustomerSelectField id="customer" value={form.customerName} onChange={pickCustomer} className={errors.customerName ? 'ring-2 ring-rose-200 rounded-xl' : ''} />
               </Field>
               <Field id="taxid" title="เลขประจำตัวผู้เสียภาษี">
-                <input id="taxid" value={form.customerTaxId} onChange={(e) => set({ customerTaxId: e.target.value })} className={input} />
+                <input id="taxid" value={form.customerTaxId} onChange={(e) => set({ customerTaxId: normalizeTaxIdInput(e.target.value) })} className={input} />
               </Field>
             </div>
             <Field id="address" title="ที่อยู่">
@@ -471,10 +498,10 @@ export default function SalesDocFormPage({ docType }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <fieldset>
                 <legend className={label}>ประเภทงาน *</legend>
-                <div className="flex gap-2">
+                <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                   {[['project', 'งานโครงการ'], ['product', 'ขายสินค้า']].map(([v, t]) => (
-                    <label key={v} className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold text-center ${form.saleType === v ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-amber-400 dark:bg-amber-950/30 dark:text-amber-200' : 'border-slate-300 dark:border-slate-700'}`}>
-                      <input type="radio" name="saleType" value={v} checked={form.saleType === v} onChange={() => set({ saleType: v, vatPoint: defaultVatPoint(v) })} className="sr-only" />
+                    <label key={v} className={RADIO_LABEL}>
+                      <input type="radio" name="saleType" value={v} checked={form.saleType === v} onChange={() => set({ saleType: v, vatPoint: defaultVatPoint(v) })} className={RADIO} />
                       {t}
                     </label>
                   ))}
@@ -483,10 +510,10 @@ export default function SalesDocFormPage({ docType }) {
               </fieldset>
               {docType === 'BL' && (
                 <Field id="vatpoint" title="จุดรับรู้ภาษีขาย">
-                  <select id="vatpoint" value={form.vatPoint} onChange={(e) => set({ vatPoint: e.target.value })} className={input}>
+                  <Select id="vatpoint" value={form.vatPoint} onChange={(e) => set({ vatPoint: e.target.value })} className={input}>
                     <option value="inv">ตอนออกใบเสร็จ (ใบแจ้งหนี้/ใบวางบิล)</option>
                     <option value="bl">ตอนวางบิล (ใบแจ้งหนี้/ใบกำกับภาษี)</option>
-                  </select>
+                  </Select>
                 </Field>
               )}
             </div>
@@ -499,25 +526,29 @@ export default function SalesDocFormPage({ docType }) {
         <Step n={++n} title="รายการ">
           {unreferenced ? (
             <>
+              <CommercialDiscountCard
+                className="rounded-lg border border-slate-300 px-3 py-1 dark:border-slate-600"
+                discountMode={discountMode}
+                discountValue={billDiscountValue}
+                discountAmount={discountMode === 'per_item' ? perItemDiscountAmount : Number(form.discountAmount) || 0}
+                onModeChange={(mode) => syncDiscount(mode, '0')}
+                onValueChange={(pct) => syncDiscount('whole_bill', pct)}
+              />
               <DocItemsEditor
                 items={form.items}
                 catalogItems={catalogItems}
-                onChange={(items) => {
-                  if (discountMode === 'whole_bill') {
-                    const gross = computeDocTotals({ items, taxType: form.taxType, vatRate: form.vatRate, discountAmount: 0, whtRate: 0 }).gross
-                    set({ items, discountAmount: computeWholeBillDiscountBaht('whole_bill', billDiscountType, billDiscountValue, gross) })
-                  } else {
-                    set({ items })
-                  }
-                }}
+                showDiscount={discountMode === 'per_item'}
+                onChange={(items) => set(discountMode === 'whole_bill'
+                  ? { items, discountAmount: wholeBillDiscount(items, billDiscountValue) }
+                  : { items })}
                 errors={errors}
               />
               <FieldError error={errors.items} />
             </>
           ) : docType === 'BL' ? (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {selectedInstallment && (
-                <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="font-semibold text-sky-900 dark:text-sky-200">
                     งวดที่วางบิล: งวดที่ {selectedInstallment.seq}{selectedInstallment.label ? ` (${selectedInstallment.label})` : ''} ตามใบเสนอราคา {refDoc.quotation_no}
                   </span>
@@ -546,80 +577,45 @@ export default function SalesDocFormPage({ docType }) {
         </Step>
       )}
 
-      {/* 4. dates + discount + tax + totals (QuotationForm separated-line layout) */}
+      {/* 4. dates + tax + totals (QuotationForm separated-line layout) */}
       {docType !== 'CN' && (unreferenced || referenced) && (
-        <Step n={++n} title="ส่วนลด ภาษี วันที่ และสรุปยอดเงิน (Pricing, Tax & Summary)">
+        <Step n={++n} title="วันที่ ภาษี และสรุปยอดเงิน">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* ฝั่งซ้าย (7 คอลัมน์): แยกหมวดหมู่คนละบรรทัดอ่านง่าย */}
-            <div className="lg:col-span-7 space-y-4">
-              {/* 4.1 วันที่เอกสาร (แยกบรรทัดบน) */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-                <div className="text-xs font-bold text-slate-700 dark:text-slate-200">วันที่เอกสารและกำหนดการ</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field id="issue" title="วันที่ออกเอกสาร *" error={errors.issueDate}>
-                    <input id="issue" type="date" value={form.issueDate} onChange={(e) => set({ issueDate: e.target.value })} className={fieldErrorClass(errors.issueDate, input)} />
+            <div className="lg:col-span-7 space-y-3">
+              {/* 4.1 วันที่และภาษี */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+                <Field id="issue" title="วันที่ออกเอกสาร *" error={errors.issueDate}>
+                  <input id="issue" type="date" value={form.issueDate} onChange={(e) => set({ issueDate: e.target.value })} className={fieldErrorClass(errors.issueDate, input)} />
+                </Field>
+                {docType === 'BL' && (
+                  <Field id="due" title="วันครบกำหนด *" error={errors.dueDate}>
+                    <input id="due" type="date" value={form.dueDate} min={form.issueDate} onChange={(e) => set({ dueDate: e.target.value })} className={fieldErrorClass(errors.dueDate, input)} />
                   </Field>
-                  {docType === 'BL' && (
-                    <Field id="due" title="วันครบกำหนด *" error={errors.dueDate}>
-                      <input id="due" type="date" value={form.dueDate} min={form.issueDate} onChange={(e) => set({ dueDate: e.target.value })} className={fieldErrorClass(errors.dueDate, input)} />
-                    </Field>
-                  )}
-                </div>
+                )}
+                {unreferenced && (
+                  <Field id="taxtype" title="ภาษีมูลค่าเพิ่ม (VAT) *">
+                    <Select id="taxtype" value={form.taxType} onChange={(e) => set({ taxType: e.target.value })} className={input}>
+                      <option value="vat_excluded">ราคาแยก VAT 7%</option>
+                      <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
+                      <option value="vat_exempt">ไม่มี VAT</option>
+                    </Select>
+                  </Field>
+                )}
+                {(unreferenced || docType === 'INV') && (
+                  <Field id="wht" title="หักภาษี ณ ที่จ่าย (WHT)">
+                    <WhtRateInput id="wht" value={form.whtRate} onChange={(v) => set({ whtRate: v })} className={input} />
+                  </Field>
+                )}
               </div>
 
-              {/* 4.2 ส่วนลดทางการค้า (ใช้คอมโพเนนต์ร่วมกับ QuotationForm) */}
-              {unreferenced && (
-                <CommercialDiscountCard
-                  compact
-                  title="ส่วนลดทางการค้า (Commercial Discount)"
-                  discountMode={discountMode}
-                  discountType={billDiscountType}
-                  discountValue={billDiscountValue}
-                  subtotal={discountMode === 'per_item' ? grossBeforeItemDiscount : unreferencedTotals.gross}
-                  discountAmount={discountMode === 'per_item' ? perItemDiscountAmount : Number(form.discountAmount) || 0}
-                  perItemHint="กรอกช่อง “ส่วนลด %” ได้ในแต่ละแถวของตารางรายการด้านบน"
-                  onModeChange={(nextMode) => {
-                    if (nextMode === 'none') syncDiscount('none', billDiscountType, '0')
-                    else if (nextMode === 'whole_bill') syncDiscount('whole_bill', billDiscountType, billDiscountValue)
-                    else syncDiscount('per_item', billDiscountType, '0')
-                  }}
-                  onTypeChange={(nextType) => syncDiscount('whole_bill', nextType, billDiscountValue)}
-                  onValueChange={(nextValue) => syncDiscount('whole_bill', billDiscountType, nextValue)}
-                />
-              )}
-
-              {/* 4.3 ตั้งค่าภาษี VAT และ WHT (แยกบรรทัดชัดเจน) */}
-              {(unreferenced || docType === 'INV') && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {unreferenced && (
-                    <Field id="taxtype" title="ภาษีมูลค่าเพิ่ม (VAT) *">
-                      <select id="taxtype" value={form.taxType} onChange={(e) => set({ taxType: e.target.value })} className={input}>
-                        <option value="vat_excluded">ราคาแยก VAT +7%</option>
-                        <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
-                        <option value="vat_exempt">ไม่มี VAT (0%)</option>
-                      </select>
-                    </Field>
-                  )}
-                  <Field id="wht" title="หักภาษี ณ ที่จ่าย (WHT)">
-                    <select id="wht" value={String(form.whtRate)} onChange={(e) => set({ whtRate: Number(e.target.value) })} className={input}>
-                      <option value="0">ไม่หัก ณ ที่จ่าย (0%)</option>
-                      <option value="1">หัก 1% (ค่าขนส่ง)</option>
-                      <option value="3">หัก 3% (ค่าบริการ / จ้างทำของ)</option>
-                      <option value="5">หัก 5% (ค่าเช่า)</option>
-                    </select>
-                  </Field>
-                </div>
-              )}
-
-              {/* 4.4 หมายเหตุ (แยกบรรทัดล่าง) */}
-              <Field id="notes" title="หมายเหตุ">
-                <textarea id="notes" rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} className={input} placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..." />
-              </Field>
+              {/* 4.2 หมายเหตุ (แยกบรรทัดล่าง) */}
+              <CollapsibleDetailField value={form.notes} onChange={(v) => set({ notes: v })} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..." />
             </div>
 
             {/* ฝั่งขวา (5 คอลัมน์): สรุปยอดเงินสดแบบแยกบรรทัดอ่านง่าย */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-xs space-y-2.5 shadow-2xs">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-4 text-sm space-y-2.5 shadow-2xs">
                 <div className="flex items-center gap-1.5 pb-2 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">
                   <DollarSign className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <span>สรุปยอดเงิน (Summary)</span>
@@ -634,7 +630,7 @@ export default function SalesDocFormPage({ docType }) {
                     {Number(form.discountAmount) > 0 && (
                       <div className="flex justify-between text-rose-600 dark:text-rose-400">
                         <span>ส่วนลดทั้งใบ:</span>
-                        <span className="font-sans tabular-nums font-bold">- {baht(form.discountAmount)} บาท</span>
+                        <span className="font-sans tabular-nums font-bold">{baht(form.discountAmount)} บาท</span>
                       </div>
                     )}
                     <div className="flex justify-between font-bold text-slate-800 dark:text-slate-100 border-t border-slate-200 dark:border-slate-700 pt-2">
@@ -644,7 +640,7 @@ export default function SalesDocFormPage({ docType }) {
                     <div className="flex justify-between text-slate-600 dark:text-slate-300">
                       <span>ภาษีมูลค่าเพิ่ม (VAT {form.taxType === 'vat_exempt' ? '0' : `${form.vatRate}`}%{form.taxType === 'vat_included' ? ' รวมในยอด' : ''}):</span>
                       <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">
-                        {form.taxType === 'vat_included' ? '' : '+ '}{baht(unreferencedTotals.vat_amount)} บาท
+                        {baht(unreferencedTotals.vat_amount)} บาท
                       </span>
                     </div>
                     <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
@@ -654,8 +650,8 @@ export default function SalesDocFormPage({ docType }) {
                     {unreferencedTotals.wht_amount > 0 && (
                       <>
                         <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
-                          <span>หักภาษี ณ ที่จ่าย ({form.whtRate}%):</span>
-                          <span className="font-sans tabular-nums font-bold">- {baht(unreferencedTotals.wht_amount)} บาท</span>
+                          <span>หักภาษี ณ ที่จ่าย ({whtParsed.rate}%):</span>
+                          <span className="font-sans tabular-nums font-bold">{baht(unreferencedTotals.wht_amount)} บาท</span>
                         </div>
                         <div className="flex justify-between font-bold text-sm text-emerald-800 dark:text-emerald-300">
                           <span>{docType === 'INV' ? 'ยอดรับเงินสุทธิ:' : 'ยอดชำระสุทธิ:'}</span>
@@ -677,7 +673,7 @@ export default function SalesDocFormPage({ docType }) {
                     </div>
                     <div className="flex justify-between text-slate-600 dark:text-slate-300">
                       <span>ภาษีมูลค่าเพิ่ม (VAT):</span>
-                      <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">+ {baht(receiptAmounts.vat_amount)} บาท</span>
+                      <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">{baht(receiptAmounts.vat_amount)} บาท</span>
                     </div>
                     <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
                       <span>ยอดเงินรวมทั้งสิ้น (Grand Total):</span>
@@ -685,8 +681,8 @@ export default function SalesDocFormPage({ docType }) {
                     </div>
                     {receiptAmounts.wht_amount > 0 && (
                       <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
-                        <span>หัก ณ ที่จ่าย ({form.whtRate}%):</span>
-                        <span className="font-sans tabular-nums font-bold">- {baht(receiptAmounts.wht_amount)} บาท</span>
+                        <span>หัก ณ ที่จ่าย ({whtParsed.rate}%):</span>
+                        <span className="font-sans tabular-nums font-bold">{baht(receiptAmounts.wht_amount)} บาท</span>
                       </div>
                     )}
                     <div className="flex justify-between font-bold text-sm text-emerald-800 dark:text-emerald-300 border-t border-slate-200 dark:border-slate-700 pt-2">
@@ -709,24 +705,28 @@ export default function SalesDocFormPage({ docType }) {
               <input id="received" type="date" value={form.receivedDate} onChange={(e) => set({ receivedDate: e.target.value })} className={fieldErrorClass(errors.receivedDate, input)} />
             </Field>
             <Field id="account" title="บัญชีที่รับเงิน *" error={errors.receiveAccountCode}>
-              <select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
-                <optgroup label="ธนาคาร">
-                  {COMPANY_BANKS.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-                </optgroup>
-                <optgroup label="เงินสด">
-                  {CASH_SOURCES.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-                </optgroup>
-              </select>
+              {!payAccounts.loading && !payAccounts.all.length ? (
+                <p className="text-sm text-rose-600">{NO_PAYMENT_ACCOUNTS_MSG}</p>
+              ) : (
+                <Select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
+                  <optgroup label="ธนาคาร">
+                    {payAccounts.banks.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                  </optgroup>
+                  <optgroup label="เงินสด">
+                    {payAccounts.cash.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                  </optgroup>
+                </Select>
+              )}
             </Field>
             <Field id="slips" title="สลิปการโอน * (อย่างน้อย 1 ไฟล์)" error={errors.slipKeys}>
               <input
                 id="slips" type="file" multiple accept={ACCEPT_ALL} disabled={uploading}
                 onChange={(e) => { addSlips([...e.target.files]); e.target.value = '' }}
-                className="block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:text-white file:cursor-pointer"
+                className="block w-full text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:text-white file:cursor-pointer"
               />
-              {uploading && <p className="mt-1 text-xs text-slate-500">กำลังอัปโหลด...</p>}
+              {uploading && <p className="mt-1 text-sm text-slate-500">กำลังอัปโหลด...</p>}
               {form.slipKeys.length > 0 && (
-                <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
+                <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">
                   แนบแล้ว {form.slipKeys.length} ไฟล์{' '}
                   <button type="button" onClick={() => set({ slipKeys: [] })} className="text-rose-600 hover:underline cursor-pointer">ล้าง</button>
                 </p>
@@ -738,14 +738,14 @@ export default function SalesDocFormPage({ docType }) {
 
       {/* actions */}
       <div className="flex flex-wrap justify-end gap-2">
-        <Link to={meta.base} className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <Link to={meta.base} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
           ยกเลิก
         </Link>
         <button
           type="button"
           onClick={submit}
           disabled={saving || uploading}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-sm font-semibold text-white dark:text-slate-950 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           <Save className="h-3.5 w-3.5" />
           {saving ? 'กำลังบันทึก...' : docType === 'CN' ? 'ถัดไป: กรอกรายละเอียดใบลดหนี้' : 'บันทึก'}

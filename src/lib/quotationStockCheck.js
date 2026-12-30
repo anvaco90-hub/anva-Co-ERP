@@ -72,7 +72,8 @@ export function isServiceOrLaborItem(item) {
 export function buildIssuedQtyByItemId(issues = []) {
   const map = new Map()
   for (const iss of issues || []) {
-    if (iss?.approval_status === 'ไม่อนุมัติ') continue
+    // ไม่อนุมัติ / ยกเลิก (162 คืนสต็อกแล้ว) = ไม่ได้เบิกออกไป
+    if (isCancelledStatus(iss?.approval_status)) continue
     for (const it of iss?.stock_issue_items || []) {
       if (!it?.item_id) continue
       const cur = map.get(it.item_id) || 0
@@ -83,9 +84,8 @@ export function buildIssuedQtyByItemId(issues = []) {
 }
 
 /** ตัดสต็อกแล้วจริงเฉพาะใบที่อนุมัติ (079: ค่าเริ่มต้น 'อนุมัติแล้ว') ใช้กับต้นทุนและรายงาน */
-export function isStockIssuePosted(issue) {
-  return issue?.approval_status !== 'รออนุมัติ' && issue?.approval_status !== 'ไม่อนุมัติ'
-}
+// defined in projectFinancials.js (a leaf module) so cost helpers share it without an import cycle
+export { isStockIssuePosted } from './projectFinancials.js'
 
 /**
  * เทียบรายการใบเสนอราคากับยอดคงเหลือจริงใน `inventory_items.qty_on_hand` รายบรรทัด
@@ -214,6 +214,7 @@ export function summarizeQuotationStock(stockRows = []) {
   let notInInventoryCount = 0
   let serviceCount = 0
   let issuableCount = 0
+  let owedCount = 0
 
   for (const row of rows) {
     if (!row) continue
@@ -224,6 +225,8 @@ export function summarizeQuotationStock(stockRows = []) {
     else if (row.status === 'service') serviceCount += 1
 
     if (Number(row.issueQty) > 0) issuableCount += 1
+    // store-tracked lines the customer is still owed (lines with no store item cannot be judged)
+    if (Number(row.needed) > 0 && row.status !== 'service' && row.status !== 'not_in_inventory') owedCount += 1
   }
 
   return {
@@ -236,6 +239,7 @@ export function summarizeQuotationStock(stockRows = []) {
     serviceCount,
     shortageCount: partialCount + outOfStockCount + notInInventoryCount,
     issuableCount,
+    owedCount,
   }
 }
 
@@ -294,30 +298,23 @@ export function buildIssuableStockLines(
   inventoryItems = [],
   alreadyIssuedQtyByItemId = new Map()
 ) {
-  const stockRows = checkQuotationStock(quotationItems, inventoryItems)
+  const stockRows = checkQuotationStock(quotationItems, inventoryItems, alreadyIssuedQtyByItemId)
   const aggregated = new Map()
 
   for (const row of stockRows) {
+    // needed หักยอดที่เบิกแล้วมาแล้ว: 0 = เบิกจ่ายส่งมอบครบแล้ว ล็อกไม่ให้เบิกซ้ำ!
     if (!row?.itemId || !(row.inStock > 0) || !(row.needed > 0)) continue
     const maxWholeStock = Math.floor(row.inStock)
     if (maxWholeStock <= 0) continue
 
-    const alreadyIssued = Number(
-      alreadyIssuedQtyByItemId instanceof Map
-        ? alreadyIssuedQtyByItemId.get(row.itemId) || 0
-        : alreadyIssuedQtyByItemId?.[row.itemId] || 0
-    )
-    const remainingNeeded = Math.max(0, round2(row.needed - alreadyIssued))
-    if (remainingNeeded <= 0) continue // เบิกจ่ายส่งมอบครบแล้ว ล็อกไม่ให้เบิกซ้ำ!
-
     const existing = aggregated.get(row.itemId)
     if (existing) {
-      existing.needed = round2(existing.needed + remainingNeeded)
+      existing.needed = round2(existing.needed + row.needed)
       existing.qty = Math.min(Math.round(existing.needed), maxWholeStock)
     } else {
-      const qty = Math.min(Math.round(remainingNeeded), maxWholeStock)
+      const qty = Math.min(Math.round(row.needed), maxWholeStock)
       if (qty > 0) {
-        aggregated.set(row.itemId, { item_id: row.itemId, needed: remainingNeeded, maxWholeStock, qty })
+        aggregated.set(row.itemId, { item_id: row.itemId, needed: row.needed, maxWholeStock, qty })
       }
     }
   }
@@ -463,6 +460,10 @@ export async function executeQuotationDirectStockIssue({
 
   const lines = buildIssuableStockLines(quotationItems, inventoryItems, alreadyIssuedQtyByItemId)
   if (!lines || lines.length === 0) {
+    const goods = checkQuotationStock(quotationItems, inventoryItems, alreadyIssuedQtyByItemId).filter((r) => r.status !== 'service')
+    if (goods.length > 0 && goods.every((r) => r.needed <= 0)) {
+      return { ok: false, reason: 'already_delivered', message: 'มีใบเบิกครบตามใบเสนอราคาแล้ว (รวมใบที่รออนุมัติ) ไม่ต้องเบิกเพิ่ม', lineCount: 0, totalQty: 0 }
+    }
     return {
       ok: false,
       reason: 'no_issuable_lines',

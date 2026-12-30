@@ -1,21 +1,33 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { digitsInput, PHONE_DIGITS, normalizeTaxIdInput } from '../../lib/taxId'
 import { uploadFile } from '../../lib/files'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 import {
   calculateLeaveBalances,
-  LEAVE_TYPE_LABELS,
+  leaveSpan,
   LEAVE_STATUS_META,
   DEFAULT_HR_DEPARTMENTS,
   generateEmpCodeForDepartment,
   findEmployeeHeldAssets,
 } from '../../lib/hrUtils'
+import LeaveTypeCard from './LeaveTypeCard'
+import EmployeePayHistory from './EmployeePayHistory'
+import { employeePayHistory } from '../../lib/payrollReport'
+import StatusTabs from '../../components/common/StatusTabs'
+import { LEAVE_TYPE_OPTIONS, leaveTypeMeta } from './leaveTypes'
+import { normalizeTaxId } from '../../lib/companyProfile'
+import { isValidTaxId } from '../../lib/whtPayee'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
+import { Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, Clock, CheckCircle2, XCircle } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
+import { DetailHeader } from '../../components/common/DetailSplit'
+import { localToday } from '../../lib/dates'
+import Select from '../../components/common/Select'
+import StatusBadge from '../../components/common/StatusBadge'
 
 let employeeHistoryTableUnavailable = false
 
@@ -33,12 +45,20 @@ export default function EmployeeDetailModal({
   departmentsList = DEFAULT_HR_DEPARTMENTS,
   leaves = [],
   assets = [],
+  attendance = [],
+  payrollHistory = [],
+  payrollReady = true, // false = ประวัติเงินเดือนโหลดไม่สำเร็จหรือยังโหลดไม่เสร็จ
+  initialTab = 'info',
+  onOpenPayslip,
   canEdit = true,
+  wageReady = false, // ฐานข้อมูลมีคอลัมน์ของ migration 234 แล้ว
   onClose,
   onSaved,
   onRequestDelete,
 }) {
   const isNew = !employee?.id
+  const [tab, setTab] = useState(isNew ? 'info' : initialTab)
+  const pay = useMemo(() => employeePayHistory(payrollHistory, employee?.id), [payrollHistory, employee?.id])
   const [form, setForm] = useState({
     emp_code: employee?.emp_code || '',
     full_name: employee?.full_name || '',
@@ -47,14 +67,15 @@ export default function EmployeeDetailModal({
     salary: employee?.salary ?? '',
     phone: employee?.phone || '',
     email: employee?.email || '',
-    start_date: employee?.start_date || new Date().toISOString().slice(0, 10),
+    id_card_no: employee?.id_card_no || '',
+    address: employee?.address || '',
+    start_date: employee?.start_date || localToday(),
     status: employee?.status || 'active',
     avatar_url: employee?.avatar_url || '',
     bank_name: employee?.bank_name || '',
     bank_account_no: employee?.bank_account_no || '',
-    annual_leave_quota: employee?.annual_leave_quota ?? '',
-    sick_leave_quota: employee?.sick_leave_quota ?? '',
-    personal_leave_quota: employee?.personal_leave_quota ?? '',
+    employment_type: employee?.employment_type || 'monthly',
+    resign_date: employee?.resign_date || '',
     manager_id: employee?.manager_id || '',
   })
   const [saving, setSaving] = useState(false)
@@ -66,7 +87,7 @@ export default function EmployeeDetailModal({
   const [docName, setDocName] = useState('')
   const [uploadingDoc, setUploadingDoc] = useState(false)
   const [historyList, setHistoryList] = useState([])
-  const [showLeaveHistory, setShowLeaveHistory] = useState(false)
+  const [showLeaveHistory, setShowLeaveHistory] = useState(true)
   const [leaveTypeFilter, setLeaveTypeFilter] = useState('ALL')
   const [leaveYearFilter, setLeaveYearFilter] = useState('ALL')
   const [leaveMonthFilter, setLeaveMonthFilter] = useState('ALL')
@@ -127,29 +148,34 @@ export default function EmployeeDetailModal({
     if (!form.emp_code.trim() || !form.full_name.trim()) {
       return setError('กรุณากรอกรหัสพนักงานและชื่อ-นามสกุล')
     }
+    const idCard = normalizeTaxId(form.id_card_no)
+    if (form.id_card_no.trim() && !isValidTaxId(idCard)) {
+      return setError('เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก')
+    }
+    const address = form.address.trim()
     setSaving(true)
     setError('')
     try {
-      const basePayload = {
+      const payload = {
         emp_code: form.emp_code.trim(),
         full_name: form.full_name.trim(),
         department: form.department.trim() || 'ทั่วไป',
         position: form.position.trim() || 'พนักงาน',
         salary: Number(form.salary || 0),
         phone: form.phone.trim() || null,
-        start_date: form.start_date || new Date().toISOString().slice(0, 10),
+        start_date: form.start_date || localToday(),
         status: form.status || 'active',
-      }
-      const extPayload = {
-        ...basePayload,
         avatar_url: form.avatar_url || null,
         email: form.email.trim() || null,
         bank_name: form.bank_name.trim() || null,
         bank_account_no: form.bank_account_no.trim() || null,
-        annual_leave_quota: form.annual_leave_quota === '' || form.annual_leave_quota === null ? 0 : Number(form.annual_leave_quota),
-        sick_leave_quota: form.sick_leave_quota === '' || form.sick_leave_quota === null ? 0 : Number(form.sick_leave_quota),
-        personal_leave_quota: form.personal_leave_quota === '' || form.personal_leave_quota === null ? 0 : Number(form.personal_leave_quota),
         manager_id: form.manager_id || null,
+        id_card_no: idCard || null,
+        address: address || null,
+        ...(wageReady && {
+          employment_type: form.employment_type,
+          resign_date: form.resign_date || null,
+        }),
       }
 
       const runSave = async (payload) => {
@@ -159,55 +185,10 @@ export default function EmployeeDetailModal({
         return supabase.from('employees').update(payload).eq('id', employee.id).select().single()
       }
 
-      const hasExtendedCols = !isNew && 'annual_leave_quota' in employee
-      let res = await runSave(hasExtendedCols || isNew ? extPayload : basePayload)
-      if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-        res = await runSave(basePayload)
-      }
+      const res = await runSave(payload)
       if (res.error) throw res.error
 
-      if (!isNew && employee?.id) {
-        const oldSal = Number(employee.salary || 0)
-        const newSal = Number(basePayload.salary || 0)
-        const oldPos = String(employee.position || '').trim()
-        const newPos = basePayload.position
-        const oldDept = String(employee.department || '').trim()
-        const newDept = basePayload.department
-        const oldStat = String(employee.status || 'active')
-        const newStat = basePayload.status
-
-        const salChanged = oldSal !== newSal
-        const posChanged = oldPos !== newPos || oldDept !== newDept
-        const statChanged = oldStat !== newStat
-
-        if ((salChanged || posChanged || statChanged) && !employeeHistoryTableUnavailable) {
-          const changeType =
-            salChanged && !posChanged && !statChanged
-              ? 'salary'
-              : posChanged && !salChanged && !statChanged
-                ? 'position'
-                : statChanged && !salChanged && !posChanged
-                  ? 'status'
-                  : 'update'
-
-          await supabase
-            .from('employee_history')
-            .insert({
-              emp_id: employee.id,
-              change_type: changeType,
-              old_department: oldDept || null,
-              new_department: newDept || null,
-              old_position: oldPos || null,
-              new_position: newPos || null,
-              old_salary: oldSal,
-              new_salary: newSal,
-              old_status: oldStat,
-              new_status: newStat,
-              effective_date: new Date().toISOString().slice(0, 10),
-            })
-            .then(() => {})
-        }
-      }
+      // salary / position / department / status history is written by trigger trg_employee_history (migration 191)
 
       onSaved?.(res.data)
       onClose?.()
@@ -255,31 +236,45 @@ export default function EmployeeDetailModal({
 
   return (
     <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-[#1E88E5]" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              {isNew ? 'เพิ่มข้อมูลพนักงานใหม่' : `ประวัติพนักงาน: ${employee.full_name}`}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div className="px-4 pt-4">
+          <DetailHeader
+            icon={UserCheck}
+            title={isNew ? 'เพิ่มข้อมูลพนักงานใหม่' : 'ประวัติพนักงาน'}
+            no={isNew ? null : employee.full_name}
+            onClose={onClose}
+          />
         </div>
 
-        <form onSubmit={handleSave} className="p-5 space-y-5 text-xs">
+        <form
+          onSubmit={handleSave}
+          // Enter ในช่องค้นหา / ชื่อเอกสาร ต้องไม่บันทึกแล้วปิดหน้าต่าง
+          onKeyDown={(e) => { if (e.key === 'Enter' && tab !== 'info' && e.target.tagName === 'INPUT') e.preventDefault() }}
+          className="p-4 space-y-3 text-sm"
+        >
+          {!isNew && (
+            <StatusTabs
+              ariaLabel="ประวัติพนักงาน"
+              value={tab}
+              onChange={setTab}
+              items={[
+                { key: 'info', label: 'ข้อมูลพนักงาน' },
+                { key: 'salary', label: 'เงินเดือน', count: payrollReady ? pay.salary.length : null },
+                { key: 'ot', label: 'OT', count: payrollReady ? pay.ot.length : null },
+                { key: 'bonus', label: 'โบนัส', count: payrollReady ? pay.bonus.length : null },
+                { key: 'leave', label: 'การลา' },
+                { key: 'docs', label: 'เอกสาร', count: docs.length },
+              ]}
+            />
+          )}
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
             </div>
           )}
 
+          {tab === 'info' && (<>
           {/* Top Profile Header: Photo + Core Info */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col sm:flex-row gap-3 items-center sm:items-start">
             <div className="flex flex-col items-center gap-2 shrink-0">
               <div className="h-24 w-24 rounded-xl border-2 border-slate-200 bg-white overflow-hidden flex items-center justify-center shadow-2xs">
                 {form.avatar_url ? (
@@ -289,7 +284,7 @@ export default function EmployeeDetailModal({
                 )}
               </div>
               {canEdit && (
-                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 cursor-pointer">
                   <Camera className="h-3.5 w-3.5 text-[#1E88E5]" />
                   <span>{uploadingAvatar ? 'กำลังอัปโหลด...' : 'อัปโหลดรูป'}</span>
                   <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={uploadingAvatar} />
@@ -360,17 +355,56 @@ export default function EmployeeDetailModal({
             </div>
           </div>
 
+          {/* ภ.ง.ด.1 / 1ก */}
+          <div className="rounded-xl border border-slate-200 p-3 space-y-3">
+            <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลยื่นภาษี (ภ.ง.ด.1 / 1ก)</h4>
+            <label className="block font-semibold text-slate-700">เลขบัตรประชาชน (13 หลัก)
+              <input
+                type="text"
+                inputMode="numeric"
+                disabled={!canEdit}
+                value={form.id_card_no}
+                onChange={(e) => setForm({ ...form, id_card_no: normalizeTaxIdInput(e.target.value) })}
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono font-normal"
+              />
+            </label>
+            <label className="block font-semibold text-slate-700">ที่อยู่
+              <textarea
+                rows={2}
+                disabled={!canEdit}
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="เช่น 12 ม.3 ต.สุเทพ อ.เมือง จ.เชียงใหม่ 50200"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-normal resize-none"
+              />
+            </label>
+          </div>
+
           {/* Section 2: Contact, Employment & Salary */}
-          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 p-3 space-y-3">
             <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลการจ้างงาน &amp; บัญชีรับเงินเดือน</h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {wageReady && (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ประเภทการจ้าง</label>
+                  <Select
+                    disabled={!canEdit}
+                    value={form.employment_type}
+                    onChange={(e) => setForm({ ...form, employment_type: e.target.value, salary: '' })}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  >
+                    <option value="monthly">รายเดือน</option>
+                    <option value="daily">รายวัน</option>
+                  </Select>
+                </div>
+              )}
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">เงินเดือนประจำ (บาท)</label>
+                <label className="block font-semibold text-slate-700 mb-1">{form.employment_type === 'daily' ? 'ค่าแรงต่อวัน (บาท)' : 'เงินเดือนประจำ (บาท)'}</label>
                 <CurrencyInput
                   disabled={!canEdit}
                   value={form.salary}
                   onChange={(val) => setForm({ ...form, salary: val })}
-                  placeholder="ระบุเงินเดือน เช่น 25,000"
+                  placeholder={form.employment_type === 'daily' ? 'เช่น 500' : 'ระบุเงินเดือน เช่น 25,000'}
                   color="emerald"
                 />
               </div>
@@ -386,23 +420,46 @@ export default function EmployeeDetailModal({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">สถานะ</label>
-                <select
+                <Select
                   disabled={!canEdit}
                   value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  // กลับมาทำงานหลังวันลาออกมีผลแล้ว = ล้างวันลาออก ไม่งั้นระบบยังนับว่าพ้นสภาพ
+                  onChange={(e) => setForm({
+                    ...form,
+                    status: e.target.value,
+                    resign_date: e.target.value === 'active' && form.resign_date <= localToday() ? '' : form.resign_date,
+                  })}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
                 >
                   <option value="active">ปฏิบัติงาน (Active)</option>
                   <option value="inactive">พ้นสภาพ (Inactive)</option>
-                </select>
+                </Select>
               </div>
+              {wageReady && (form.resign_date || employee?.resign_date) && (
+                <div>
+                  <label htmlFor="emp-resign-date" className="block font-semibold text-slate-700 mb-1">ลาออกมีผลวันที่</label>
+                  <input
+                    id="emp-resign-date"
+                    type="date"
+                    disabled={!canEdit}
+                    value={form.resign_date}
+                    onChange={(e) => setForm({
+                      ...form,
+                      resign_date: e.target.value,
+                      status: e.target.value && e.target.value <= localToday() ? 'inactive' : 'active',
+                    })}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">ลบวันที่ = ยกเลิกการลาออก</p>
+                </div>
+              )}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์</label>
                 <input
                   type="text"
                   disabled={!canEdit}
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) => setForm({ ...form, phone: digitsInput(e.target.value, PHONE_DIGITS) })}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
                 />
               </div>
@@ -451,92 +508,41 @@ export default function EmployeeDetailModal({
               </div>
             </div>
             {form.status === 'inactive' && heldAssets.length > 0 && (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-1.5">
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-bold text-amber-800">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
                   <span>แจ้งเตือน: พนักงานรายนี้ยังมีทรัพย์สินบริษัทค้างส่งคืน {heldAssets.length} รายการ</span>
                 </div>
-                <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-amber-800">
+                <ul className="list-disc pl-5 space-y-0.5 text-xs text-amber-800">
                   {heldAssets.map((ast) => (
                     <li key={ast.id}>
                       <span className="font-mono font-semibold">{ast.asset_code}</span> · {ast.asset_name} ({ast.category})
                     </li>
                   ))}
                 </ul>
-                <p className="text-[11px] text-amber-700">
+                <p className="text-xs text-amber-700">
                   กรุณาตรวจรับคืนและอัปเดตสถานะ/ผู้ถือครองในแท็บ &ldquo;ทรัพย์สินบริษัท&rdquo;
                 </p>
               </div>
             )}
           </div>
 
-          {/* Section 3: Leave Quotas & Balances */}
-          <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            {(() => {
-              const bal = !isNew ? calculateLeaveBalances({ ...employee, ...form }, leaves) : null
-              return (
-                <>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">โควตาลาพักร้อน (วัน)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0"
-                      disabled={!canEdit}
-                      value={form.annual_leave_quota}
-                      onChange={(e) => setForm({ ...form, annual_leave_quota: e.target.value })}
-                      placeholder="ระบุจำนวนวัน"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-                    />
-                    {bal && (
-                      <div className="mt-1 text-[11px] text-sky-700 font-semibold">
-                        ลาแล้ว {bal.annual.used} · เหลือ {bal.annual.remaining} วัน
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">โควตาลาป่วย (วัน)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0"
-                      disabled={!canEdit}
-                      value={form.sick_leave_quota}
-                      onChange={(e) => setForm({ ...form, sick_leave_quota: e.target.value })}
-                      placeholder="ระบุจำนวนวัน"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-                    />
-                    {bal && (
-                      <div className="mt-1 text-[11px] text-rose-700 font-semibold">
-                        ลาแล้ว {bal.sick.used} · เหลือ {bal.sick.remaining} วัน
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">โควตาลากิจ (วัน)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0"
-                      disabled={!canEdit}
-                      value={form.personal_leave_quota}
-                      onChange={(e) => setForm({ ...form, personal_leave_quota: e.target.value })}
-                      placeholder="ระบุจำนวนวัน"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-                    />
-                    {bal && (
-                      <div className="mt-1 text-[11px] text-amber-700 font-semibold">
-                        ลาแล้ว {bal.personal.used} · เหลือ {bal.personal.remaining} วัน
-                      </div>
-                    )}
-                  </div>
-                </>
-              )
-            })()}
-          </div>
+          </>)}
 
-          {/* Section 3.5: Employee Leave History (Collapsed by default + filterable by type & date) */}
-          {!isNew && (() => {
+          {/* Section 3: Leave rights (company rule, the same for everyone) and what is left this year */}
+          {(isNew || tab === 'leave') && (
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">สิทธิ์ลาปี {new Date().getFullYear() + 543}</h4>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {Object.entries(calculateLeaveBalances(isNew ? null : employee, isNew ? [] : leaves)).map(([type, balance]) => (
+                <LeaveTypeCard key={type} type={type} balance={balance} />
+              ))}
+            </div>
+          </div>
+          )}
+
+          {/* Section 3.5: Employee Leave History (filterable by type & date) */}
+          {tab === 'leave' && (() => {
             const empLeaves = (leaves || []).filter((l) => l.emp_id === employee.id || l.emp_name === employee.full_name)
             const availableYears = [...new Set(empLeaves.map((l) => String(l.start_date || '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))].sort((a, b) => b.localeCompare(a))
             const thaiMonths = [
@@ -556,7 +562,7 @@ export default function EmployeeDetailModal({
                   sDate.includes(q) ||
                   String(l.end_date || '').includes(q) ||
                   String(l.reason || '').toLowerCase().includes(q) ||
-                  String(LEAVE_TYPE_LABELS[l.leave_type] || '').toLowerCase().includes(q)
+                  leaveTypeMeta(l.leave_type).label.toLowerCase().includes(q)
                 if (!hit) return false
               }
               return true
@@ -568,20 +574,20 @@ export default function EmployeeDetailModal({
                 <button
                   type="button"
                   onClick={() => setShowLeaveHistory((v) => !v)}
-                  className="w-full px-4 py-3 bg-slate-50/70 hover:bg-slate-100/70 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+                  className="w-full px-3 py-2 bg-slate-50/70 hover:bg-slate-100/70 flex items-center justify-between gap-2 text-left cursor-pointer transition"
                 >
                   <div className="flex items-center gap-2 font-bold text-slate-800">
                     <Calendar className="h-4 w-4 text-[#1E88E5]" />
                     <span>ประวัติการลางาน ({empLeaves.length} ครั้ง)</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E88E5]">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E88E5]">
                     <span>{showLeaveHistory ? 'ซ่อนประวัติ' : 'กดเพื่อดู / ค้นหาประวัติ'}</span>
                     <ChevronDown className={`h-4 w-4 transition-transform ${showLeaveHistory ? 'rotate-180' : ''}`} />
                   </span>
                 </button>
 
                 {showLeaveHistory && (
-                  <div className="p-4 space-y-3 border-t border-slate-200 bg-white">
+                  <div className="p-3 space-y-3 border-t border-slate-200 bg-white">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                       <SearchableSelect
                         size="sm"
@@ -591,9 +597,7 @@ export default function EmployeeDetailModal({
                         placeholder="ประเภทการลา..."
                         options={[
                           { value: 'ALL', label: 'ทุกประเภทการลา', icon: Filter },
-                          { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
-                          { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
-                          { value: 'personal', label: 'ลากิจ', icon: Clock },
+                          ...LEAVE_TYPE_OPTIONS,
                         ]}
                       />
                       <SearchableSelect
@@ -633,12 +637,12 @@ export default function EmployeeDetailModal({
                           value={leaveSearch}
                           onChange={(e) => setLeaveSearch(e.target.value)}
                           placeholder="ค้นหาวันที่ / เหตุผล..."
-                          className="w-full h-full rounded-lg border border-slate-200 pl-8 pr-2.5 py-1.5 text-xs"
+                          className="w-full h-full rounded-lg border border-slate-200 pl-8 pr-2.5 py-1.5 text-sm"
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
                       <span>แสดง {filteredEmpLeaves.length} จาก {empLeaves.length} รายการ (รวม {filteredDaysTotal} วัน)</span>
                       {(leaveTypeFilter !== 'ALL' || leaveYearFilter !== 'ALL' || leaveMonthFilter !== 'ALL' || leaveSearch) && (
                         <button
@@ -662,55 +666,27 @@ export default function EmployeeDetailModal({
                       <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
                         {filteredEmpLeaves.map((l) => {
                           const st = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
+                          const type = leaveTypeMeta(l.leave_type)
                           return (
                             <div key={l.id} className="py-2.5 flex items-start justify-between gap-3">
                               <div className="space-y-0.5 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                                    l.leave_type === 'sick'
-                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                      : l.leave_type === 'annual'
-                                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                                        : 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  }`}>
-                                    {l.leave_type === 'sick' ? (
-                                      <HeartPulse className="h-3 w-3" />
-                                    ) : l.leave_type === 'personal' ? (
-                                      <Clock className="h-3 w-3" />
-                                    ) : (
-                                      <Calendar className="h-3 w-3" />
-                                    )}
-                                    <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                                  <span className={`inline-flex items-center gap-1 text-xs font-bold ${type.tone}`}>
+                                    <type.icon className="h-3 w-3" />
+                                    <span>{type.label}</span>
                                   </span>
-                                  <span className="text-slate-600">{formatThaiDate(l.start_date)} – {formatThaiDate(l.end_date)}</span>
-                                  <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>
+                                  <span className="text-slate-600">{leaveSpan(l, formatThaiDate)}</span>
+                                  {l.leave_type !== 'resign' && <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>}
                                 </div>
-                                <div className="text-[11px] text-slate-500">เหตุผล: {l.reason || '-'}</div>
+                                <div className="text-xs text-slate-500">เหตุผล: {l.reason || '-'}</div>
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
                                 {l.attachment_url && (
-                                  <FileLink fileKey={l.attachment_url} className="text-[#1E88E5] hover:underline text-[11px] font-semibold">
+                                  <FileLink fileKey={l.attachment_url} className="text-[#1E88E5] hover:underline text-xs font-semibold">
                                     ดูรูปแนบ
                                   </FileLink>
                                 )}
-                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                  st.tone === 'emerald'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : st.tone === 'sky'
-                                      ? 'bg-sky-100 text-sky-800'
-                                      : st.tone === 'rose'
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-amber-100 text-amber-800'
-                                }`}>
-                                  {st.tone === 'emerald' ? (
-                                    <CheckCircle2 className="h-3 w-3" />
-                                  ) : st.tone === 'rose' ? (
-                                    <XCircle className="h-3 w-3" />
-                                  ) : (
-                                    <Clock className="h-3 w-3" />
-                                  )}
-                                  <span>{st.label}</span>
-                                </span>
+                                <StatusBadge group={{ emerald: 'success', sky: 'progress', rose: 'danger' }[st.tone] || 'warning'} label={st.label} />
                               </div>
                             </div>
                           )
@@ -723,9 +699,21 @@ export default function EmployeeDetailModal({
             )
           })()}
 
+          {['salary', 'ot', 'bonus'].includes(tab) && (
+            <EmployeePayHistory
+              kind={tab}
+              rows={pay[tab]}
+              total={pay.totals[tab]}
+              ready={payrollReady}
+              attendance={attendance}
+              empId={employee.id}
+              onOpenPayslip={onOpenPayslip}
+            />
+          )}
+
           {/* Section 3.6: Salary, Position & Department History */}
-          {!isNew && (
-            <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
+          {tab === 'salary' && (
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2.5">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-2">
                 <History className="h-4 w-4 text-[#1E88E5]" />
                 <span>ประวัติการปรับเงินเดือน / ย้ายตำแหน่ง ({historyList.length})</span>
@@ -735,7 +723,7 @@ export default function EmployeeDetailModal({
               ) : (
                 <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto">
                   {historyList.map((h) => (
-                    <div key={h.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div key={h.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-slate-700">
@@ -747,12 +735,12 @@ export default function EmployeeDetailModal({
                             </span>
                           )}
                           {(h.old_position !== h.new_position || h.old_department !== h.new_department) && (
-                            <span className="rounded bg-sky-50 border border-sky-200 px-2 py-0.5 font-semibold text-sky-800">
+                            <span className="font-semibold text-sky-800">
                               {[h.old_department, h.old_position].filter(Boolean).join(' · ') || '-'} → {[h.new_department, h.new_position].filter(Boolean).join(' · ')}
                             </span>
                           )}
                           {h.old_status !== h.new_status && (
-                            <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 font-semibold text-amber-800">
+                            <span className="font-semibold text-amber-800">
                               สถานะ: {h.old_status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'} → {h.new_status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'}
                             </span>
                           )}
@@ -766,8 +754,8 @@ export default function EmployeeDetailModal({
           )}
 
           {/* Section 4: Online Documents */}
-          {!isNew && (
-            <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+          {tab === 'docs' && (
+            <div className="rounded-xl border border-slate-200 p-3 space-y-3">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-[#1E88E5]" />
                 <span>เอกสารส่วนตัวออนไลน์ ({docs.length})</span>
@@ -775,7 +763,7 @@ export default function EmployeeDetailModal({
 
               {canEdit && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
                     value={docType}
                     onChange={(e) => setDocType(e.target.value)}
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
@@ -783,7 +771,7 @@ export default function EmployeeDetailModal({
                     {DOC_TYPES.map((dt) => (
                       <option key={dt.value} value={dt.value}>{dt.label}</option>
                     ))}
-                  </select>
+                  </Select>
                   <input
                     type="text"
                     value={docName}
@@ -807,13 +795,13 @@ export default function EmployeeDetailModal({
                     <div key={d.id} className="flex items-center justify-between py-2 gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-800 truncate">{d.doc_name}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           {DOC_TYPES.find((t) => t.value === d.doc_type)?.label || d.doc_type}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <FileLink fileKey={d.file_url}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#1E88E5] hover:bg-sky-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#1E88E5] hover:bg-sky-50"
                         >
                           <ExternalLink className="h-3 w-3" />
                           <span>เปิดดู</span>
@@ -836,7 +824,7 @@ export default function EmployeeDetailModal({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div className="sticky bottom-0 -mx-4 !-mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
             <div>
               {!isNew && canEdit && onRequestDelete && (
                 <button

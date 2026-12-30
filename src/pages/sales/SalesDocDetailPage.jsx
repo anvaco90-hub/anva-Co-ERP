@@ -1,35 +1,62 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, Building2, ExternalLink, FilePlus2, Package, Plus, Printer, RefreshCw, User, X, ZoomIn } from 'lucide-react'
+import { ArrowLeft, Ban, Building2, ExternalLink, FilePlus2, FileText, Package, Plus, Printer, RefreshCw, User, X, ZoomIn } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
+import LoadError from '../../components/common/LoadError'
+import { formatThaiDate } from '../../lib/accounting'
 import R2Image, { useFileUrl } from '../../components/R2Image'
 import BackfillBillingItemsModal from '../../components/sales/BackfillBillingItemsModal'
 import CancelDocDialog from '../../components/sales/CancelDocDialog'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import SalesDocPrintModal from '../../components/reports/SalesDocPrintModal'
 import { DOC_META, docNo, docStatus, partyOf, statusGroup } from '../../components/sales/docMeta'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { accountNameByCode } from '../../lib/paymentAccountOptions'
 import { fetchDocChain, fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
-import { docTitles, effectiveVatPoint, printTitle } from '../../lib/salesDocuments'
+import { docTitles, effectiveVatPoint, pickDocJournal, printTitle } from '../../lib/salesDocuments'
 import { inferQuotationTaxType } from '../../lib/tax'
 import { supabase } from '../../lib/supabase'
+import { toast } from '../../lib/toast'
+import { openFile } from '../../lib/files'
+import { isDocumentFile } from '../../lib/fileUsage'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
+import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/DocAlertPills'
 import Modal from '../../components/common/Modal'
 
-const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
 const taxTypeLabel = (tt) =>
-  tt === 'vat_included' ? 'มี VAT รวม 7% แล้ว' : tt === 'vat_exempt' ? 'ไม่มี VAT (0%)' : 'มี VAT แยก +7%'
+  tt === 'vat_included' ? 'มี VAT รวม 7% แล้ว' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'มี VAT แยก 7%'
 const saleTypeLabel = (st) => (st === 'product' ? 'ขายสินค้า' : st === 'project' ? 'งานโครงการ' : '-')
-const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs'
-const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer'
+const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-2xs'
+const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer'
+
+// a PDF/Excel/Word file opens in a new tab; a picture opens in the viewer
+function FileThumb({ fileKey, alt, className }) {
+  if (!isDocumentFile(fileKey)) return <R2Image fileKey={fileKey} alt={alt} className={className} />
+  return (
+    <span className={`${className} flex flex-col items-center justify-center gap-1 bg-slate-50 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300`}>
+      <FileText className="h-7 w-7 text-sky-600" />
+      <span>เปิดไฟล์</span>
+    </span>
+  )
+}
 
 function ChainChip({ to, label, active }) {
-  const cls = `rounded-lg border px-2.5 py-1 text-[11px] font-mono font-bold ${active
+  const cls = `rounded-lg border px-2.5 py-1 text-xs font-mono font-bold ${active
     ? 'border-emerald-600 bg-emerald-600 text-white dark:border-amber-400 dark:bg-amber-500 dark:text-slate-950'
     : 'border-slate-300 dark:border-slate-700 text-sky-800 dark:text-sky-400 hover:border-emerald-500'}`
   return active || !to ? <span className={cls} aria-current={active ? 'page' : undefined}>{label}</span> : <Link to={to} className={cls}>{label}</Link>
+}
+
+function ChainGroup({ label, children }) {
+  return (
+    <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-1.5 py-1">
+      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</span>
+      <div className="flex flex-wrap items-center gap-1">{children}</div>
+    </div>
+  )
 }
 
 function Row({ k, v, strong }) {
@@ -43,11 +70,17 @@ function Row({ k, v, strong }) {
 
 export default function SalesDocDetailPage({ docType }) {
   const { profile } = useAuth()
+  const payAccounts = usePaymentAccounts({ includeInactive: true })
   const canWrite = can(profile?.role, 'sales_docs')
   const { id } = useParams()
   const navigate = useNavigate()
   const meta = DOC_META[docType]
   const [doc, setDoc] = useState(null)
+  // ทะเบียนลูกค้า (รวมรายที่ระงับ) ไว้เตือนสีแดง
+  const [customers, setCustomers] = useState([])
+  useEffect(() => {
+    fetchUnifiedCustomers({ includeInactive: true }).then(setCustomers).catch(() => setCustomers([]))
+  }, [])
   const [chain, setChain] = useState(null)
   const [items, setItems] = useState([])
   const [qtDetails, setQtDetails] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
@@ -57,6 +90,8 @@ export default function SalesDocDetailPage({ docType }) {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [backfillOpen, setBackfillOpen] = useState(false)
   const [previewFileKey, setPreviewFileKey] = useState(null)
+  const showFile = (key) =>
+    isDocumentFile(key) ? openFile(key).catch((e) => toast(e.message, 'error')) : setPreviewFileKey(key)
   const { url: previewUrl } = useFileUrl(previewFileKey)
 
   const load = useCallback(async () => {
@@ -70,11 +105,9 @@ export default function SalesDocDetailPage({ docType }) {
         ? supabase.from('journal_entries').select('entry_no, accounting_status').eq('id', data.journal_entry_id).maybeSingle()
         : supabase
             .from('journal_entries')
-            .select('entry_no, accounting_status')
+            .select('entry_no, accounting_status, reference_type, reference_id, description')
             .or(no ? `reference_id.eq.${data.id},description.ilike.%${no}%` : `reference_id.eq.${data.id}`)
             .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle()
       const [c, its, j] = await Promise.all([fetchDocChain(docType, id), fetchDocItems(docType, data), jvQuery])
       const supp = await fetchQuotationSupplementalDetails({
         quotation: c.quotation,
@@ -86,7 +119,7 @@ export default function SalesDocDetailPage({ docType }) {
       setChain(c)
       setItems(its)
       setQtDetails(supp)
-      setJv(j.data || null)
+      setJv(Array.isArray(j.data) ? pickDocJournal(j.data, docType, data.id) : j.data || null)
     } catch (e) {
       setError(e.message)
     }
@@ -97,8 +130,8 @@ export default function SalesDocDetailPage({ docType }) {
   if (error) {
     return (
       <div className="space-y-3">
-        <Link to={meta.base} className="text-xs text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
-        <p role="alert" className="text-sm text-rose-600">{error}</p>
+        <Link to={meta.base} className="text-sm text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
+        <LoadError error={error} onRetry={load} />
       </div>
     )
   }
@@ -106,13 +139,13 @@ export default function SalesDocDetailPage({ docType }) {
     return (
       <div className="p-12 text-center text-slate-400">
         <RefreshCw className="mx-auto h-5 w-5 animate-spin mb-2" aria-hidden="true" />
-        <p className="text-xs">กำลังโหลดเอกสาร...</p>
+        <p className="text-sm">กำลังโหลดเอกสาร...</p>
       </div>
     )
   }
 
   const st = docStatus(doc)
-  const title = printTitle(docType, doc, chain)
+  const title = printTitle(docType, doc)
   const rawParty = partyOf(docType, doc, chain)
   const pr = qtDetails.partyRecord || {}
   const party = {
@@ -159,7 +192,9 @@ export default function SalesDocDetailPage({ docType }) {
       : items
   const displayTaxType = doc.tax_type || (qt ? inferQuotationTaxType(qt) : 'vat_excluded')
   const displaySaleType = doc.sale_type || qt?.type || ''
-  const displayVatPoint = docType === 'INV' && !doc.billing_id ? 'inv' : effectiveVatPoint(blDoc || doc)
+  // a cash sale has no BL: its INV, and a credit note on that INV, carry the VAT at the INV
+  const cashSaleCn = docType === 'CN' && doc.tax_receipt_id && !doc.invoice_id
+  const displayVatPoint = cashSale || cashSaleCn ? 'inv' : effectiveVatPoint(blDoc || doc)
   const fullAddress = [
     party.customer_address,
     qt?.customer_postal_code && !String(party.customer_address || '').includes(qt.customer_postal_code) ? qt.customer_postal_code : '',
@@ -170,7 +205,8 @@ export default function SalesDocDetailPage({ docType }) {
       : 0
 
   return (
-    <div className="space-y-4 pb-12">
+    <div className="space-y-3 pb-12">
+      <DocAlertPills alerts={docAlerts({ status: st, cancelReason: doc.cancel_reason, customer: docCustomer(customers, doc) })} />
       {/* header */}
       <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
         <div className="flex items-start gap-3">
@@ -178,13 +214,13 @@ export default function SalesDocDetailPage({ docType }) {
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{title}</p>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{title}</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-xl font-black text-slate-900 dark:text-white">{docNo(docType, doc)}</h1>
               <StatusBadge group={statusGroup(st)} label={st} />
-              {cashSale && <span className="rounded border border-sky-300 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:border-sky-700 dark:text-sky-300">ขายเงินสด</span>}
+              {cashSale && <span className="text-xs font-bold text-sky-700 dark:text-sky-300">ขายเงินสด</span>}
             </div>
-            {st === 'ยกเลิก' && doc.cancel_reason && <p className="mt-1 text-xs text-rose-600">เหตุผลที่ยกเลิก: {doc.cancel_reason}</p>}
+            {st === 'ยกเลิก' && doc.cancel_reason && <p className="mt-1 text-sm text-rose-600">เหตุผลที่ยกเลิก: {doc.cancel_reason}</p>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -205,22 +241,36 @@ export default function SalesDocDetailPage({ docType }) {
       </div>
 
       {/* chain */}
-      <nav aria-label="สายเอกสาร" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-        {chain.quotation ? (
-          <ChainChip to={`/quotations/${chain.quotation.id}`} label={`QT ${chain.quotation.quotation_no}`} />
-        ) : (
-          <span className="rounded border border-slate-300 dark:border-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">ออกตรง</span>
+      <nav aria-label="สายเอกสาร" className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+        <ChainGroup label="QT">
+          {chain.quotation ? (
+            <ChainChip to={`/quotations/${chain.quotation.id}`} label={chain.quotation.quotation_no} />
+          ) : (
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">ออกตรง</span>
+          )}
+        </ChainGroup>
+        {chain.billings.length > 0 && (
+          <ChainGroup label="BL">
+            {chain.billings.map((b) => (
+              <ChainChip key={b.id} to={`${DOC_META.BL.base}/${b.id}`} active={docType === 'BL' && b.id === doc.id}
+                label={`${b.installment_seq ? `งวด ${b.installment_seq} · ` : ''}${b.invoice_no}`} />
+            ))}
+          </ChainGroup>
         )}
-        {chain.billings.map((b) => (
-          <ChainChip key={b.id} to={`${DOC_META.BL.base}/${b.id}`} active={docType === 'BL' && b.id === doc.id}
-            label={`BL${b.installment_seq ? ` งวด ${b.installment_seq}` : ''} ${b.invoice_no}`} />
-        ))}
-        {chain.receipts.map((r) => (
-          <ChainChip key={r.id} to={`${DOC_META.INV.base}/${r.id}`} active={docType === 'INV' && r.id === doc.id} label={`INV ${r.receipt_no}`} />
-        ))}
-        {chain.creditNotes.map((c) => (
-          <ChainChip key={c.id} to={`${DOC_META.CN.base}/${c.id}`} active={docType === 'CN' && c.id === doc.id} label={`CN ${c.cn_no}`} />
-        ))}
+        {chain.receipts.length > 0 && (
+          <ChainGroup label="INV">
+            {chain.receipts.map((r) => (
+              <ChainChip key={r.id} to={`${DOC_META.INV.base}/${r.id}`} active={docType === 'INV' && r.id === doc.id} label={r.receipt_no} />
+            ))}
+          </ChainGroup>
+        )}
+        {chain.creditNotes.length > 0 && (
+          <ChainGroup label="CN">
+            {chain.creditNotes.map((c) => (
+              <ChainChip key={c.id} to={`${DOC_META.CN.base}/${c.id}`} active={docType === 'CN' && c.id === doc.id} label={c.cn_no} />
+            ))}
+          </ChainGroup>
+        )}
       </nav>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -229,7 +279,7 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">ข้อมูลลูกค้าและโครงการที่เกี่ยวข้อง</h2>
             {displaySaleType && (
-              <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {saleTypeLabel(displaySaleType)}
               </span>
             )}
@@ -237,17 +287,17 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{party.customer_name || '-'}</span>
             {party.customer_code && (
-              <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+              <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {party.customer_code}
               </span>
             )}
             {doc.is_opening_balance && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="text-xs font-bold text-purple-700">
                 ยอดยกมา (Opening Balance)
               </span>
             )}
           </div>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-slate-500">เลขประจำตัวผู้เสียภาษี</dt>
               <dd className="font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
@@ -280,7 +330,7 @@ export default function SalesDocDetailPage({ docType }) {
                   <span className="text-slate-600 dark:text-slate-300">งานขายทั่วไป / ไม่ผูกโครงการ</span>
                 )}
                 {qtDetails.project?.site_address && (
-                  <div className="text-[11px] text-slate-500 mt-0.5">{qtDetails.project.site_address}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">{qtDetails.project.site_address}</div>
                 )}
               </dd>
             </div>
@@ -299,7 +349,7 @@ export default function SalesDocDetailPage({ docType }) {
                   <span className="text-slate-600 dark:text-slate-300">ออกเอกสารตรง (ไม่อ้างอิง QT)</span>
                 )}
                 {(qt?.customer_po_no || qt?.ref_no) && (
-                  <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
                     {qt.customer_po_no && <span className="mr-2">PO ลูกค้า: <b className="font-mono">{qt.customer_po_no}</b></span>}
                     {qt.ref_no && <span>อ้างอิง: <b className="font-mono">{qt.ref_no}</b></span>}
                   </div>
@@ -312,11 +362,11 @@ export default function SalesDocDetailPage({ docType }) {
         {/* doc facts */}
         <section className={card}>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">ข้อมูลเอกสาร</h2>
-          <dl className="space-y-1.5 text-xs">
-            <Row k="วันที่ออก" v={doc.issue_date || '-'} />
-            {docType === 'BL' && <Row k="ครบกำหนด" v={doc.due_date || '-'} />}
-            {docType === 'INV' && <Row k="วันที่รับเงิน" v={doc.received_date || '-'} />}
-            {docType === 'INV' && <Row k="บัญชีรับเงิน" v={accountName(doc.receive_account_code)} />}
+          <dl className="space-y-1.5 text-sm">
+            <Row k="วันที่ออก" v={formatThaiDate(doc.issue_date)} />
+            {docType === 'BL' && <Row k="ครบกำหนด" v={formatThaiDate(doc.due_date)} />}
+            {docType === 'INV' && <Row k="วันที่รับเงิน" v={formatThaiDate(doc.received_date)} />}
+            {docType === 'INV' && <Row k="บัญชีรับเงิน" v={accountNameByCode(payAccounts.all, doc.receive_account_code)} />}
             {docType === 'CN' && doc.refund_method && <Row k="วิธีคืนเงิน" v={doc.refund_method} />}
             {blDoc && (qt || blDoc.installment_seq) && (
               <Row
@@ -353,7 +403,7 @@ export default function SalesDocDetailPage({ docType }) {
       </div>
 
       {/* items */}
-      <section className={`${card} space-y-4`}>
+      <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Package className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
@@ -363,22 +413,22 @@ export default function SalesDocDetailPage({ docType }) {
                 : 'รายการในเอกสารวางบิล / ใบแจ้งหนี้'}
             </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             {qt && (
-              <span className="rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
+              <span className="text-xs font-semibold text-sky-800 dark:text-sky-300">
                 {isMultiInstallment
                   ? `งวดที่ ${blDoc?.installment_seq || 1}: ${currentInstallment?.label || 'ตามงวดสัญญา'} · ${qt.quotation_no}`
                   : `วางบิลเต็มจำนวน · ${qt.quotation_no}`}
               </span>
             )}
-            <span className="text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300">
+            <span className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
               {(showQtItemsPrimary ? qtItems : enrichedDocItems).length} รายการ
             </span>
             {canWrite && docType === 'BL' && summaryOnly && qtItems.length === 0 && st !== 'ยกเลิก' && (
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-[11px] font-semibold text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-xs font-semibold text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>ระบุรายการสินค้า / ดึงจาก QT</span>
@@ -390,7 +440,7 @@ export default function SalesDocDetailPage({ docType }) {
         <DocItemsEditor readOnly items={showQtItemsPrimary ? qtItems : enrichedDocItems} />
 
         {summaryOnly && qtItems.length === 0 && (
-          <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900 dark:text-amber-300">
+          <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-300">
             <span>
               เอกสารนี้ถูกสร้างไว้แบบยอดรวมเดิมโดยไม่ได้บันทึกรายการสินค้าย่อยไว้ในฐานข้อมูล — เอกสารที่สร้างใหม่จากใบเสนอราคาหรือหน้าออกบิลจะแสดงรายการสินค้าครบทุกบรรทัดอัตโนมัติ
             </span>
@@ -398,7 +448,7 @@ export default function SalesDocDetailPage({ docType }) {
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-xs font-semibold transition cursor-pointer shrink-0"
               >
                 <Plus className="h-3 w-3" />
                 <span>เพิ่มรายการสินค้าลงเอกสารนี้</span>
@@ -411,10 +461,10 @@ export default function SalesDocDetailPage({ docType }) {
         {!showQtItemsPrimary && qtItems.length > 0 && (
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">
                 รายละเอียดสินค้า / บริการทั้งหมดตามใบเสนอราคาอ้างอิง ({qt?.quotation_no})
               </h3>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-xs text-slate-500">
                 {qtItems.length} รายการ · มูลค่าใบเสนอราคารวม {baht(qt?.grand_total || 0)} บาท
               </span>
             </div>
@@ -425,10 +475,10 @@ export default function SalesDocDetailPage({ docType }) {
         {/* Installment schedule overview when QT is split into installments */}
         {isMultiInstallment && qtInstallments.length > 0 && (
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
+            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">
               ตารางงวดชำระเงินตามใบเสนอราคา ({qtInstallments.length} งวด)
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-sm">
               {qtInstallments.map((inst) => {
                 const matchedBl = chain.billings.find((b) => Number(b.installment_seq) === Number(inst.seq) && b.status !== 'ยกเลิก')
                 const isCurrent = blDoc && Number(blDoc.installment_seq) === Number(inst.seq)
@@ -445,7 +495,7 @@ export default function SalesDocDetailPage({ docType }) {
                       <div className="font-semibold text-slate-800 dark:text-slate-100 truncate">
                         งวดที่ {inst.seq}{inst.label ? ` · ${inst.label}` : ''}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         {matchedBl ? (
                           <Link to={`${DOC_META.BL.base}/${matchedBl.id}`} className="font-mono text-sky-700 dark:text-sky-400 hover:underline">
                             {matchedBl.invoice_no} ({matchedBl.status})
@@ -471,42 +521,42 @@ export default function SalesDocDetailPage({ docType }) {
           {(doc.notes || doc.reason) && (
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-1">{docType === 'CN' ? 'เหตุผล' : 'หมายเหตุเอกสาร'}</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">{docType === 'CN' ? doc.reason : doc.notes}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line">{docType === 'CN' ? doc.reason : doc.notes}</p>
             </div>
           )}
           {qt?.customer_notes && qt.customer_notes !== doc.notes && (
             <div className={doc.notes || doc.reason ? 'pt-2 border-t border-slate-200 dark:border-slate-800' : ''}>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-1">เงื่อนไขและหมายเหตุสำหรับลูกค้า (จากใบเสนอราคา)</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">{qt.customer_notes}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line">{qt.customer_notes}</p>
             </div>
           )}
           {qt?.internal_notes && (
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-              <h2 className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1">บันทึกภายใน (จากใบเสนอราคา)</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">{qt.internal_notes}</p>
+              <h2 className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-1">บันทึกภายใน (จากใบเสนอราคา)</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line">{qt.internal_notes}</p>
             </div>
           )}
           {!doc.notes && !doc.reason && !qt?.customer_notes && !qt?.internal_notes && docType !== 'INV' && (
-            <div className="text-xs text-slate-400">ไม่มีหมายเหตุเพิ่มเติม</div>
+            <div className="text-sm text-slate-400">ไม่มีหมายเหตุเพิ่มเติม</div>
           )}
           {docType === 'INV' && (
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-2">สลิปการโอน</h2>
-              {slips.length === 0 ? <p className="text-xs text-slate-500">ไม่มีสลิป</p> : (
+              {slips.length === 0 ? <p className="text-sm text-slate-500">ไม่มีสลิป</p> : (
                 <div className="flex flex-wrap gap-3">
                   {slips.map((k) => (
                     <button
                       key={k}
                       type="button"
-                      onClick={() => setPreviewFileKey(k)}
+                      onClick={() => showFile(k)}
                       className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
-                      title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                      title="คลิกเพื่อเปิดดู"
                     >
-                      <R2Image fileKey={k} alt="สลิปการโอน" className="h-40 w-32 object-cover" />
+                      <FileThumb fileKey={k} alt="สลิปการโอน" className="h-40 w-32 object-cover" />
                       <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/35 transition flex items-center justify-center">
-                        <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-bold text-slate-800 shadow">
+                        <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-xs font-bold text-slate-800 shadow">
                           <ZoomIn className="h-3.5 w-3.5 text-sky-600" />
-                          <span>ดูรูปใหญ่</span>
+                          <span>เปิดดู</span>
                         </span>
                       </span>
                     </button>
@@ -517,21 +567,21 @@ export default function SalesDocDetailPage({ docType }) {
           )}
           {(qt?.attachment_url || qt?.signature_url) && (
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-              <h2 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">เอกสารแนบ / หลักฐานจากใบเสนอราคา</h2>
+              <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">เอกสารแนบ / หลักฐานจากใบเสนอราคา</h2>
               <div className="flex flex-wrap gap-3">
                 {[qt.attachment_url, qt.signature_url].filter(Boolean).map((key, idx) => (
                   <button
                     key={`${key}-${idx}`}
                     type="button"
-                    onClick={() => setPreviewFileKey(key)}
+                    onClick={() => showFile(key)}
                     className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
-                    title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                    title="คลิกเพื่อเปิดดู"
                   >
-                    <R2Image fileKey={key} alt="เอกสารแนบใบเสนอราคา" className="h-28 w-28 object-cover" />
+                    <FileThumb fileKey={key} alt="เอกสารแนบใบเสนอราคา" className="h-28 w-28 object-cover" />
                     <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/35 transition flex items-center justify-center">
-                      <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[10px] font-bold text-slate-800 shadow">
+                      <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-xs font-bold text-slate-800 shadow">
                         <ZoomIn className="h-3 w-3 text-sky-600" />
-                        <span>ขยายดู</span>
+                        <span>เปิดดู</span>
                       </span>
                     </span>
                   </button>
@@ -542,14 +592,14 @@ export default function SalesDocDetailPage({ docType }) {
         </section>
 
         {/* totals */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-xs space-y-2.5 self-start shadow-2xs">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-4 text-sm space-y-2.5 self-start shadow-2xs">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2 font-bold text-slate-700 dark:text-slate-200">
             <span>สรุปยอดเงิน (Summary)</span>
           </div>
           {displayDiscount > 0 && (
             <div className="flex justify-between text-rose-600 dark:text-rose-400">
               <span>ส่วนลดท้ายบิล:</span>
-              <span className="font-sans tabular-nums font-bold">- {baht(displayDiscount)} บาท</span>
+              <span className="font-sans tabular-nums font-bold">{baht(displayDiscount)} บาท</span>
             </div>
           )}
           <div className="flex justify-between text-slate-600 dark:text-slate-300">
@@ -559,17 +609,17 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex justify-between text-slate-600 dark:text-slate-300">
             <span>ภาษีมูลค่าเพิ่ม (VAT {displayTaxType === 'vat_exempt' ? 'ยกเว้น 0%' : `${Number(doc.vat_rate ?? 7)}%`}):</span>
             <span className="font-sans tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
-              {displayTaxType === 'vat_included' ? '' : '+ '}{baht(doc.vat_amount)} บาท
+              {baht(doc.vat_amount)} บาท
             </span>
           </div>
           <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
             <span>ยอดเงินรวมทั้งสิ้น (Grand Total):</span>
             <span className="font-sans tabular-nums text-lg">{baht(doc.total_amount)} บาท</span>
           </div>
-          {docType === 'INV' && Number(doc.wht_amount) > 0 && (
+          {Number(doc.wht_amount) > 0 && (
             <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
               <span>หักภาษี ณ ที่จ่าย ({Number(doc.wht_rate)}%):</span>
-              <span className="font-sans tabular-nums font-bold">- {baht(Number(doc.wht_amount))} บาท</span>
+              <span className="font-sans tabular-nums font-bold">{baht(Number(doc.wht_amount))} บาท</span>
             </div>
           )}
           {docType === 'INV' && (
@@ -581,11 +631,11 @@ export default function SalesDocDetailPage({ docType }) {
           {docType === 'BL' && (
             <div className="flex justify-between font-bold text-slate-700 dark:text-slate-200 border-t border-slate-200 dark:border-slate-700 pt-2">
               <span>ยอดคงค้างชำระ:</span>
-              <span className="font-sans tabular-nums">{baht(doc.remaining_amount)} บาท</span>
+              <span className="font-sans tabular-nums">{baht(doc.status === 'ยกเลิก' ? 0 : doc.remaining_amount)} บาท</span>
             </div>
           )}
           {isMultiInstallment && qt && (
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 flex justify-between">
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 flex justify-between">
               <span>มูลค่าใบเสนอราคารวม:</span>
               <span className="font-sans font-semibold tabular-nums">{baht(qt.grand_total || 0)} บาท</span>
             </div>
@@ -595,7 +645,7 @@ export default function SalesDocDetailPage({ docType }) {
 
       {printOpen && <SalesDocPrintModal docType={docType} doc={doc} chain={chain} onClose={() => setPrintOpen(false)} />}
       {cancelOpen && (
-        <CancelDocDialog docType={docType} docId={doc.id} onClose={() => setCancelOpen(false)} onDone={() => { setCancelOpen(false); load() }} />
+        <CancelDocDialog docType={docType} docId={doc.id} docNo={docNo(docType, doc)} onClose={() => setCancelOpen(false)} onDone={() => { setCancelOpen(false); load() }} />
       )}
       {backfillOpen && (
         <BackfillBillingItemsModal
@@ -610,14 +660,14 @@ export default function SalesDocDetailPage({ docType }) {
       {previewFileKey && (
         <Modal onClose={() => setPreviewFileKey(null)} size="lg" dismissOnBackdrop className="relative max-h-[92vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70">
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">ดูภาพเอกสารขนาดเต็ม</span>
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-100">ดูภาพเอกสารขนาดเต็ม</span>
               <div className="flex items-center gap-2">
                 {previewUrl && (
                   <a
                     href={previewUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span>เปิดแท็บใหม่</span>
@@ -633,7 +683,7 @@ export default function SalesDocDetailPage({ docType }) {
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-100 dark:bg-slate-950">
+            <div className="flex-1 overflow-auto p-3 flex items-center justify-center bg-slate-100 dark:bg-slate-950">
               <R2Image fileKey={previewFileKey} alt="ภาพเอกสารขนาดเต็ม" className="max-h-[78vh] w-auto rounded-lg object-contain shadow" />
             </div>
         </Modal>

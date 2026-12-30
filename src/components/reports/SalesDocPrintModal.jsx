@@ -1,17 +1,28 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useEffect, useState } from 'react'
-import { Printer, X } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
-import { printTitle } from '../../lib/salesDocuments'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
-import { COMPANY_PROFILE } from '../../lib/companyProfile'
+import { creditNoteTaxInvoiceRef, printTitle } from '../../lib/salesDocuments'
+import { usePaymentAccounts } from '../usePaymentAccounts'
+import { accountNameByCode } from '../../lib/paymentAccountOptions'
 import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
 import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
 import Modal from '../common/Modal'
+import PrintModalHeader, { PrintOptionsBar } from './PrintModalHeader'
+import { SALES_PRINT } from '../../lib/printOptions'
+import { visibleItemColumns } from '../../lib/salesDocPrintColumns'
+
+const COLUMN_DEFS = {
+  quantity: { label: 'จำนวน', th: 'w-16 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => Number(it.quantity).toLocaleString('th-TH') },
+  unit: { label: 'หน่วย', th: 'w-14 p-1.5 text-left', td: 'p-1.5', cell: (it) => it.unit },
+  unitPrice: { label: 'ราคา/หน่วย', th: 'w-24 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => baht(it.unit_price) },
+  discount: { label: 'ส่วนลด %', th: 'w-16 whitespace-nowrap p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => Number(it.discount_percent || 0) || '' },
+  lineTotal: { label: 'จำนวนเงิน', th: 'w-24 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => baht(it.total_amount) },
+}
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
-const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
 
 function Row({ label, value, bold }) {
   return (
@@ -22,12 +33,16 @@ function Row({ label, value, bold }) {
 }
 
 export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
+  const company = useCompanyProfile()
+  const payAccounts = usePaymentAccounts({ includeInactive: true })
   const [installmentLabel, setInstallmentLabel] = useState('')
   const [items, setItems] = useState([])
+  const [show, setShow] = useState(SALES_PRINT.defaults)
+  const visibleCols = visibleItemColumns(show)
   const [qtSupp, setQtSupp] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
   const q = chain?.quotation
   const bl = docType === 'BL' ? doc : chain?.billings?.find((b) => b.id === doc.billing_id || b.id === doc.invoice_id)
-  const title = printTitle(docType, doc, chain)
+  const title = printTitle(docType, doc)
   const no = docNo(docType, doc)
   const rawParty = chain ? partyOf(docType, doc, chain) : q || {}
   const pr = qtSupp.partyRecord || {}
@@ -76,7 +91,12 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
         }))
       : items
 
-  const refs = [
+  const hasQtItemsBox = !showQtItemsPrimary && qtSupp.quotationItems.length > 0
+
+  // CN: อ้างอิงใบกำกับภาษีที่ถูกลดหนี้ แทนใบเสนอราคา/ใบวางบิล (ไม่พบ = ใช้อ้างอิงเดิม)
+  const cnTaxRef = docType === 'CN' ? creditNoteTaxInvoiceRef(doc, chain) : null
+  const CN_MODE_LABEL = { goods: 'คืนสินค้า', qty: 'ลดจำนวน', price: 'ลดราคา', vat: 'แก้ไขภาษีมูลค่าเพิ่ม', services: 'ลดค่าบริการ' }
+  const refs = cnTaxRef ? [cnTaxRef, CN_MODE_LABEL[doc.mode] && `ประเภทการลดหนี้: ${CN_MODE_LABEL[doc.mode]}`, doc.reason && `เหตุผล: ${doc.reason}`].filter(Boolean) : [
     q && `ใบเสนอราคา ${q.quotation_no}${installmentLabel ? ` (${installmentLabel})` : ''}`,
     q?.customer_po_no && `ใบสั่งซื้อลูกค้า (Customer PO): ${q.customer_po_no}`,
     qtSupp.project && `โครงการ: [${qtSupp.project.project_code}] ${qtSupp.project.project_name}`,
@@ -86,25 +106,28 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
 
   return (
     <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col overflow-hidden bg-slate-100">
-        <div className="no-print flex items-center justify-between border-b bg-white px-6 py-3">
-          <span className="text-sm font-bold">พิมพ์ {title} {no}</span>
-          <div className="flex gap-2">
-            <button onClick={() => printElement('printable-report', `${title}-${no}`)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white">
-              <Printer className="h-4 w-4" /> พิมพ์เอกสาร / บันทึก PDF
-            </button>
-            <button onClick={onClose} title="ปิดหน้าต่าง" className="rounded-lg border border-slate-300 bg-white p-2"><X className="h-5 w-5" /></button>
-          </div>
-        </div>
+        <PrintModalHeader
+          title={`พิมพ์${title}`}
+          docNo={no}
+          subtitle={party.customer_name ? `ลูกค้า: ${party.customer_name}` : null}
+          onPrint={() => printElement('printable-report', `${title}-${no}`)}
+          onClose={onClose}
+        />
+        <PrintOptionsBar config={SALES_PRINT} show={show} onChange={setShow} hidden={hasQtItemsBox ? [] : ['quotationItems']} />
         <div className="flex-1 overflow-y-auto bg-slate-200/70 p-4 sm:p-8">
           <div id="printable-report" className="mx-auto max-w-[210mm] bg-white p-10 text-xs leading-relaxed text-black shadow-md">
             <div className="flex items-start justify-between border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">{COMPANY_PROFILE.name}</h1>
-                <p className="text-[11px] text-neutral-600">{COMPANY_PROFILE.address}</p>
-                <p className="text-[11px] text-neutral-600">เลขประจำตัวผู้เสียภาษีอากร: {COMPANY_PROFILE.taxId} | {COMPANY_PROFILE.branch}</p>
+                <h1 className="text-base font-bold">{company.name}</h1>
+                <p className="text-[11px] text-neutral-600">{companyAddressLine(company)}</p>
+                <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
               </div>
               <div className="text-right">
-                <div className="inline-block rounded border-2 border-black bg-neutral-100 px-4 py-2 text-center"><h2 className="text-base font-extrabold">{title}</h2></div>
+                {/* ใบกำกับภาษี/ใบเสร็จรับเงิน: กรอบโทนน้ำเงิน ให้แยกจากเอกสารอื่นได้ทันที (print-color-adjust ให้สีติดตอนพิมพ์) */}
+                <div
+                  className={`inline-block rounded border-2 px-4 py-2 text-center ${title === 'ใบกำกับภาษี/ใบเสร็จรับเงิน' ? 'border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A]' : 'border-black bg-neutral-100'}`}
+                  style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                ><h2 className="text-lg font-extrabold">{title}</h2></div>
                 <div className="mt-2 space-y-0.5">
                   <div>เลขที่: <b className="font-mono text-sm">{no}</b></div>
                   <div>วันที่: <b>{fmtDate(doc.issue_date)}</b></div>
@@ -132,29 +155,21 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                 <tr className="border-y-2 border-black bg-neutral-100">
                   <th className="w-8 p-1.5 text-center">#</th>
                   <th className="p-1.5 text-left">รายการ</th>
-                  <th className="w-16 p-1.5 text-right">จำนวน</th>
-                  <th className="w-14 p-1.5 text-left">หน่วย</th>
-                  <th className="w-24 p-1.5 text-right">ราคา/หน่วย</th>
-                  <th className="w-14 p-1.5 text-right">ส่วนลด%</th>
-                  <th className="w-24 p-1.5 text-right">จำนวนเงิน</th>
+                  {visibleCols.map((k) => <th key={k} className={COLUMN_DEFS[k].th}>{COLUMN_DEFS[k].label}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {printableItems.map((it, i) => (
                   <tr key={i} className="border-b border-neutral-300 align-top">
                     <td className="p-1.5 text-center">{i + 1}</td>
-                    <td className="p-1.5">{it.item_code ? `[${it.item_code}] ` : ''}{it.item_name}{it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
-                    <td className="p-1.5 text-right font-mono">{Number(it.quantity).toLocaleString('th-TH')}</td>
-                    <td className="p-1.5">{it.unit}</td>
-                    <td className="p-1.5 text-right font-mono">{baht(it.unit_price)}</td>
-                    <td className="p-1.5 text-right font-mono">{Number(it.discount_percent || 0) || ''}</td>
-                    <td className="p-1.5 text-right font-mono">{baht(it.total_amount)}</td>
+                    <td className="p-1.5">{it.item_code ? `[${it.item_code}] ` : ''}{it.item_name}{show.descriptions && it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
+                    {visibleCols.map((k) => <td key={k} className={COLUMN_DEFS[k].td}>{COLUMN_DEFS[k].cell(it)}</td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
 
-            {!showQtItemsPrimary && qtSupp.quotationItems.length > 0 && (
+            {show.quotationItems && hasQtItemsBox && (
               <div className="mb-4 rounded border border-neutral-300 bg-neutral-50 p-2.5 text-[10px]">
                 <div className="font-bold mb-1">รายละเอียดสินค้า/บริการตามใบเสนอราคาอ้างอิง ({q?.quotation_no}):</div>
                 <div className="space-y-0.5">
@@ -170,22 +185,22 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
 
             <div className="ml-auto w-1/2 space-y-1.5 rounded border border-neutral-300 p-3">
               {(!doc.quotation_id || (!isMultiInstallment && Number(q?.discount_amount || 0) > 0)) && Number(doc.discount_amount || q?.discount_amount || 0) > 0 && (
-                <Row label="ส่วนลดท้ายบิล" value={`- ${baht(doc.discount_amount || q?.discount_amount)}`} />
+                <Row label="ส่วนลดท้ายบิล" value={baht(doc.discount_amount || q?.discount_amount)} />
               )}
               <Row label="มูลค่าก่อน VAT" value={baht(doc.subtotal)} />
               <Row label="ภาษีมูลค่าเพิ่ม" value={baht(doc.vat_amount)} />
               <Row label="ยอดรวมทั้งสิ้น" value={baht(doc.total_amount)} bold={docType !== 'INV'} />
               {docType === 'INV' && (
                 <>
-                  <Row label="หัก ณ ที่จ่าย" value={`- ${baht(doc.wht_amount)}`} />
+                  <Row label="หัก ณ ที่จ่าย" value={baht(doc.wht_amount)} />
                   <Row label="ยอดรับสุทธิ" value={baht(doc.net_received)} bold />
-                  <div className="text-[11px] text-neutral-600">รับเงิน {fmtDate(doc.received_date)} เข้าบัญชี {accountName(doc.receive_account_code)}</div>
+                  <div className="text-[11px] text-neutral-600">รับเงิน {fmtDate(doc.received_date)} เข้าบัญชี {accountNameByCode(payAccounts.all, doc.receive_account_code)}</div>
                 </>
               )}
               {docType === 'CN' && doc.refund_method && <div className="text-[11px] text-neutral-600">วิธีคืนเงิน: {doc.refund_method}</div>}
             </div>
 
-            <div className="mt-12 grid grid-cols-2 gap-8 text-center">
+            {show.signatures && <div className="mt-12 grid grid-cols-2 gap-8 text-center">
               {['ผู้รับเอกสาร / ลูกค้า', 'ผู้มีอำนาจลงนาม'].map((l) => (
                 <div key={l} className="rounded border border-neutral-300 p-4">
                   <div className="h-14" />
@@ -193,7 +208,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                   <div className="text-[10px] text-neutral-500">วันที่: ..... / ..... / .........</div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         </div>
     </Modal>

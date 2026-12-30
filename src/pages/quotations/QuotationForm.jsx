@@ -1,5 +1,6 @@
 import { toast } from '../../lib/toast'
-import { useEffect, useState, useRef, useMemo } from 'react'
+import { digitsInput, normalizeTaxIdInput } from '../../lib/taxId'
+import { Fragment, useEffect, useState, useRef, useMemo } from 'react'
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -8,39 +9,45 @@ import {
   QUOTATION_TYPES,
   calculateDocumentPricing,
   generateTypedQuotationNo,
+  inferLineProfit,
   inferQuotationTaxType,
   round2,
 } from '../../lib/tax'
+import { PROFIT_PRESETS, RADIO, RADIO_LABEL, clampDiscount } from '../../lib/formChoices'
+import CommercialDiscountCard from '../../components/sales/CommercialDiscountCard'
 import { fetchUnifiedCustomers, ensureLegacyCustomerId, ensureCustomerByName } from '../../lib/contactsSync'
 import {
   buildQuotationItemsFromBoq,
   matchBoqCustomer,
-  formatCustomerBranchLabel,
   syncDraftItemsFromStore,
-  saveQuotationWithFallback,
-  saveQuotationItemsWithFallback,
 } from '../../lib/boqToQuotation'
-import { resolveQuotationType } from '../../lib/quotationPrintUtils'
+import { saveQuotation } from '../../lib/saveQuotation'
+import { setBoqStatus } from '../../lib/boqStatus'
+import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
+import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
+import { categoryName } from '../../lib/boqPresets'
+import { PRODUCT_NOTES, PROJECT_INSTALLMENTS, PROJECT_NOTES } from '../../lib/quotationDefaults'
 import { checkQuotationStock } from '../../lib/quotationStockCheck'
 import { formatIntQty } from '../../lib/store'
-import { uploadQuotationFile, openFile } from '../../lib/files'
+import { discardUnusedFile, uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import CurrencyInput from '../../components/CurrencyInput'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import InstallmentPlanEditor from '../../components/sales/InstallmentPlanEditor'
-import { defaultVatPoint, isQuotationBillingLocked, validateInstallmentPlan } from '../../lib/salesDocuments'
+import { billedInstallmentSeqs, defaultVatPoint, isQuotationBillingLocked, validateInstallmentPlan } from '../../lib/salesDocuments'
 import { saveInstallmentPlan } from '../../lib/salesDocumentsApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
-import SearchableItemSelect from '../../components/SearchableItemSelect'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
-import CommercialDiscountCard from '../../components/sales/CommercialDiscountCard'
+import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
+import Button from '../../components/common/Button'
+import CategoryCard from '../../components/quotations/CategoryCard'
 import {
-  FileText,
-  Building2,
-  User,
-  Calendar,
   DollarSign,
-  Percent,
   Plus,
   Trash2,
   ArrowLeft,
@@ -48,28 +55,35 @@ import {
   AlertCircle,
   AlertTriangle,
   Info,
-  Paperclip,
-  Package,
-  Clock,
   Warehouse,
+  Package,
   Briefcase,
   FileCheck2,
-  ReceiptText,
   X,
-  FileSpreadsheet,
   RefreshCw,
-  TrendingUp,
-  ShoppingCart,
+  Search,
+  ChevronUp,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
+import { localToday } from '../../lib/dates'
+import { lastPriceOf } from '../../lib/lastPurchasePrice'
+import Select from '../../components/common/Select'
 
-const STANDARD_MARKUP_PRESETS = [
-  { value: '0', rate: '0%', desc: 'เท่าทุน', label: '0% เท่าทุน' },
-  { value: '10', rate: '+10%', desc: 'ขายส่ง', label: '+10% ขายส่ง' },
-  { value: '15', rate: '+15%', desc: 'มาตรฐานส่ง', label: '+15% มาตรฐานส่ง' },
-  { value: '20', rate: '+20%', desc: 'ขายทั่วไป', label: '+20% ทั่วไป' },
-  { value: '25', rate: '+25%', desc: 'โครงการย่อย', label: '+25% โครงการย่อย' },
-  { value: '30', rate: '+30%', desc: 'พรีเมียม', label: '+30% พรีเมียม' },
-]
+const CELL_INPUT = '!rounded-lg !px-2 !py-1.5 text-right tabular-nums'
+
+/** ช่องหนึ่งของแถวรายการ: จอเล็กไม่มีหัวตาราง จึงแสดงชื่อช่องกำกับ */
+function Cell({ label, className = '', children }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <span className="mb-0.5 block text-xs text-slate-500 dark:text-slate-400 xl:hidden">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+// ส่วนลดใหม่เป็น % เท่านั้น เอกสารเก่าที่ลดเป็นบาทคงยอดเดิมไว้จนกว่าผู้ใช้จะเปลี่ยนเอง
+const loadedDiscountType = (type, value) => (type !== 'percent' && Number(value) > 0 ? 'amount' : 'percent')
 
 const EMPTY_ITEM = {
   item_id: '',
@@ -81,6 +95,8 @@ const EMPTY_ITEM = {
   base_cost: '0',
   unit_price: '0',
   discount_percent: '0',
+  category: '',
+  print_hidden: false,
 }
 
 const CURRENCIES = [
@@ -114,7 +130,7 @@ export default function QuotationForm() {
 
   // 1. ส่วนหัวเอกสารและข้อมูลอ้างอิง
   const [quotationNo, setQuotationNo] = useState('')
-  const [issueDate, setIssueDate] = useState(new Date().toISOString().split('T')[0])
+  const [issueDate, setIssueDate] = useState(localToday())
   const [validityDays, setValidityDays] = useState('30')
   const [expiryDate, setExpiryDate] = useState('')
   const [salesPerson, setSalesPerson] = useState(profile?.full_name || 'มาเรียม จะปะกียา')
@@ -123,6 +139,7 @@ export default function QuotationForm() {
   // 2. ข้อมูลลูกค้า
   const [customers, setCustomers] = useState([])
   const [customerName, setCustomerName] = useState('')
+  const [linkedCustomer, setLinkedCustomer] = useState(null) // { id, name } ตามที่บันทึกไว้ในใบ
   const [customerAddress, setCustomerAddress] = useState('')
   const [customerPostalCode, setCustomerPostalCode] = useState('')
   const [customerTaxId, setCustomerTaxId] = useState('')
@@ -142,21 +159,21 @@ export default function QuotationForm() {
 
   // 5. การคำนวณเงิน มาร์กอัป ส่วนลด และภาษี
   const [markupPercent, setMarkupPercent] = useState('0')
+  const [customMarkup, setCustomMarkup] = useState(false)
   const [discountMode, setDiscountMode] = useState(
     initialQuotationType === QUOTATION_TYPES.PRODUCT ? 'whole_bill' : 'none'
   ) // 'none' | 'whole_bill' | 'per_item'
-  const [headerDiscountType, setHeaderDiscountType] = useState('amount') // 'amount' | 'percent'
+  const [headerDiscountType, setHeaderDiscountType] = useState('percent') // 'percent' | 'amount' (เอกสารเก่าเท่านั้น)
   const [headerDiscountValue, setHeaderDiscountValue] = useState('0')
   const [taxType, setTaxType] = useState('vat_excluded') // 'vat_excluded' | 'vat_included' | 'vat_exempt'
-  const [whtRate, setWhtRate] = useState('0') // '0' | '1' | '3'
+  const [whtRate, setWhtRate] = useState('') // raw text, '' = ไม่หัก
+  const whtParsed = parseWhtRate(whtRate)
   const [issuedBy, setIssuedBy] = useState('')
   const [issuedByName, setIssuedByName] = useState('')
   const [issuedAt, setIssuedAt] = useState('')
 
   // 6. เงื่อนไขและหมายเหตุ
-  const [customerNotes, setCustomerNotes] = useState(
-    '1. กำหนดยืนราคา 30 วันนับจากวันที่ออกเอกสาร\n2. กำหนดส่งมอบภายใน 7-14 วันหลังได้รับใบสั่งซื้อ\n3. เงื่อนไขการชำระเงิน: มัดจำ 30% วันสั่งจ้าง ส่วนที่เหลือชำระเมื่องานแล้วเสร็จ'
-  )
+  const [customerNotes, setCustomerNotes] = useState(PRODUCT_NOTES)
   const [internalNotes, setInternalNotes] = useState('')
   const [signatureUrl, setSignatureUrl] = useState('')
   const [attachmentUrl, setAttachmentUrl] = useState('')
@@ -170,14 +187,27 @@ export default function QuotationForm() {
   })
   const [vatPointTouched, setVatPointTouched] = useState(false)
   const [planLocked, setPlanLocked] = useState(false)
+  const [closedCards, setClosedCards] = useState({})
   // active BL exists: the stored QT row whose pricing must not change (BL amounts derive from it)
   const [lockedSnapshot, setLockedSnapshot] = useState(null)
+  const [billedSeqs, setBilledSeqs] = useState(() => new Set())
   const pricingBaselineRef = useRef(null)
   const [captureBaseline, setCaptureBaseline] = useState(false)
   useEffect(() => {
     if (id || vatPointTouched) return
     setPaymentPlan((p) => ({ ...p, vatPoint: defaultVatPoint(quotationType) }))
   }, [quotationType, vatPointTouched, id])
+  // ใบใหม่: หมายเหตุและงวดชำระตั้งต้นตามประเภท เปลี่ยนเฉพาะค่าที่ผู้ใช้ยังไม่ได้แก้
+  useEffect(() => {
+    if (id) return
+    const project = quotationType === QUOTATION_TYPES.PROJECT
+    setCustomerNotes((n) => ([PRODUCT_NOTES, PROJECT_NOTES].includes(n) ? (project ? PROJECT_NOTES : PRODUCT_NOTES) : n))
+    setPaymentPlan((p) => {
+      const untouched = p.rows.length === 0 || JSON.stringify(p.rows) === JSON.stringify(PROJECT_INSTALLMENTS)
+      if (!untouched) return p
+      return project ? { ...p, plan: 'installments', rows: PROJECT_INSTALLMENTS } : { ...p, plan: 'single', rows: [] }
+    })
+  }, [quotationType, id])
   const handlePlanChange = (next) => {
     if (next.vatPoint !== paymentPlan.vatPoint) setVatPointTouched(true)
     setPaymentPlan(next)
@@ -195,9 +225,14 @@ export default function QuotationForm() {
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sourceError, setSourceError] = useState('') // the saved document did not load in full: saving would replace its items
+  const [lookupError, setLookupError] = useState('') // projects / customers / BOQ / item catalog that failed to load: an empty picker must not look like "no data"
   const [errors, setErrors] = useState({})
+  const [showCustomerErrors, setShowCustomerErrors] = useState(false)
   const [showItemErrors, setShowItemErrors] = useState(false)
   const fileInputRef = useRef(null)
+  const loadedUpdatedAtRef = useRef(null)
+  const savedFilesRef = useRef({}) // file keys as loaded, to delete the replaced ones after a save
   const sigInputRef = useRef(null)
 
   // คำนวณวันหมดอายุอัตโนมัติเมื่อเปลี่ยนวันออกหรือระยะเวลายืนราคา
@@ -225,6 +260,14 @@ export default function QuotationForm() {
     }
   }
 
+  const fillCustomer = (found) => {
+    const c = customerFormFields(found)
+    setCustomerAddress(c.address)
+    setCustomerPostalCode(c.postalCode)
+    setCustomerTaxId(c.taxId)
+    setCustomerBranch(c.branch)
+  }
+
   // ฟังก์ชันดึงข้อมูลจาก BOQ มาใส่ในใบเสนอราคา (รับงาน)
   const applyBoqData = async (targetBoqId, boqPool = boqsList, custPool = customers) => {
     setBoqId(targetBoqId)
@@ -245,12 +288,10 @@ export default function QuotationForm() {
     const matchedCust = matchBoqCustomer(selectedBoq, custPool)
     if (matchedCust) {
       setCustomerName(matchedCust.customer_name)
-      if (matchedCust.address) setCustomerAddress(matchedCust.address)
-      if (matchedCust.postal_code) setCustomerPostalCode(matchedCust.postal_code)
-      if (matchedCust.tax_id) setCustomerTaxId(matchedCust.tax_id)
-      setCustomerBranch(formatCustomerBranchLabel(matchedCust))
+      fillCustomer(matchedCust)
     } else if (selectedBoq.customer_name) {
       setCustomerName(selectedBoq.customer_name)
+      fillCustomer(null)
     }
 
     if (selectedBoq.notes) {
@@ -276,6 +317,8 @@ export default function QuotationForm() {
           base_cost: String(row.base_cost ?? 0),
           unit_price: String(row.unit_price),
           discount_percent: '0',
+          category: row.category || '',
+          print_hidden: false,
         }))
       )
     }
@@ -285,10 +328,11 @@ export default function QuotationForm() {
   useEffect(() => {
     Promise.all([
       supabase.from('projects').select('id, project_code, project_name, client_name').order('project_code'),
-      fetchUnifiedCustomers().catch(() => []),
+      fetchUnifiedCustomers({ includeInactive: true }).catch(() => null),
       supabase.from('boqs').select('*').order('created_at', { ascending: false }),
-      fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost').order('item_name')),
+      fetchAll(() => supabase.from('inventory_items').select('*').order('item_name')),
     ]).then(([projRes, unifiedCusts, boqRes, invRes]) => {
+      setLookupError(loadErrorOf(projRes, boqRes, invRes) || (unifiedCusts ? '' : 'โหลดทะเบียนลูกค้าไม่สำเร็จ'))
       const projList = projRes.data ?? []
       const custList = unifiedCusts ?? []
       const bList = boqRes.error ? [] : boqRes.data ?? []
@@ -304,6 +348,7 @@ export default function QuotationForm() {
         const found = projList.find((p) => p.id === projectIdParam)
         if (found && found.client_name && !customerName) {
           setCustomerName(found.client_name)
+          fillCustomer(findCustomerByName(custList, found.client_name))
         }
       }
     })
@@ -314,7 +359,7 @@ export default function QuotationForm() {
       if (duplicateFromId) {
         Promise.all([
           supabase.from('quotations').select('*').eq('id', duplicateFromId).single(),
-          supabase.from('quotation_items').select('*').eq('quotation_id', duplicateFromId).order('id', { ascending: true }),
+          supabase.from('quotation_items').select('*').eq('quotation_id', duplicateFromId).order('sort_order', { ascending: true }).order('id', { ascending: true }),
         ]).then(([qRes, itRes]) => {
           if (!qRes.error && qRes.data) {
             const q = qRes.data
@@ -323,6 +368,7 @@ export default function QuotationForm() {
             setQuotationNo(generateTypedQuotationNo(srcType))
             setDuplicatedFromNo(q.quotation_no)
             setCustomerName(q.customer_name || '')
+            setLinkedCustomer(q.customer_id ? { id: q.customer_id, name: q.customer_name } : null)
             setCustomerAddress(q.customer_address || '')
             setCustomerPostalCode(q.customer_postal_code || '')
             setCustomerTaxId(q.customer_tax_id || '')
@@ -340,12 +386,12 @@ export default function QuotationForm() {
                   ? q.discount_mode
                   : 'whole_bill'
             )
-            setHeaderDiscountType(q.header_discount_type || 'amount')
+            setHeaderDiscountType(loadedDiscountType(q.header_discount_type, q.header_discount_value))
             setHeaderDiscountValue(String(Math.max(0, Number(q.header_discount_value) || 0)))
             setCustomerNotes(q.customer_notes || '')
             setInternalNotes(q.internal_notes || '')
             setTaxType(inferQuotationTaxType(q))
-            setWhtRate(String(q.wht_rate || '0'))
+            setWhtRate(whtRateToInput(q.wht_rate))
 
             if (itRes.data && itRes.data.length > 0) {
               const mkPct = Math.max(0, Number(q.markup_percent) || 0)
@@ -367,6 +413,9 @@ export default function QuotationForm() {
                     base_cost: String(round2(inferredCost)),
                     unit_price: String(i.unit_price),
                     discount_percent: srcType === QUOTATION_TYPES.PRODUCT ? String(i.discount_percent || 0) : '0',
+                    category: i.category || '',
+                    print_hidden: Boolean(i.print_hidden),
+                    ...(i.base_cost != null ? inferLineProfit(i.base_cost, i.unit_price, mkPct) : {}),
                   }
                 })
               )
@@ -378,10 +427,11 @@ export default function QuotationForm() {
       // โหมดแก้ไข (รักษา Snapshot ราคาเดิม ไม่เปลี่ยนตาม Store/BOQ อัตโนมัติ)
       Promise.all([
         supabase.from('quotations').select('*').eq('id', id).single(),
-        supabase.from('quotation_items').select('*').eq('quotation_id', id).order('id', { ascending: true }),
+        supabase.from('quotation_items').select('*').eq('quotation_id', id).order('sort_order', { ascending: true }).order('id', { ascending: true }),
         supabase.from('quotation_installments').select('*').eq('quotation_id', id).order('seq', { ascending: true }),
-        supabase.from('sales_invoices').select('status').eq('quotation_id', id),
+        supabase.from('sales_invoices').select('status, installment_seq, is_legacy').eq('quotation_id', id),
       ]).then(([qRes, itRes, planRes, blRes]) => {
+        setSourceError(loadErrorOf(qRes, itRes, planRes))
         if (qRes.error) return setError('ไม่พบใบเสนอราคา')
         const q = qRes.data
         setPaymentPlan({
@@ -396,8 +446,10 @@ export default function QuotationForm() {
         })
         // fail closed: unknown billing state counts as locked
         const locked = Boolean(blRes.error) || isQuotationBillingLocked(blRes.data || [])
+        if (itRes.error || planRes.error) setError('โหลดรายการหรือแผนงวดไม่สำเร็จ: ' + loadErrorOf(itRes, planRes))
         if (blRes.error) setError('ตรวจสอบใบวางบิลไม่สำเร็จ จึงล็อกราคาและแผนงวดไว้ก่อน: ' + (blRes.error.message || ''))
         setPlanLocked(locked)
+        setBilledSeqs(billedInstallmentSeqs(blRes.data || []))
         setLockedSnapshot(locked ? q : null)
         setCaptureBaseline(locked)
         const loadedType = resolveQuotationType(q)
@@ -409,6 +461,7 @@ export default function QuotationForm() {
         setSalesPerson(q.sales_person || '')
         setCurrency(q.currency || 'THB')
         setCustomerName(q.customer_name || '')
+        setLinkedCustomer(q.customer_id ? { id: q.customer_id, name: q.customer_name } : null)
         setCustomerAddress(q.customer_address || '')
         setCustomerPostalCode(q.customer_postal_code || '')
         setCustomerTaxId(q.customer_tax_id || '')
@@ -430,7 +483,7 @@ export default function QuotationForm() {
                   ? 'per_item'
                   : 'whole_bill'
         )
-        setHeaderDiscountType(q.header_discount_type || 'amount')
+        setHeaderDiscountType(loadedDiscountType(q.header_discount_type, q.header_discount_value ?? q.discount_amount))
         setHeaderDiscountValue(
           String(
             q.header_discount_value != null
@@ -442,11 +495,13 @@ export default function QuotationForm() {
         setInternalNotes(q.internal_notes || '')
         setSignatureUrl(q.signature_url || '')
         setAttachmentUrl(q.attachment_url || '')
+        savedFilesRef.current = { signature: q.signature_url, attachment: q.attachment_url }
+        loadedUpdatedAtRef.current = q.updated_at || null
         setIssuedBy(q.issued_by || '')
         setIssuedByName(q.issued_by_name || '')
         setIssuedAt(q.issued_at || '')
         setTaxType(inferQuotationTaxType(q))
-        setWhtRate(String(q.wht_rate || '0'))
+        setWhtRate(whtRateToInput(q.wht_rate))
 
         if (itRes.data && itRes.data.length > 0) {
           const mkPct = Math.max(0, Number(q.markup_percent) || 0)
@@ -469,6 +524,9 @@ export default function QuotationForm() {
                 base_cost: String(round2(inferredCost)),
                 unit_price: String(i.unit_price),
                 discount_percent: loadedType === QUOTATION_TYPES.PRODUCT ? String(i.discount_percent || 0) : '0',
+                category: i.category || '',
+                print_hidden: Boolean(i.print_hidden),
+                ...(i.base_cost != null ? inferLineProfit(i.base_cost, i.unit_price, mkPct) : {}),
               }
             })
           )
@@ -477,16 +535,46 @@ export default function QuotationForm() {
     }
   }, [id])
 
-  // เมื่อเลือกลูกค้าจากรายชื่อเดิม
+  // ใบเดิมผูกลูกค้าด้วย id: ลูกค้าถูกเปลี่ยนชื่อในทะเบียนแล้วก็ยังเป็นรายเดิม ไม่ใช่ลูกค้าใหม่
+  const registryCustomer =
+    findCustomerByName(customers, customerName) ||
+    (linkedCustomer && normalizeName(linkedCustomer.name) === normalizeName(customerName)
+      ? findCustomerById(customers, linkedCustomer.id)
+      : null)
+  const isNewCustomer = Boolean(customerName.trim()) && !registryCustomer
+  const newCustomerErrors = isNewCustomer
+    ? requiredCustomerErrors({
+        address: customerAddress,
+        postalCode: customerPostalCode,
+        taxId: customerTaxId,
+        juristic: isJuristicName(customerName),
+      })
+    : {}
+  const customerErrors = showCustomerErrors ? newCustomerErrors : {}
+  const customerOutdated = []
+  if (registryCustomer && linkedCustomer) {
+    const latest = customerFormFields(registryCustomer)
+    for (const [label, next, current] of [
+      ['ชื่อ', registryCustomer.customer_name, customerName],
+      ['เลขภาษี', latest.taxId, customerTaxId],
+      ['ที่อยู่', latest.address, customerAddress],
+      ['รหัสไปรษณีย์', latest.postalCode, customerPostalCode],
+    ]) {
+      if (next.trim() && next.trim() !== current.trim()) customerOutdated.push(label)
+    }
+  }
+  const applyLatestCustomer = () => {
+    setCustomerName(registryCustomer.customer_name)
+    setLinkedCustomer({ id: registryCustomer.id, name: registryCustomer.customer_name })
+    fillCustomer(registryCustomer)
+  }
+
+  // ชื่อที่มีในทะเบียน: เติมข้อมูลให้ครบ / เปลี่ยนจากรายเดิมเป็นชื่อใหม่: ล้างข้อมูลรายเดิมออก
+  // (ลูกค้าใหม่ที่กำลังพิมพ์ต่อ ไม่ล้างช่องที่ผู้ใช้กรอกเองแล้ว)
   const handleSelectCustomer = (cName) => {
     setCustomerName(cName)
-    const found = customers.find((c) => (c.customer_name || '').toLowerCase() === (cName || '').trim().toLowerCase())
-    if (found) {
-      if (found.address) setCustomerAddress(found.address)
-      if (found.postal_code) setCustomerPostalCode(found.postal_code)
-      if (found.tax_id) setCustomerTaxId(found.tax_id)
-      if (found.branch_no) setCustomerBranch(found.branch_type === 'head_office' ? 'สำนักงานใหญ่' : `สาขาที่ ${found.branch_no}`)
-    }
+    const found = findCustomerByName(customers, cName)
+    if (found || registryCustomer) fillCustomer(found)
   }
 
   // ตัวเลือกสำหรับ SearchableSelect ของลูกค้า
@@ -496,6 +584,7 @@ export default function QuotationForm() {
     subLabel: [c.customer_code, c.branch_no ? `สาขา ${c.branch_no}` : '', c.phone].filter(Boolean).join(' • '),
     badge: c.tax_id ? `Tax: ${c.tax_id}` : '',
     keywords: `${c.customer_code || ''} ${c.tax_id || ''} ${c.address || ''} ${c.phone || ''}`,
+    danger: c.is_active === false ? 'ระงับใช้งาน' : '',
   }))
 
   // เมื่อเลือกโครงการ ให้ดึงชื่อลูกค้าถ้าโครงการมีระบุ
@@ -503,7 +592,7 @@ export default function QuotationForm() {
     setProjectId(pId)
     const found = projects.find((p) => p.id === pId)
     if (found && found.client_name && !customerName) {
-      setCustomerName(found.client_name)
+      handleSelectCustomer(found.client_name)
     }
   }
 
@@ -532,7 +621,7 @@ export default function QuotationForm() {
           item_code: selectedInv.item_code || '',
           item_name: selectedInv.item_name || '',
           unit: selectedInv.unit || it.unit || 'ชิ้น',
-          base_cost: String(round2(selectedInv.avg_unit_cost || 0)),
+          base_cost: String(round2(lastPriceOf(selectedInv))),
         }
       })
     )
@@ -560,11 +649,11 @@ export default function QuotationForm() {
         updated.item_code = found?.item_code || ''
         if (found) {
           if (!updated.unit && found.unit) updated.unit = found.unit
-          if (!Number(updated.base_cost) && found.avg_unit_cost) {
-            updated.base_cost = String(round2(found.avg_unit_cost))
+          if (!Number(updated.base_cost) && lastPriceOf(found) > 0) {
+            updated.base_cost = String(round2(lastPriceOf(found)))
           }
-          if (!Number(updated.unit_price) && found.avg_unit_cost) {
-            updated.unit_price = String(round2(found.avg_unit_cost))
+          if (!Number(updated.unit_price) && lastPriceOf(found) > 0) {
+            updated.unit_price = String(round2(lastPriceOf(found)))
           }
         }
       }
@@ -573,9 +662,88 @@ export default function QuotationForm() {
     setItems(next)
   }
 
+  // กำไรเฉพาะแถว: แถวที่ยังไม่แก้ใช้กำไรเริ่มต้นของทั้งใบ
+  const lineProfit = (it) =>
+    it.profit_type
+      ? { type: it.profit_type, value: it.profit_value }
+      : { type: 'percent', value: markupPercent }
+  const setLineProfit = (index, type, value) =>
+    setItems((prev) =>
+      prev.map((it, i) =>
+        i === index
+          ? { ...it, profit_type: type, profit_value: value === '' || Number(value) >= 0 ? value : '0' }
+          : it
+      )
+    )
+  // สลับหน่วยแล้วแปลงค่าให้ ราคาขายจึงไม่กระโดด
+  const switchLineProfitType = (index, type) => {
+    const it = items[index]
+    const current = lineProfit(it)
+    if (current.type === type) return
+    const cost = Number(it.base_cost) || 0
+    const value = Number(current.value) || 0
+    const converted = type === 'amount' ? (cost * value) / 100 : cost > 0 ? (value / cost) * 100 : 0
+    setLineProfit(index, type, String(round2(converted)))
+  }
+  const ownProfitCount = items.filter((it) => it.profit_type).length
+  const clearLineProfits = () =>
+    setItems((prev) => prev.map(({ profit_type: _t, profit_value: _v, ...it }) => it))
+
   // คำนวณยอดเงินด้วย Unified Pricing Pipeline ชุดเดียวกับ BOQ
   const isProductMode = quotationType === QUOTATION_TYPES.PRODUCT
   const effectiveDiscountMode = isProductMode ? discountMode : 'none'
+  const showLineDiscount = effectiveDiscountMode === 'per_item'
+  const isCustomMarkup = customMarkup || !PROFIT_PRESETS.some((p) => Number(p) === Number(markupPercent || 0))
+  const unitLabel = currency === 'THB' ? 'บาท' : currency
+  const rowGrid = !isProductMode
+    ? 'xl:grid-cols-[2rem_minmax(0,1fr)_6rem_5rem_8rem_8rem_6rem]'
+    : showLineDiscount
+      ? 'xl:grid-cols-[2rem_minmax(0,1fr)_4.5rem_4.5rem_6.5rem_8.5rem_6.5rem_4.5rem_7rem_4.25rem]'
+      : 'xl:grid-cols-[2rem_minmax(0,1fr)_4.5rem_4.5rem_6.5rem_8.5rem_6.5rem_7rem_4.25rem]'
+  // หมวดจาก BOQ (เฉพาะใบรับงาน) ใบขายสินค้าเป็นกลุ่มเดียวไม่มีหัว
+  const itemGroups = isProductMode
+    ? [{ category: null, rows: items.map((item, idx) => ({ item, idx })) }]
+    : groupLinesByCategory(items)
+  const hasCategories = itemGroups.some((g) => g.category)
+
+  const toggleCategoryHidden = (rows) => {
+    const hide = !rows.every((r) => r.item.print_hidden)
+    const targets = new Set(rows.map((r) => r.idx))
+    setItems((prev) => prev.map((it, i) => (targets.has(i) ? { ...it, print_hidden: hide } : it)))
+  }
+
+  const addItemToCategory = (category, rows) => {
+    const after = rows[rows.length - 1].idx + 1
+    setItems((prev) => [...prev.slice(0, after), { ...EMPTY_ITEM, category: category || '' }, ...prev.slice(after)])
+  }
+
+  // หัวคอลัมน์มาตรฐานสำหรับหน้าจอคอมพิวเตอร์
+  const columnHeader = (
+    <div className={`hidden xl:grid gap-2 erp-thead px-3 py-2 ${rowGrid}`}>
+      <span className="text-center">#</span>
+      <span>{isProductMode ? 'สินค้าจาก Store *' : 'ชื่อสินค้า / รายการงาน *'}</span>
+      <span className="text-right">จำนวน</span>
+      <span className="text-center">หน่วย</span>
+      {isProductMode && <span className="text-right">ต้นทุน/หน่วย</span>}
+      {isProductMode && <span>กำไร/หน่วย</span>}
+      <span className="text-right">{isProductMode ? 'ราคาขาย/หน่วย' : 'ราคา/หน่วย'}</span>
+      {showLineDiscount && <span className="text-right">ลด %</span>}
+      <span className="text-right">รวม ({currency})</span>
+      <span />
+    </div>
+  )
+
+  const catalogOptions = useMemo(
+    () =>
+      catalog.map((c) => ({
+        value: c.id,
+        label: c.item_name,
+        badge: c.item_code,
+        subLabel: `คงเหลือ ${formatIntQty(c.qty_on_hand || 0)} ${c.unit || ''}`,
+        active: c.is_active !== false,
+      })),
+    [catalog]
+  )
 
   const pricing = useMemo(
     () =>
@@ -588,7 +756,7 @@ export default function QuotationForm() {
         headerDiscountValue,
         taxType,
         vatRate: 7,
-        whtRate,
+        whtRate: whtParsed.rate,
       }),
     [
       items,
@@ -598,7 +766,7 @@ export default function QuotationForm() {
       headerDiscountType,
       headerDiscountValue,
       taxType,
-      whtRate,
+      whtParsed.rate,
     ]
   )
 
@@ -623,18 +791,8 @@ export default function QuotationForm() {
     if (!file) return
     try {
       setBusy(true)
-      let url = null
-      try {
-        url = await uploadQuotationFile(file)
-      } catch (uploadErr) {
-        console.warn('API upload failed, fallback to DataURL:', uploadErr)
-        url = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
-      }
+      const url = await uploadQuotationFile(file)
+      discardUnusedFile('quotations', type === 'signature' ? signatureUrl : attachmentUrl, url)
       if (type === 'signature') {
         setSignatureUrl(url)
       } else {
@@ -642,22 +800,34 @@ export default function QuotationForm() {
         setAttachmentName(file.name)
       }
     } catch (err) {
-      setError('อัปโหลดไฟล์ไม่สำเร็จ: ' + (err.message || ''))
+      toast(err.message, 'error')
     } finally {
       setBusy(false)
+      e.target.value = '' // the same file can be picked again after an error
     }
   }
 
   // บันทึกใบเสนอราคา
   async function save() {
     setError('')
+    if (sourceError) {
+      setError('บันทึกไม่ได้: โหลดใบเสนอราคาเดิมไม่ครบ ถ้าบันทึกรายการเดิมจะหาย กรุณาโหลดหน้านี้ใหม่ (' + sourceError + ')')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     const newErrors = {}
+    if (!whtParsed.ok) newErrors.whtRate = whtParsed.error
 
     if (!quotationNo.trim()) {
       newErrors.quotationNo = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุเลขที่เอกสาร)'
     }
     if (!customerName.trim()) {
       newErrors.customerName = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (กรุณาระบุชื่อลูกค้า/บริษัท)'
+    }
+    // ลูกค้าใหม่ต้องมีข้อมูลพอสำหรับออกใบกำกับภาษีก่อนเข้าทะเบียน
+    if (isNewCustomer) {
+      setShowCustomerErrors(true)
+      if (Object.keys(newCustomerErrors).length > 0) newErrors.newCustomer = 'ข้อมูลลูกค้าใหม่ไม่ครบ'
     }
     if (!issueDate) {
       newErrors.issueDate = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุวันที่ออกเอกสาร)'
@@ -697,7 +867,7 @@ export default function QuotationForm() {
       return
     }
 
-    if (!planLocked) {
+    {
       const planCheck = validateInstallmentPlan({
         plan: paymentPlan.plan,
         rows: paymentPlan.rows,
@@ -717,13 +887,27 @@ export default function QuotationForm() {
 
     const isUUID = (val) => typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
 
-    const matchedCust = customers.find(
-      (c) => (c.customer_name || '').toLowerCase() === customerName.trim().toLowerCase()
-    )
-    // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่
-    const resolvedCustomerId = matchedCust
-      ? await ensureLegacyCustomerId(matchedCust).catch(() => null)
-      : (await ensureCustomerByName(customerName).catch(() => null))?.id || null
+    const matchedCust = registryCustomer
+    // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่ (รายเก่าที่ยังไม่อยู่ในสมุดรายชื่อก็เพิ่มให้ครบ)
+    let resolvedCustomerId = null
+    if (matchedCust?.contactId) {
+      resolvedCustomerId = await ensureLegacyCustomerId(matchedCust).catch((err) => {
+        toast(`บันทึกใบเสนอราคาได้ แต่ยังไม่ผูกกับทะเบียนลูกค้า: ${err.message}`, 'error')
+        return null
+      })
+    } else {
+      const created = await ensureCustomerByName(customerName, {
+        address: customerAddress,
+        tax_id: customerTaxId,
+        postal_code: customerPostalCode,
+        branch: customerBranch,
+      }).catch(() => null)
+      // ใบเสนอราคายังบันทึกต่อได้ แม้ลงสมุดรายชื่อไม่สำเร็จ
+      if (!created?.contactId) toast('ไม่สามารถบันทึกลูกค้าใหม่ลงสมุดรายชื่อได้', 'error')
+      if (created?.is_active === false) toast(`"${created.customer_name}" มีในทะเบียนแล้วแต่ถูกระงับอยู่ เปิดใช้งานได้ที่ทะเบียนลูกค้าและผู้ขาย`, 'info')
+      if (created?.matchedByTax) toast(`เลขผู้เสียภาษีนี้เป็นของ "${created.customer_name}" ในทะเบียน จึงผูกกับรายเดิม ไม่ได้เพิ่มลูกค้าใหม่`, 'info')
+      resolvedCustomerId = created?.id || null
+    }
 
     const savePricing = calculateDocumentPricing({
       items: validItems,
@@ -734,7 +918,7 @@ export default function QuotationForm() {
       headerDiscountValue,
       taxType,
       vatRate: 7,
-      whtRate,
+      whtRate: whtParsed.rate,
     })
 
     const targetStatus = id ? existingStatus : 'draft'
@@ -788,7 +972,7 @@ export default function QuotationForm() {
       tax_type: taxType,
       vat_rate: taxType === 'vat_exempt' ? 0 : 7,
       vat_amount: savePricing.vatAmount,
-      wht_rate: Number(whtRate) || 0,
+      wht_rate: whtParsed.rate,
       wht_amount: savePricing.whtAmount,
       grand_total: savePricing.grandTotal,
       total_amount: savePricing.grandTotal, // รองรับ schema ทั้งสองเวอร์ชัน
@@ -800,8 +984,6 @@ export default function QuotationForm() {
       issued_by: resolvedIssuerId,
       issued_by_name: resolvedIssuerName,
       issued_at: resolvedIssuedAt,
-      status: targetStatus,
-      updated_at: new Date().toISOString(),
     }
 
     if (isUUID(profile?.id)) {
@@ -821,50 +1003,49 @@ export default function QuotationForm() {
 
     try {
       const currentId = isUUID(id) ? id : null
-      const savedHeader = await saveQuotationWithFallback(supabase, payload, currentId)
-      const savedId = savedHeader?.id || currentId || id || quotationNo.trim()
-      if (savedHeader?.quotation_no) {
+      // รายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`); null = ล็อกแล้ว ไม่แตะรายการ
+      const itemRows = planLocked ? null : validItems.map((it, idx) => {
+        const lineCalc = savePricing.lineRows[idx]
+        const qty = isProductMode
+          ? Math.max(1, parseInt(it.quantity, 10) || 1)
+          : Number(it.quantity) > 0
+            ? Number(it.quantity)
+            : 1
+        return {
+          id: isUUID(it.id) ? it.id : null,
+          item_id: isUUID(it.item_id) ? it.item_id : null,
+          item_code: it.item_code || null,
+          item_name: it.item_name.trim(),
+          description: it.description?.trim() || null,
+          quantity: qty,
+          unit: it.unit?.trim() || 'ชิ้น',
+          base_cost: lineCalc?.baseUnitCost ?? round2(it.base_cost || 0),
+          unit_price: lineCalc?.unitSellingPrice ?? round2(it.unit_price || 0),
+          discount_percent: lineCalc?.itemDiscountPercent ?? 0,
+          total_amount: lineCalc?.lineTotal ?? 0,
+          category: isProductMode ? null : categoryName(it.category) || null,
+          sort_order: idx,
+          print_hidden: !isProductMode && Boolean(it.print_hidden),
+        }
+      })
+
+      const savedHeader = await saveQuotation(supabase, { id: currentId, header: payload, items: itemRows, expectedUpdatedAt: loadedUpdatedAtRef.current, expectedStatus: targetStatus })
+      const savedId = savedHeader.id
+      if (savedHeader.warning) toast(savedHeader.warning, 'error')
+      loadedUpdatedAtRef.current = savedHeader.updated_at
+      discardUnusedFile('quotations', savedFilesRef.current.signature, signatureUrl)
+      discardUnusedFile('quotations', savedFilesRef.current.attachment, attachmentUrl)
+      if (savedHeader.quotation_no) {
         setQuotationNo(savedHeader.quotation_no)
       }
 
       if (!id && quotationType === QUOTATION_TYPES.PROJECT && isUUID(boqId)) {
-        await supabase.from('boqs').update({ status: 'converted_to_quotation' }).eq('id', boqId)
+        const boqWarning = await setBoqStatus(supabase, boqId, 'converted_to_quotation')
+        if (boqWarning) toast(boqWarning, 'error')
       }
 
-      // บันทึกรายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`)
-      if (savedId && isUUID(savedId) && !planLocked) {
-        try {
-          await supabase.from('quotation_items').delete().eq('quotation_id', savedId).throwOnError()
-          const itemRows = validItems.map((it, idx) => {
-            const lineCalc = savePricing.lineRows[idx]
-            const qty = isProductMode
-              ? Math.max(1, parseInt(it.quantity, 10) || 1)
-              : Number(it.quantity) > 0
-                ? Number(it.quantity)
-                : 1
-            return {
-              quotation_id: savedId,
-              item_id: isUUID(it.item_id) ? it.item_id : null,
-              item_code: it.item_code || null,
-              item_name: it.item_name.trim(),
-              description: it.description?.trim() || null,
-              quantity: qty,
-              unit: it.unit?.trim() || 'ชิ้น',
-              base_cost: lineCalc?.baseUnitCost ?? round2(it.base_cost || 0),
-              unit_price: lineCalc?.unitSellingPrice ?? round2(it.unit_price || 0),
-              discount_percent: lineCalc?.itemDiscountPercent ?? 0,
-              total_amount: lineCalc?.lineTotal ?? 0,
-            }
-          })
-          const { error: itErr } = await saveQuotationItemsWithFallback(supabase, itemRows)
-          if (itErr) throw itErr
-        } catch (itEx) {
-          console.error('Items insert exception:', itEx)
-          throw itEx
-        }
-      }
-
-      if (!planLocked && isUUID(savedId)) {
+      // locked QT: plan save still runs; the API keeps billed rows and only rewrites unbilled ones
+      if (isUUID(savedId) && (!planLocked || paymentPlan.plan === 'installments')) {
         try {
           await saveInstallmentPlan(savedId, {
             plan: paymentPlan.plan,
@@ -874,6 +1055,9 @@ export default function QuotationForm() {
         } catch (planErr) {
           // QT already saved: send user to its edit page (avoids duplicate create on re-save)
           toast('บันทึกใบเสนอราคาแล้ว แต่บันทึกแผนงวดไม่สำเร็จ: ' + (planErr.message || ''))
+          // the plan save may have touched the row; the page stays mounted, so read the version again
+          const { data: fresh } = await supabase.from('quotations').select('updated_at').eq('id', savedId).maybeSingle()
+          loadedUpdatedAtRef.current = fresh?.updated_at || null
           navigate(`/quotations/${savedId}/edit`)
           return
         }
@@ -890,196 +1074,76 @@ export default function QuotationForm() {
   }
 
   return (
-    <div className="w-full space-y-6 pb-16">
-      {/* 0. Header Card (Modern ERP Clean Design) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-slate-100 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div
-              className={`flex h-11 w-11 items-center justify-center rounded-xl border shrink-0 ${isProductMode
-                  ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400'
-                  : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400'
-                }`}
-            >
-              {isProductMode ? <Package className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  จัดการใบเสนอราคา
-                </span>
-                <span
-                  className={`text-xs font-medium px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1 ${isProductMode
-                      ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
-                      : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                    }`}
-                >
-                  {isProductMode ? <Package className="h-3 w-3" /> : <Briefcase className="h-3 w-3" />}
-                  <span>{isProductMode ? 'งานขายสินค้า (Store · QT-S)' : 'งานโครงการ (BOQ · QT-P)'}</span>
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white mt-1">
-                {id
-                  ? `แก้ไขใบเสนอราคา ${quotationNo}`
-                  : isProductMode
-                    ? 'สร้างใบเสนอราคา: งานขายสินค้าจากสโตร์ (QT-S)'
-                    : 'สร้างใบเสนอราคา: งานโครงการ (QT-P)'}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                {isProductMode
-                  ? 'โหมดขายสินค้าตรงจากสโตร์: คิดราคาขายจากต้นทุนสินค้า + มาร์กอัปกำไรมาตรฐาน % และกำหนดส่วนลดทั้งใบหรือต่อรายการ'
-                  : 'โหมดงานโครงการ: อ้างอิงราคาเสนอขายสุทธิตามเอกสารประมาณราคา (BOQ) ผูกกับโครงการวิศวกรรม'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to="/quotations"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-2xs"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>กลับหน้ารายการ</span>
-            </Link>
-          </div>
-        </div>
-      </div>
+    <div className="w-full space-y-3 pb-16">
+      <PageHeader
+        icon={isProductMode ? Package : Briefcase}
+        title={id ? `แก้ไขใบเสนอราคา ${quotationNo}` : 'สร้างใบเสนอราคา'}
+        subtitle={isProductMode ? 'งานขายสินค้า (QT-S): ราคาขาย = ต้นทุน + กำไร' : 'งานโครงการ (QT-P): ใช้ราคาเสนอขายสุทธิจาก BOQ'}
+        actions={
+          <Button variant="secondary" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/quotations')}>
+            กลับหน้ารายการ
+          </Button>
+        }
+      />
 
       {/* แจ้งเตือนเมื่อคัดลอกมาจากเอกสารเดิม */}
       {duplicatedFromNo && (
-        <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/90 dark:bg-sky-950/40 p-4 text-xs text-sky-900 dark:text-sky-300 flex items-center justify-between shadow-xs">
+        <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/90 dark:bg-sky-950/40 p-3 text-sm text-sky-900 dark:text-sky-300 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2.5">
             <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
             <span>กำลังสร้างใบเสนอราคาใหม่โดยคัดลอกข้อมูลจาก: <strong className="font-mono text-sky-800 dark:text-sky-200">{duplicatedFromNo}</strong></span>
           </div>
-          <span className="text-[11px] text-sky-800 dark:text-sky-300 font-bold bg-sky-200/70 dark:bg-sky-900/60 px-3 py-0.5 rounded-md border border-sky-300 dark:border-sky-700">
+          <span className="text-xs text-sky-800 dark:text-sky-300 font-bold">
             สำเนาฉบับร่างใหม่
           </span>
         </div>
       )}
 
+      <LoadError error={lookupError} />
+
       {/* กล่องแสดง Error */}
       {error && (
-        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 p-4 text-xs text-rose-800 dark:text-rose-300 flex items-center gap-2.5 shadow-xs">
+        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 p-3 text-sm text-rose-800 dark:text-rose-300 flex items-center gap-2.5 shadow-xs">
           <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* การ์ดที่ 1: ส่วนหัวเอกสาร ประเภท และข้อมูลโครงการ */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <FileText className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-            <span>1. ข้อมูลหัวเอกสาร ประเภท และโครงการ (Header &amp; Type)</span>
-          </h2>
-          <span className="text-xs text-slate-400 font-mono">
-            {isProductMode ? 'Mode: Sales (QT-S)' : 'Mode: Project (QT-P)'}
-          </span>
-        </div>
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">1. ข้อมูลเอกสาร</h2>
 
-        {/* แถบเลือกหรือแสดงประเภทเอกสาร (Type Indicator & Switcher) */}
-        {!id ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {/* ตัวเลือกที่ 1: งานขายสินค้า (จาก Store) */}
-            <button
-              type="button"
-              onClick={() => handleSwitchQuotationType(QUOTATION_TYPES.PRODUCT)}
-              className={`text-left p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${isProductMode
-                  ? 'border-sky-600 bg-sky-50/70 dark:bg-sky-950/40 text-slate-900 dark:text-slate-100 shadow-sm ring-1 ring-sky-500/30'
-                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
-                }`}
-            >
-              <div
-                className={`p-2.5 rounded-xl shrink-0 ${isProductMode ? 'bg-sky-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
-                  }`}
-              >
-                <Package className="h-5 w-5" />
-              </div>
-              <div className="space-y-1 flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>งานขายสินค้า (จาก Store)</span>
-                    {isProductMode && <Check className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />}
-                  </span>
-                  <span className="text-[11px] font-mono font-semibold text-sky-800 dark:text-sky-300 shrink-0">
-                    QT-S-...
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  เลือกสินค้าจากคลังสโตร์ คำนวณราคา = ต้นทุน + กำไรมาร์กอัป % และให้ส่วนลดได้อิสระ
-                </p>
-              </div>
-            </button>
-
-            {/* ตัวเลือกที่ 2: งานโครงการ (จาก BOQ) */}
-            <button
-              type="button"
-              onClick={() => handleSwitchQuotationType(QUOTATION_TYPES.PROJECT)}
-              className={`text-left p-4 rounded-lg border-2 transition cursor-pointer flex items-start gap-3.5 ${!isProductMode
-                  ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 text-slate-900 dark:text-slate-100 shadow-sm ring-1 ring-amber-500/30'
-                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
-                }`}
-            >
-              <div
-                className={`p-2.5 rounded-xl shrink-0 ${!isProductMode ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
-                  }`}
-              >
-                <Briefcase className="h-5 w-5" />
-              </div>
-              <div className="space-y-1 flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>งานโครงการ (จาก BOQ)</span>
-                    {!isProductMode && <Check className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />}
-                  </span>
-                  <span className="text-[11px] font-mono font-semibold text-amber-800 dark:text-amber-300 shrink-0">
-                    QT-P-...
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  สร้างจากเอกสารประมาณราคา (BOQ) ดึงราคาเสนอขายสุทธิอัตโนมัติ ผูกกับโครงการก่อสร้าง/วิศวกรรม
-                </p>
-              </div>
-            </button>
-          </div>
-        ) : (
-          <div
-            className={`flex items-center gap-3 p-3.5 rounded-xl border ${isProductMode
-                ? 'bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-900/60 text-sky-900 dark:text-sky-300'
-                : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60 text-amber-950 dark:text-amber-300'
-              }`}
-          >
-            <div
-              className={`p-2 rounded-lg ${isProductMode ? 'bg-sky-600 text-white' : 'bg-amber-500 text-slate-950'
-                }`}
-            >
-              {isProductMode ? <Package className="h-4 w-4" /> : <Briefcase className="h-4 w-4" />}
-            </div>
-            <div className="text-xs">
-              <div className="font-bold">
-                {isProductMode
-                  ? 'เอกสารนี้เป็นประเภท: งานขายสินค้าจาก Store (QT-S)'
-                  : 'เอกสารนี้เป็นประเภท: งานโครงการ (QT-P)'}
-              </div>
-              <div className="text-[11px] opacity-80 mt-0.5">
-                {isProductMode
-                  ? 'โหมดขายสินค้าตรงจากสโตร์ - มีการคิดกำไรมาร์กอัปและส่วนลดสินค้า (ไม่สามารถเปลี่ยนประเภทเอกสารหลังสร้างแล้ว)'
-                  : 'โหมดงานโครงการ - อ้างอิงราคาขายสุทธิตามเอกสารประมาณราคา BOQ (ไม่สามารถเปลี่ยนประเภทเอกสารหลังสร้างแล้ว)'}
-              </div>
-            </div>
+        {/* เลือกประเภทเอกสาร (เปลี่ยนไม่ได้หลังสร้างแล้ว) */}
+        {!id && (
+          <div role="radiogroup" aria-label="ประเภทใบเสนอราคา" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-700 dark:text-slate-200">
+            <span className="font-semibold">ประเภท</span>
+            {[
+              [QUOTATION_TYPES.PRODUCT, 'งานขายสินค้า (Store · QT-S)'],
+              [QUOTATION_TYPES.PROJECT, 'งานโครงการ (BOQ · QT-P)'],
+            ].map(([type, label]) => (
+              <label key={type} className={RADIO_LABEL}>
+                <input
+                  type="radio"
+                  name="quotation-type"
+                  className={RADIO}
+                  checked={quotationType === type}
+                  onChange={() => handleSwitchQuotationType(type)}
+                />
+                {label}
+              </label>
+            ))}
           </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               เลขที่เอกสาร (Auto) *
             </label>
             <input
               className={fieldErrorClass(
                 errors.quotationNo,
-                'input text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800/80 text-sky-700 dark:text-sky-400 border-slate-200 dark:border-slate-700'
+                'input text-sm font-mono font-bold bg-slate-50 dark:bg-slate-800/80 text-sky-700 dark:text-sky-400 border-slate-200 dark:border-slate-700'
               )}
               value={quotationNo}
               onChange={(e) => {
@@ -1092,12 +1156,12 @@ export default function QuotationForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               วันที่ออกเอกสาร *
             </label>
             <input
               type="date"
-              className={fieldErrorClass(errors.issueDate, 'input text-xs')}
+              className={fieldErrorClass(errors.issueDate, 'input text-sm')}
               value={issueDate}
               onChange={(e) => {
                 setIssueDate(e.target.value)
@@ -1108,29 +1172,29 @@ export default function QuotationForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               กำหนดยืนราคา (วัน) *
             </label>
             <div className="flex items-center gap-2">
               <input
                 type="number"
                 min="1"
-                className="input text-xs w-24 text-center font-bold font-mono"
+                className="input text-sm w-24 text-center font-bold font-mono"
                 value={validityDays}
                 onChange={(e) => setValidityDays(e.target.value)}
               />
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-sm text-slate-500 dark:text-slate-400">
                 วัน (หมดอายุ: <b className="text-slate-700 dark:text-slate-300">{expiryDate || '-'}</b>)
               </span>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               พนักงานขาย / ผู้เสนอ *
             </label>
             <input
-              className="input text-xs"
+              className="input text-sm"
               value={salesPerson}
               onChange={(e) => setSalesPerson(e.target.value)}
               placeholder="ชื่อผู้รับผิดชอบ"
@@ -1138,11 +1202,11 @@ export default function QuotationForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               สกุลเงิน (Currency)
             </label>
-            <select
-              className="input text-xs"
+            <Select
+              className="input text-sm"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
             >
@@ -1151,11 +1215,11 @@ export default function QuotationForm() {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               เชื่อมโยงโปรเจกต์ (โครงการ)
             </label>
             <SearchableProjectSelect
@@ -1167,11 +1231,11 @@ export default function QuotationForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               เลขที่อ้างอิง (Ref No.)
             </label>
             <input
-              className="input text-xs"
+              className="input text-sm"
               placeholder="เช่น REF-6901 / เลขที่สั่งจ้าง"
               value={refNo}
               onChange={(e) => setRefNo(e.target.value)}
@@ -1180,7 +1244,7 @@ export default function QuotationForm() {
 
           {!id && !isProductMode && boqsList.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 ดึงรายการขายสุทธิจาก BOQ *
               </label>
               <SearchableSelect
@@ -1200,18 +1264,12 @@ export default function QuotationForm() {
       </div>
 
       {/* การ์ดที่ 2: ข้อมูลลูกค้าและสถานที่ส่งมอบ */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <span>2. ข้อมูลลูกค้าและสถานที่ส่งมอบ (Customer & Delivery Info)</span>
-          </h2>
-          <span className="text-xs text-slate-400 font-mono">Client Profile</span>
-        </div>
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">2. ข้อมูลลูกค้าและสถานที่ส่งมอบ</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               ชื่อลูกค้า / บริษัทลูกค้า *
             </label>
             <SearchableSelect
@@ -1222,7 +1280,7 @@ export default function QuotationForm() {
                 if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
               }}
               onCustomChange={(val) => {
-                setCustomerName(val)
+                handleSelectCustomer(val)
                 if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
               }}
               allowCustom={true}
@@ -1231,69 +1289,81 @@ export default function QuotationForm() {
               error={errors.customerName}
             />
             <FieldError error={errors.customerName} />
+            {isNewCustomer && customers.length > 0 && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">ลูกค้าใหม่: กรอกช่องที่มี * ให้ครบ ระบบเพิ่มเข้าทะเบียนให้เมื่อบันทึก</p>
+            )}
+            {customerOutdated.length > 0 && (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                {customerOutdated.includes('ชื่อ') && <>ในทะเบียนชื่อ &quot;{registryCustomer.customer_name}&quot; · </>}
+                ข้อมูลต่างจากทะเบียน: {customerOutdated.join(', ')}{' '}
+                <button type="button" onClick={applyLatestCustomer} className="font-semibold underline cursor-pointer">
+                  ใช้ข้อมูลล่าสุด
+                </button>
+                {existingStatus !== 'draft' && ' (ใบนี้ออกแล้ว ถ้าปรับควรส่งฉบับใหม่ให้ลูกค้า)'}
+              </p>
+            )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              เลขประจำตัวผู้เสียภาษี
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              เลขประจำตัวผู้เสียภาษี{isNewCustomer && isJuristicName(customerName) && ' *'}
             </label>
             <input
-              className="input text-xs font-mono"
-              placeholder="เลข 13 หลัก"
-              maxLength={13}
+              className={fieldErrorClass(customerErrors.taxId, 'input text-sm font-mono')}
+              inputMode="numeric"
               value={customerTaxId}
-              onChange={(e) => setCustomerTaxId(e.target.value)}
+              onChange={(e) => setCustomerTaxId(normalizeTaxIdInput(e.target.value))}
             />
+            <FieldError error={customerErrors.taxId} />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              ที่อยู่สำหรับออกเอกสาร
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              ที่อยู่สำหรับออกเอกสาร{isNewCustomer && ' *'}
             </label>
             <input
-              className="input text-xs"
-              placeholder="เลขที่ อาคาร ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด"
+              className={fieldErrorClass(customerErrors.address, 'input text-sm')}
               value={customerAddress}
               onChange={(e) => setCustomerAddress(e.target.value)}
             />
+            <FieldError error={customerErrors.address} />
             {id && planLocked && (
-              <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                 มีใบวางบิลแล้ว: ที่อยู่ที่แก้ตรงนี้ไม่กระทบใบวางบิล/ใบกำกับภาษีที่ออกไปแล้ว (เอกสารเหล่านั้นเก็บที่อยู่ ณ วันที่ออก)
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              รหัสไปรษณีย์
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              รหัสไปรษณีย์{isNewCustomer && ' *'}
             </label>
             <input
-              className="input text-xs w-full font-mono"
-              placeholder="เช่น 10330"
-              maxLength={5}
+              className={fieldErrorClass(customerErrors.postalCode, 'input text-sm w-full font-mono')}
+              inputMode="numeric"
               value={customerPostalCode}
-              onChange={(e) => setCustomerPostalCode(e.target.value)}
+              onChange={(e) => setCustomerPostalCode(digitsInput(e.target.value, 5))}
             />
+            <FieldError error={customerErrors.postalCode} />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               สำนักงาน / สาขา
             </label>
             <input
-              className="input text-xs"
-              placeholder="สำนักงานใหญ่ หรือ สาขาที่ 00001"
+              className="input text-sm"
               value={customerBranch}
               onChange={(e) => setCustomerBranch(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               เลือกคลังสินค้าส่งมอบ (Warehouse)
             </label>
-            <select
-              className="input text-xs"
+            <Select
+              className="input text-sm"
               value={warehouseName}
               onChange={(e) => setWarehouseName(e.target.value)}
             >
@@ -1302,96 +1372,156 @@ export default function QuotationForm() {
                   {w}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       </div>
 
       {/* active BL: items, pricing, discount and tax are read-only (BL amounts derive from them) */}
       {planLocked && (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-800 dark:text-amber-300">
-          มีใบวางบิลที่ยังไม่ยกเลิก: รายการสินค้า ราคา ส่วนลด ภาษี และแผนงวดถูกล็อก แก้ไขได้เฉพาะข้อมูลทั่วไปและหมายเหตุ
+        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-800 dark:text-amber-300">
+          มีใบวางบิลที่ยังไม่ยกเลิก: รายการสินค้า ราคา ส่วนลด และภาษีถูกล็อก แก้ไขได้เฉพาะข้อมูลทั่วไป หมายเหตุ และงวดที่ยังไม่วางบิล
         </div>
       )}
-      <fieldset disabled={planLocked} className="min-w-0 space-y-6">
-        {/* การ์ดที่ 3: ตารางรายการสินค้าและบริการ (Itemized Table) */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <Package className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                <span>
-                  {isProductMode
-                    ? '3. เลือกสินค้าจากสโตร์ & ต้นทุนตั้งต้น (Store Product Selection)'
-                    : '3. รายการงานและวัสดุจาก BOQ (Project Items)'}
-                </span>
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {isProductMode
-                  ? 'เลือกสินค้าจาก Store (ราคาตั้งต้น = ต้นทุนเฉลี่ย Store แก้ไขได้) ระบบเช็กสต็อกคงเหลือให้อัตโนมัติ'
-                  : 'ดึงราคาเสนอขายสุทธิจาก BOQ (ไม่มีส่วนลดและไม่มีต้นทุนต่อบรรทัดฝั่งลูกค้า)'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {isProductMode && (!id || existingStatus === 'draft') && (
-                <button
-                  type="button"
-                  onClick={handleSyncStoreCosts}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
-                  title="ดึงต้นทุนเฉลี่ยล่าสุดจาก Store เฉพาะขณะที่ใบเสนอราคายังเป็นฉบับร่าง (Draft)"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>ซิงค์ต้นทุนล่าสุดจาก Store</span>
-                </button>
-              )}
+      <fieldset disabled={planLocked} className="min-w-0 space-y-3">
+        {/* การ์ดที่ 3: ตารางรายการ + กำไรและส่วนลด */}
+        <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {isProductMode ? '3. รายการสินค้า กำไร และส่วนลด' : '3. รายการงานและวัสดุจาก BOQ'}
+            </h2>
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
               {id && existingStatus !== 'draft' && (
-                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                   Snapshot ราคาถูกล็อกแล้ว ({existingStatus})
                 </span>
               )}
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                คลังสินค้า: <b className="text-slate-800 dark:text-slate-200">{warehouseName}</b>
-              </span>
-              <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300">
-                {items.length} รายการ
-              </span>
+              <span>คลัง: <b className="text-slate-800 dark:text-slate-200">{warehouseName}</b></span>
+              {isProductMode && (!id || existingStatus === 'draft') && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<RefreshCw className="h-3.5 w-3.5" />}
+                  onClick={handleSyncStoreCosts}
+                  title="ดึงราคาซื้อล่าสุด (ก่อน VAT) จาก Store เฉพาะขณะที่ใบเสนอราคายังเป็นฉบับร่าง (Draft)"
+                >
+                  ดึงต้นทุนล่าสุด
+                </Button>
+              )}
             </div>
           </div>
 
-          <datalist id="catalog-quotation-items">
-            {catalog.map((c) => (
-              <option key={c.id} value={c.item_name}>
-                [{c.item_code}] {c.unit ? `(${c.unit})` : ''}
-              </option>
-            ))}
-          </datalist>
+          {isProductMode && (
+            <div className="space-y-2 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm text-slate-700 dark:text-slate-200">
+              <div role="radiogroup" aria-label="กำไรเริ่มต้น" className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span className="w-24 shrink-0 font-semibold">กำไรเริ่มต้น</span>
+                {PROFIT_PRESETS.map((pct) => (
+                  <label key={pct} className={RADIO_LABEL}>
+                    <input
+                      type="radio"
+                      name="default-profit"
+                      className={RADIO}
+                      checked={!isCustomMarkup && Number(markupPercent || 0) === Number(pct)}
+                      onChange={() => {
+                        setCustomMarkup(false)
+                        setMarkupPercent(pct)
+                        if (errors.markupPercent) setErrors((prev) => ({ ...prev, markupPercent: '' }))
+                      }}
+                    />
+                    {pct === '0' ? 'ไม่บวก' : `${pct}%`}
+                  </label>
+                ))}
+                <label className={RADIO_LABEL}>
+                  <input
+                    type="radio"
+                    name="default-profit"
+                    className={RADIO}
+                    checked={isCustomMarkup}
+                    onChange={() => setCustomMarkup(true)}
+                  />
+                  กำหนดเอง
+                </label>
+                {isCustomMarkup && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.5"
+                      aria-label="กำไรเริ่มต้นกำหนดเอง (%)"
+                      className={fieldErrorClass(errors.markupPercent, `input ${CELL_INPUT} !w-20`)}
+                      value={markupPercent}
+                      onChange={(e) => {
+                        const raw = e.target.value
+                        setMarkupPercent(raw === '' || Number(raw) >= 0 ? raw : '0')
+                        if (errors.markupPercent) setErrors((prev) => ({ ...prev, markupPercent: '' }))
+                      }}
+                    />
+                    %
+                  </span>
+                )}
+                {ownProfitCount > 0 && (
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    ตั้งกำไรเอง {ownProfitCount} แถว{' '}
+                    <button
+                      type="button"
+                      onClick={clearLineProfits}
+                      className="font-semibold text-emerald-700 underline dark:text-emerald-400 cursor-pointer"
+                    >
+                      ใช้กำไรเริ่มต้นทุกแถว
+                    </button>
+                  </span>
+                )}
+              </div>
+              <FieldError error={errors.markupPercent} />
 
-          <div className="space-y-4">
-            {/* หัวคอลัมน์มาตรฐานสำหรับหน้าจอคอมพิวเตอร์ */}
-            <div
-              className={`hidden lg:grid gap-2.5 text-xs font-bold text-slate-600 dark:text-slate-400 px-3 pb-1.5 border-b border-slate-100 dark:border-slate-800 ${isProductMode
-                ? effectiveDiscountMode === 'per_item'
-                  ? 'lg:grid-cols-[auto_1fr_5.5rem_4.5rem_6.5rem_6.5rem_5rem_7.5rem_auto]'
-                  : 'lg:grid-cols-[auto_1fr_5.5rem_4.5rem_7rem_7rem_7.5rem_auto]'
-                : 'lg:grid-cols-[auto_1fr_6rem_5rem_7.5rem_8rem_auto]'
-                }`}
-            >
-              <span className="w-8 text-center">#</span>
-              <span>{isProductMode ? 'เลือกสินค้าจาก Store *' : 'ชื่อสินค้า / รายการงานวิศวกรรม *'}</span>
-              <span className="text-right">จำนวน</span>
-              <span className="text-center">หน่วย</span>
-              {isProductMode && <span className="text-right">ต้นทุน/หน่วย</span>}
-              <span className="text-right">{isProductMode ? 'ราคาขาย/หน่วย' : 'ราคา/หน่วย'}</span>
-              {isProductMode && effectiveDiscountMode === 'per_item' && (
-                <span className="text-right">ส่วนลด %</span>
-              )}
-              <span className="text-right">ราคารวม ({currency})</span>
-              <span className="w-12 text-center font-bold text-rose-600 dark:text-rose-400">ลบ</span>
+              <CommercialDiscountCard
+                className="border-t border-slate-200 pt-2 dark:border-slate-700"
+                discountMode={discountMode}
+                discountType={headerDiscountType}
+                discountValue={headerDiscountValue}
+                discountAmount={totalDiscount}
+                unitLabel={unitLabel}
+                onModeChange={(mode) => {
+                  setDiscountMode(mode)
+                  if (mode !== 'whole_bill') {
+                    setHeaderDiscountValue('0')
+                    setHeaderDiscountType('percent')
+                  }
+                }}
+                onValueChange={setHeaderDiscountValue}
+              >
+                {headerDiscountType === 'amount' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderDiscountValue(String(subtotal > 0 ? round2((totalDiscount / subtotal) * 100) : 0))
+                      setHeaderDiscountType('percent')
+                    }}
+                    className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-400 cursor-pointer"
+                    title="เอกสารเดิมลดเป็นจำนวนเงิน เปลี่ยนแล้วยอดอาจต่างเล็กน้อยจากการปัดเศษ"
+                  >
+                    เปลี่ยนเป็น %
+                  </button>
+                )}
+              </CommercialDiscountCard>
             </div>
+          )}
 
-            {items.map((it, idx) => {
+          <div className={hasCategories ? 'space-y-3' : 'overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600'}>
+            {!hasCategories && columnHeader}
+
+            {itemGroups.map(({ category, rows }, groupIdx) => {
+              const allHidden = rows.every((r) => r.item.print_hidden)
+              const groupName = category || 'รายการอื่นๆ'
+              const body = (
+                <>
+                  {hasCategories && columnHeader}
+                  {rows.map(({ item: it, idx }) => {
+              const rowNo = rows.findIndex((r) => r.idx === idx) + 1
+              const hidden = !isProductMode && Boolean(it.print_hidden)
               const calc = lineTotals[idx]
               const stock = liveStockRows[idx]
+              const profit = lineProfit(it)
               const nameEmpty = showItemErrors && !it.item_name?.trim()
               const qtyEmpty = showItemErrors && (!it.quantity || Number(it.quantity) <= 0)
               const costOrPriceEmpty =
@@ -1399,369 +1529,343 @@ export default function QuotationForm() {
                 (isProductMode
                   ? it.base_cost === '' || isNaN(Number(it.base_cost)) || Number(it.base_cost) < 0
                   : it.unit_price === '' || isNaN(Number(it.unit_price)) || Number(it.unit_price) < 0)
+              // billed QTs are already fulfilled: a live shortfall badge there is stale noise
+              const showStock = !planLocked && it.item_name?.trim() && stock && stock.status !== 'service'
 
               return (
                 <div
                   key={idx}
-                  className={`rounded-2xl border p-4 space-y-3 transition shadow-xs ${nameEmpty || qtyEmpty || costOrPriceEmpty
-                    ? 'border-rose-300 dark:border-rose-800 bg-rose-50/25 dark:bg-rose-950/20'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
+                  className={`border-t border-slate-300 px-3 py-2 dark:border-slate-600 ${
+                    nameEmpty || qtyEmpty || costOrPriceEmpty ? 'bg-rose-50/40 dark:bg-rose-950/20' : ''
+                  }`}
                 >
-                  {/* แถวที่ 1: ข้อมูลสินค้าและตัวเลขราคา */}
-                  <div
-                    className={`grid grid-cols-2 gap-2.5 items-center ${isProductMode
-                      ? effectiveDiscountMode === 'per_item'
-                        ? 'lg:grid-cols-[auto_1fr_5.5rem_4.5rem_6.5rem_6.5rem_5rem_7.5rem_auto]'
-                        : 'lg:grid-cols-[auto_1fr_5.5rem_4.5rem_7rem_7rem_7.5rem_auto]'
-                      : 'lg:grid-cols-[auto_1fr_6rem_5rem_7.5rem_8rem_auto]'
-                      }`}
-                  >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 font-mono font-bold text-xs text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                      #{idx + 1}
+                  <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 xl:items-start ${rowGrid} ${hidden ? 'opacity-50' : ''}`}>
+                    <span className="hidden h-9 items-center justify-center font-mono text-xs text-slate-500 dark:text-slate-400 xl:flex">
+                      {rowNo}
                     </span>
 
-                    <div className="col-span-2 lg:col-span-1 space-y-1.5">
+                    <Cell label={`รายการที่ ${rowNo}`} className="col-span-2 sm:col-span-4 xl:col-span-1">
                       {isProductMode ? (
-                        <>
-                          <SearchableItemSelect
-                            items={catalog}
-                            value={it.item_id || ''}
-                            onChange={(invId) => handleSelectCatalogItem(idx, invId)}
-                            disabledItemIds={items.filter((_, i) => i !== idx).map((x) => x.item_id).filter(Boolean)}
-                            placeholder="พิมพ์รหัส หรือชื่อสินค้าจาก Store..."
-                            allowCustom
-                            customValue={it.item_id ? '' : it.item_name}
-                            onCustom={(name) =>
+                        <SearchableSelect
+                          size="sm"
+                          icon={Search}
+                          allowCustom
+                          value={catalog.some((c) => c.id === it.item_id) ? it.item_id : it.item_name}
+                          onChange={(val, opt) => {
+                            if (opt?.isCustom) {
                               setItems((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, item_id: '', item_code: '', item_name: name } : row))
+                                prev.map((row, i) => (i === idx ? { ...row, item_id: '', item_code: '', item_name: val } : row))
                               )
-                            }
-                            error={nameEmpty ? 'กรุณาเลือกหรือพิมพ์ชื่อสินค้า' : ''}
-                          />
-                        </>
+                            } else handleSelectCatalogItem(idx, val)
+                          }}
+                          options={catalogOptions
+                            .filter((o) => o.value === it.item_id || (o.active && !items.some((x) => x.item_id === o.value)))
+                            .map((o) => (o.value === it.item_id ? { ...o, subLabel: '' } : o))}
+                          maxOptions={60}
+                          customLabel={(text) => `ใช้ "${text}" เป็นรายการใหม่`}
+                          placeholder="ค้นหารหัส หรือชื่อสินค้า..."
+                          error={nameEmpty ? 'กรุณาเลือกหรือพิมพ์ชื่อสินค้า' : ''}
+                        />
                       ) : (
-                        <>
-                          <input
-                            list="catalog-quotation-items"
-                            className={fieldErrorClass(
-                              nameEmpty,
-                              'input text-xs w-full font-bold text-slate-900 dark:text-slate-100 placeholder:font-normal'
-                            )}
-                            placeholder="ระบุชื่อสินค้า / บริการ หรือเลือกจากคลังสินค้า..."
-                            value={it.item_name}
-                            onChange={(e) => updItem(idx, 'item_name', e.target.value)}
-                          />
-                          {nameEmpty && <FieldError error="กรุณาระบุชื่อสินค้า/บริการ" />}
-                        </>
+                        // งานโครงการ: ชื่อรายการเป็นข้อความ เลือกจากคลังหรือพิมพ์เองได้ (เดิมใช้ datalist ของเบราว์เซอร์ ซึ่งแสดงเป็นกล่องดำ)
+                        <SearchableSelect
+                          size="sm"
+                          icon={Search}
+                          allowCustom
+                          value={it.item_name}
+                          onChange={(val) => updItem(idx, 'item_name', val || '')}
+                          options={catalogOptions
+                            .map((o) => ({ ...o, value: o.label }))
+                            .filter((o) => o.value === it.item_name || (o.active && !items.some((x) => x.item_name === o.value)))}
+                          maxOptions={60}
+                          customLabel={(text) => `ใช้ "${text}" เป็นชื่อรายการ`}
+                          placeholder="ระบุชื่อสินค้า / บริการ หรือเลือกจากคลังสินค้า..."
+                        />
                       )}
-                    </div>
+                      {nameEmpty && !isProductMode && <FieldError error="กรุณาระบุชื่อสินค้า/บริการ" />}
+                      {showStock && (
+                        <span
+                          className={`mt-1 inline-flex items-center gap-1 text-xs font-semibold ${
+                            stock.status === 'enough'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : stock.status === 'partial'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-rose-700 dark:text-rose-400'
+                          }`}
+                          title="สถานะสต็อกคงเหลือ (เช็กอัตโนมัติ ณ ตอนนี้ — ยังไม่เปิด PR และไม่แสดงใน PDF)"
+                        >
+                          <Warehouse className="h-3 w-3 shrink-0" />
+                          {stock.status === 'enough'
+                            ? `พร้อมเบิก (มี ${formatIntQty(stock.inStock)})`
+                            : stock.status === 'partial'
+                              ? `มี ${formatIntQty(stock.inStock)} • ขาด ${formatIntQty(stock.shortfall)}`
+                              : stock.status === 'not_in_inventory'
+                                ? `ไม่มีในคลัง • ขาด ${formatIntQty(stock.shortfall)}`
+                                : `หมดสต็อก • ขาด ${formatIntQty(stock.shortfall)}`}
+                        </span>
+                      )}
+                    </Cell>
 
-                    <div>
+                    <Cell label="จำนวน">
                       <input
                         type="number"
                         min="1"
                         step={isProductMode ? '1' : 'any'}
-                        className={fieldErrorClass(
-                          qtyEmpty,
-                          'input text-xs text-right w-full font-mono font-bold'
-                        )}
-                        placeholder="จำนวน"
+                        aria-label={`จำนวน รายการ ${idx + 1}`}
+                        className={fieldErrorClass(qtyEmpty, `input ${CELL_INPUT}`)}
                         value={it.quantity}
                         onChange={(e) => updItem(idx, 'quantity', e.target.value)}
                       />
-                    </div>
+                    </Cell>
 
-                    <div>
+                    <Cell label="หน่วย">
                       <input
-                        className="input text-xs text-center w-full"
-                        placeholder="หน่วย"
+                        aria-label={`หน่วย รายการ ${idx + 1}`}
+                        className="input !rounded-lg !px-2 !py-1.5 text-center"
                         value={it.unit}
                         onChange={(e) => updItem(idx, 'unit', e.target.value)}
                       />
-                    </div>
+                    </Cell>
 
                     {isProductMode && (
-                      <div>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          className={fieldErrorClass(
-                            costOrPriceEmpty,
-                            'input text-xs text-right w-full font-mono font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800'
-                          )}
-                          placeholder="ต้นทุน/หน่วย"
+                      <Cell label="ต้นทุน/หน่วย">
+                        <CurrencyInput
+                          ariaLabel={`ต้นทุนต่อหน่วย รายการ ${idx + 1}`}
+                          showScaleHelper={false}
+                          className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.base_cost}
-                          onChange={(e) => updItem(idx, 'base_cost', e.target.value)}
+                          onChange={(v) => updItem(idx, 'base_cost', v)}
                         />
-                      </div>
+                      </Cell>
                     )}
 
-                    <div>
+                    {isProductMode && (
+                      <Cell label="กำไร/หน่วย">
+                        <div className="flex items-start gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            step={profit.type === 'amount' ? '0.01' : '0.5'}
+                            aria-label={`กำไร รายการ ${idx + 1}`}
+                            className={`input ${CELL_INPUT} min-w-0 ${it.profit_type ? '!border-emerald-500 font-semibold' : ''}`}
+                            title={it.profit_type ? 'กำไรเฉพาะแถวนี้' : 'ใช้กำไรเริ่มต้น แก้ได้เฉพาะแถวนี้'}
+                            value={profit.value}
+                            onChange={(e) => setLineProfit(idx, profit.type, e.target.value)}
+                          />
+                          <div role="radiogroup" aria-label={`หน่วยกำไร รายการ ${idx + 1}`} className="shrink-0 text-xs leading-none text-slate-600 dark:text-slate-300">
+                            {[
+                              ['percent', '%'],
+                              ['amount', unitLabel],
+                            ].map(([type, label]) => (
+                              <label key={type} className="flex h-[18px] cursor-pointer items-center gap-1">
+                                <input
+                                  type="radio"
+                                  name={`profit-type-${idx}`}
+                                  className="h-3.5 w-3.5 cursor-pointer accent-emerald-600"
+                                  checked={profit.type === type}
+                                  onChange={() => switchLineProfitType(idx, type)}
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      </Cell>
+                    )}
+
+                    <Cell label={isProductMode ? 'ราคาขาย/หน่วย' : 'ราคา/หน่วย'}>
                       {isProductMode ? (
-                        <div
-                          className="text-right font-mono font-bold text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 py-2 px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800"
-                          title="ราคาขายต่อหน่วย (ปัด 2 ตำแหน่งหลังบวก Markup %)"
+                        <span
+                          className="flex h-9 items-center justify-end text-sm tabular-nums text-slate-800 dark:text-slate-200"
+                          title="ราคาขายต่อหน่วย (ต้นทุน + กำไร ปัด 2 ตำแหน่ง)"
                         >
                           {baht(calc?.unitSellingPrice ?? 0)}
-                        </div>
+                        </span>
                       ) : (
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          className={fieldErrorClass(
-                            costOrPriceEmpty,
-                            'input text-xs text-right w-full font-mono'
-                          )}
-                          placeholder="ราคา/หน่วย"
+                        <CurrencyInput
+                          ariaLabel={`ราคาต่อหน่วย รายการ ${idx + 1}`}
+                          showScaleHelper={false}
+                          className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.unit_price}
-                          onChange={(e) => updItem(idx, 'unit_price', e.target.value)}
+                          onChange={(v) => updItem(idx, 'unit_price', v)}
                         />
                       )}
-                    </div>
+                    </Cell>
 
-                    {isProductMode && effectiveDiscountMode === 'per_item' && (
-                      <div>
+                    {showLineDiscount && (
+                      <Cell label="ลด %">
                         <input
                           type="number"
                           min="0"
                           max="100"
                           step="0.1"
-                          className="input text-xs text-right w-full font-mono"
-                          placeholder="ลด %"
+                          aria-label={`ส่วนลด % รายการ ${idx + 1}`}
+                          className={`input ${CELL_INPUT}`}
                           value={it.discount_percent}
-                          onChange={(e) => updItem(idx, 'discount_percent', e.target.value)}
+                          onChange={(e) => updItem(idx, 'discount_percent', clampDiscount(e.target.value, 100))}
                         />
-                      </div>
+                      </Cell>
                     )}
 
-                    <div className="col-span-2 lg:col-span-1 text-right font-mono font-black text-xs text-sky-900 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 py-2 px-3 rounded-xl border border-sky-100 dark:border-sky-800">
-                      {baht(calc?.lineTotal ?? 0)}
-                    </div>
+                    <Cell label={`รวม (${currency})`}>
+                      <span className="flex h-9 items-center justify-end text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                        {baht(calc?.lineTotal ?? 0)}
+                      </span>
+                    </Cell>
 
-                    <div className="flex justify-end lg:justify-center">
+                    <div className="col-span-full flex h-9 items-center justify-end gap-1 xl:col-span-1">
+                      {!isProductMode && (
+                        <button
+                          type="button"
+                          onClick={() => updItem(idx, 'print_hidden', !it.print_hidden)}
+                          aria-pressed={hidden}
+                          aria-label={`ซ่อนจากใบพิมพ์ลูกค้า รายการ ${idx + 1}`}
+                          title={hidden ? 'ลูกค้าไม่เห็นรายการนี้ (กดเพื่อแสดง)' : 'ลูกค้าเห็นรายการนี้ (กดเพื่อซ่อน)'}
+                          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => updItem(idx, 'detailOpen', !it.detailOpen)}
+                        aria-expanded={Boolean(it.detailOpen)}
+                        aria-label={`รายละเอียด รายการ ${idx + 1}`}
+                        title={it.detailOpen ? 'ซ่อนรายละเอียด' : 'เพิ่ม / แก้ไขรายละเอียด'}
+                        className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-emerald-400 cursor-pointer"
+                      >
+                        {it.detailOpen ? <ChevronUp className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                      </button>
                       <button
                         type="button"
                         onClick={() => setItems(items.filter((_, i) => i !== idx))}
                         disabled={items.length === 1}
-                        className="h-9 px-3 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1.5 font-semibold text-xs disabled:opacity-25 disabled:cursor-not-allowed shrink-0"
+                        aria-label={`ลบ รายการ ${idx + 1}`}
                         title={items.length <= 1 ? 'รายการต้องมีอย่างน้อย 1 แถว' : 'ลบแถวนี้'}
+                        className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                       >
-                        <Trash2 className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                        <span className="hidden xl:inline text-[11px]">ลบ</span>
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
 
-                  {/* แถบเครื่องมือย่อยแบบมินิมอล: กดเพิ่มรายละเอียดเฉพาะ/สเปก + ป้ายสถานะสต็อกบรรทัดเดียว */}
-                  <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
-                    <CollapsibleDetailField
-                      value={it.description || ''}
-                      onChange={(val) => updItem(idx, 'description', val)}
-                      addLabel="เพิ่มรายละเอียด"
-                      editLabel="รายละเอียดเฉพาะ / สเปกวิศวกรรม"
-                      placeholder="เช่น • แผงโซล่าเซลล์ชนิด Monocrystalline Half-cell 550W Tier-1&#10;• รับประกันตัวผลิตภัณฑ์ 12 ปี และรับประกันประสิทธิภาพการผลิตไฟ 25 ปี&#10;• ได้รับมาตรฐานสากล TUV Rheinland / IEC 61215"
-                      hint="กด Enter ขึ้นบรรทัดใหม่ได้อิสระ • แสดงในใบเสนอราคาและ PDF"
+                  {it.detailOpen ? (
+                    <textarea
                       rows={3}
-                      rightSlot={
-                        // billed QTs are already fulfilled: a live shortfall badge there is stale noise
-                        !planLocked && it.item_name?.trim() && stock && stock.status !== 'service' ? (
-                          <span
-                            className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${stock.status === 'enough'
-                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                : stock.status === 'partial'
-                                  ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                              }`}
-                            title="สถานะสต็อกคงเหลือ (เช็กอัตโนมัติ ณ ตอนนี้ — ยังไม่เปิด PR และไม่แสดงใน PDF)"
-                          >
-                            <Warehouse className="h-3 w-3 shrink-0" />
-                            <span>
-                              {stock.status === 'enough'
-                                ? `พร้อมเบิก (มี ${formatIntQty(stock.inStock)})`
-                                : stock.status === 'partial'
-                                  ? `มี ${formatIntQty(stock.inStock)} • ขาด ${formatIntQty(stock.shortfall)}`
-                                  : stock.status === 'not_in_inventory'
-                                    ? `ไม่มีในคลัง • ขาด ${formatIntQty(stock.shortfall)}`
-                                    : `หมดสต็อก • ขาด ${formatIntQty(stock.shortfall)}`}
-                            </span>
-                          </span>
-                        ) : null
-                      }
+                      aria-label={`รายละเอียด รายการ ${idx + 1}`}
+                      placeholder="รุ่น / สเปก / การรับประกัน (กด Enter ขึ้นบรรทัดใหม่ได้ แสดงในใบเสนอราคาและ PDF)"
+                      className="input mt-2 xl:ml-10 xl:w-[calc(100%-2.5rem)]"
+                      value={it.description || ''}
+                      onChange={(e) => updItem(idx, 'description', e.target.value)}
                     />
-                  </div>
+                  ) : (
+                    it.description?.trim() && (
+                      <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400 xl:pl-10" title={it.description}>
+                        {it.description.replace(/\s+/g, ' ')}
+                      </p>
+                    )
+                  )}
                 </div>
               )
             })}
-          </div>
+                </>
+              )
+              if (!hasCategories) return <Fragment key="all">{body}</Fragment>
+              const key = category ?? ''
+              return (
+                <CategoryCard
+                  key={key}
+                  no={groupIdx + 1}
+                  name={groupName}
+                  count={rows.length}
+                  total={rows.reduce((sum, r) => sum + (lineTotals[r.idx]?.lineTotal || 0), 0)}
+                  // ช่องที่กรอกไม่ครบต้องมองเห็น จึงไม่ให้พับตอนแจ้งเตือน
+                  open={showItemErrors || !closedCards[key]}
+                  onToggle={() => setClosedCards((prev) => ({ ...prev, [key]: !prev[key] }))}
+                  leading={
+                    <button
+                      type="button"
+                      onClick={() => toggleCategoryHidden(rows)}
+                      aria-pressed={allHidden}
+                      aria-label={`ซ่อนรายการในหมวด ${groupName} จากใบพิมพ์ลูกค้า`}
+                      title={allHidden ? 'ลูกค้าไม่เห็นรายการในหมวดนี้ (กดเพื่อแสดง)' : 'ลูกค้าเห็นรายการในหมวดนี้ (กดเพื่อซ่อน)'}
+                      className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      {allHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  }
+                >
+                  {body}
+                  <div className="border-t border-slate-300 px-3 py-1 dark:border-slate-600">
+                    <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => addItemToCategory(category, rows)}>
+                      เพิ่มรายการในหมวด
+                    </Button>
+                  </div>
+                </CategoryCard>
+              )
+            })}
 
-          <div className="pt-2 flex justify-between items-center">
-            <button
-              type="button"
-              onClick={() => setItems([...items, { ...EMPTY_ITEM }])}
-              className="inline-flex items-center gap-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-4 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer shadow-2xs"
-            >
-              <Plus className="h-4 w-4" />
-              <span>เพิ่มรายการสินค้า/บริการ</span>
-            </button>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              รวมรายการทั้งหมด <b>{items.length}</b> แถว
-            </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 px-3 py-1.5 dark:border-slate-600">
+              <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setItems([...items, { ...EMPTY_ITEM }])}>
+                เพิ่มรายการ
+              </Button>
+              <span className="text-sm text-slate-500 dark:text-slate-400">
+                {items.length} รายการ
+                {isProductMode && (
+                  <> · กำไรรวม <b className="tabular-nums text-emerald-700 dark:text-emerald-400">{baht(pricing.markupAmount)}</b> {unitLabel}</>
+                )}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* การ์ดที่ 4 (แยกส่วนชัดเจนตาม /modern-erp-design): กำไร, ส่วนลด, ภาษี และสรุปยอดเงิน */}
-        <div className="space-y-4">
-          {isProductMode ? (
-            <>
-              {/* 4.1 การ์ดแยก: อัตรากำไรมาร์กอัป (Markup %) */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      <span>4.1 อัตรากำไรมาร์กอัป (Markup %)</span>
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      เลือกอัตรากำไรมาตรฐาน หรือระบุเปอร์เซ็นต์ที่ต้องการในช่องกำหนดเอง
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-3 py-0.5 text-xs font-sans tabular-nums font-bold text-emerald-700 dark:text-emerald-300">
-                    กำไร +{baht(pricing.markupAmount)} {currency}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 items-stretch">
-                  {STANDARD_MARKUP_PRESETS.map((preset) => {
-                    const isSelected =
-                      String(Number(markupPercent || 0)) === String(Number(preset.value))
-                    return (
-                      <button
-                        key={preset.value}
-                        type="button"
-                        onClick={() => {
-                          setMarkupPercent(preset.value)
-                          if (errors.markupPercent)
-                            setErrors((prev) => ({ ...prev, markupPercent: '' }))
-                        }}
-                        className={`px-3 py-2.5 rounded-lg text-center border transition-all cursor-pointer flex flex-col items-center justify-center ${isSelected
-                            ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
-                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-400 hover:bg-emerald-50/40'
-                          }`}
-                      >
-                        <span className="font-sans tabular-nums text-xs font-bold">{preset.rate}</span>
-                        <span className={`text-[11px] mt-0.5 whitespace-nowrap ${isSelected ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {preset.desc}
-                        </span>
-                      </button>
-                    )
-                  })}
-
-                  <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 px-2.5 py-2 flex flex-col justify-between gap-1">
-                    <label htmlFor="custom-markup-input" className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 text-center whitespace-nowrap">
-                      กำหนดเอง (%)
-                    </label>
-                    <div className="relative flex items-center">
-                      <input
-                        id="custom-markup-input"
-                        type="number"
-                        min="0"
-                        step="0.5"
-                        className={fieldErrorClass(
-                          errors.markupPercent,
-                          'w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1 pr-6 text-right text-xs font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20'
-                        )}
-                        value={markupPercent}
-                        onChange={(e) => {
-                          const raw = e.target.value
-                          setMarkupPercent(raw === '' || Number(raw) >= 0 ? raw : '0')
-                          if (errors.markupPercent)
-                            setErrors((prev) => ({ ...prev, markupPercent: '' }))
-                        }}
-                        placeholder="0"
-                      />
-                      <span className="absolute right-2 text-[11px] font-bold text-slate-400 pointer-events-none">%</span>
-                    </div>
-                  </div>
-                </div>
-                <FieldError error={errors.markupPercent} />
-              </div>
-
-              {/* 4.2 การ์ดแยก: ส่วนลดทางการค้า */}
-              <CommercialDiscountCard
-                title="4.2 ส่วนลดทางการค้า (Commercial Discount)"
-                discountMode={discountMode}
-                discountType={headerDiscountType}
-                discountValue={headerDiscountValue}
-                subtotal={subtotal}
-                discountAmount={totalDiscount}
-                currency={currency}
-                perItemHint="กรอกช่อง “ส่วนลด %” ได้ในแต่ละแถวของตารางสินค้าด้านบน (การ์ดที่ 3)"
-                onModeChange={(nextMode) => {
-                  setDiscountMode(nextMode)
-                  if (nextMode === 'none' || nextMode === 'per_item') {
-                    setHeaderDiscountValue('0')
-                  }
-                }}
-                onTypeChange={(nextType) => setHeaderDiscountType(nextType)}
-                onValueChange={(nextValue) => setHeaderDiscountValue(nextValue)}
-              />
-            </>
-          ) : (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-xs text-amber-900 dark:text-amber-300">
+        {/* การ์ดที่ 4: ภาษี และสรุปยอดเงิน */}
+        <div className="space-y-3">
+          {!isProductMode && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/20 p-3 text-sm text-amber-900 dark:text-amber-300">
               <div className="font-bold">ใบเสนอราคารับงาน (BOQ · QT-P)</div>
-              <div className="text-[11px] mt-0.5">
-                ใช้ราคาเสนอขายสุทธิจาก BOQ (Markup +{pricing.markupPercent}%) และไม่มีส่วนลดในเอกสาร
+              <div className="text-xs mt-0.5">
+                ใช้ราคาเสนอขายสุทธิจาก BOQ (Markup {pricing.markupPercent}%) และไม่มีส่วนลดในเอกสาร
               </div>
             </div>
           )}
 
-          {/* 4.3 ภาษี และ 4.4 สรุปยอดเงิน (แยกเป็น 2 การ์ดคู่กันอ่านง่าย) */}
+          {/* ภาษี และสรุปยอดเงิน (แยกเป็น 2 การ์ดคู่กันอ่านง่าย) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* การ์ดตั้งค่าภาษี */}
-            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <DollarSign className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                  <span>{isProductMode ? '4.3 ภาษีมูลค่าเพิ่ม และหัก ณ ที่จ่าย (Tax & WHT)' : '4. ภาษีมูลค่าเพิ่ม และหัก ณ ที่จ่าย (Tax & WHT)'}</span>
+                  <span>4. ภาษีมูลค่าเพิ่ม และหัก ณ ที่จ่าย</span>
                 </h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     ภาษีมูลค่าเพิ่ม (VAT) *
                   </label>
-                  <select
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-600 focus:ring-1 focus:ring-sky-600/20"
+                  <Select
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-600 focus:ring-1 focus:ring-sky-600/20"
                     value={taxType}
                     onChange={(e) => setTaxType(e.target.value)}
                   >
-                    <option value="vat_excluded">ราคาแยก VAT +7%</option>
+                    <option value="vat_excluded">ราคาแยก VAT 7%</option>
                     <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
-                    <option value="vat_exempt">ไม่มี VAT (0%)</option>
-                  </select>
+                    <option value="vat_exempt">ไม่มี VAT</option>
+                  </Select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     หักภาษี ณ ที่จ่าย (WHT)
                   </label>
-                  <select
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-600 focus:ring-1 focus:ring-sky-600/20"
-                    value={whtRate}
-                    onChange={(e) => setWhtRate(e.target.value)}
-                  >
-                    <option value="0">ไม่หัก ณ ที่จ่าย (0%)</option>
-                    <option value="1">หัก 1% (ค่าขนส่ง)</option>
-                    <option value="3">หัก 3% (ค่าบริการ / จ้างทำของ)</option>
-                  </select>
+                  <WhtRateInput value={whtRate} onChange={setWhtRate} />
                 </div>
               </div>
 
-              <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
                 {taxType === 'vat_excluded'
                   ? 'ระบบจะนำยอดหลังหักส่วนลดมาคำนวณบวก VAT 7% เพิ่มเติมในใบเสนอราคาและใบวางบิล'
                   : taxType === 'vat_included'
@@ -1773,13 +1877,13 @@ export default function QuotationForm() {
             {/* ฝั่งขวา: สรุปยอดเงินสุทธิ */}
             <div className="lg:col-span-5 space-y-3">
               {pricing.isBelowCost && (
-                <div className="rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-2.5 shadow-2xs">
+                <div className="rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-950 dark:text-amber-200 flex items-start gap-2.5 shadow-2xs">
                   <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <div className="font-bold text-rose-700 dark:text-rose-300">
-                      คำเตือน: ราคาหลังหักส่วนลดต่ำกว่าต้นทุนรวม (-{baht(pricing.belowCostAmount)} {currency})
+                      คำเตือน: ราคาหลังหักส่วนลดต่ำกว่าต้นทุนรวม ({baht(pricing.belowCostAmount)} {currency})
                     </div>
-                    <div className="text-[11px] text-amber-900 dark:text-amber-300">
+                    <div className="text-xs text-amber-900 dark:text-amber-300">
                       ระบบอนุญาตให้ออกใบได้โดยไม่ต้องขออนุมัติ แต่จะบันทึกผู้ออกใบเสนอราคา:{' '}
                       <strong className="underline">{profile?.full_name || salesPerson || 'ผู้ใช้งานปัจจุบัน'}</strong>
                     </div>
@@ -1787,10 +1891,10 @@ export default function QuotationForm() {
                 </div>
               )}
 
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-xs space-y-2.5 shadow-sm">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm space-y-2.5 shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                   <span className="text-sm font-bold text-slate-900 dark:text-white">สรุปยอดเงิน (Summary)</span>
-                  <span className="text-[11px] font-semibold text-slate-400">{currency}</span>
+                  <span className="text-xs font-semibold text-slate-400">{currency}</span>
                 </div>
                 <div className="flex justify-between text-slate-500 dark:text-slate-400 pb-2 border-b border-slate-100 dark:border-slate-800">
                   <span>ต้นทุนรวมภายใน (ไม่แสดงใน PDF):</span>
@@ -1807,7 +1911,7 @@ export default function QuotationForm() {
                 {totalDiscount > 0 && (
                   <div className="flex justify-between text-rose-600 dark:text-rose-400">
                     <span>ส่วนลดรวม ({discountMode === 'whole_bill' ? 'ทั้งใบ' : 'ต่อรายการ'}):</span>
-                    <span className="font-sans tabular-nums font-bold">- {baht(totalDiscount)} {currency}</span>
+                    <span className="font-sans tabular-nums font-bold">{baht(totalDiscount)} {currency}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100 border-t border-slate-100 dark:border-slate-800 pt-2">
@@ -1825,13 +1929,13 @@ export default function QuotationForm() {
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>ภาษีมูลค่าเพิ่ม (VAT {taxType === 'vat_exempt' ? '0' : '7'}%{taxType === 'vat_included' ? ' รวมในยอด' : ''}):</span>
                   <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">
-                    {taxType === 'vat_included' ? '' : '+ '}{baht(vatAmount)} {currency}
+                    {baht(vatAmount)} {currency}
                   </span>
                 </div>
-                {Number(whtRate) > 0 && (
+                {whtParsed.rate > 0 && (
                   <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
-                    <span>หักภาษี ณ ที่จ่าย ({whtRate}%):</span>
-                    <span className="font-sans tabular-nums font-bold">- {baht(whtAmount)} {currency}</span>
+                    <span>หักภาษี ณ ที่จ่าย ({whtParsed.rate}%):</span>
+                    <span className="font-sans tabular-nums font-bold">{baht(whtAmount)} {currency}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
@@ -1846,7 +1950,7 @@ export default function QuotationForm() {
       </fieldset>
 
       {/* การ์ด: แผนการชำระเงิน + จุดออกใบกำกับภาษี */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
         <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-3">
           แผนการชำระเงิน
         </h2>
@@ -1854,33 +1958,24 @@ export default function QuotationForm() {
           value={paymentPlan}
           total={totalWithVat}
           locked={planLocked}
+          lockedSeqs={billedSeqs}
           onChange={handlePlanChange}
         />
-        <FieldError error={errors.paymentPlan} />
       </div>
 
       {/* การ์ดที่ 5: เงื่อนไข หมายเหตุ และลายเซ็น/ตราประทับ */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <FileCheck2 className="h-4 w-4 text-purple-600 dark:text-purple-400" />
             <span>5. เงื่อนไข หมายเหตุ และลายเซ็น/เอกสารแนบ (Terms &amp; Attachments)</span>
           </h2>
-          <span className="text-xs text-slate-400 font-mono">Signatures &amp; Files</span>
+          <span className="text-sm text-slate-400 font-mono">Signatures &amp; Files</span>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              หมายเหตุ (แสดงให้ลูกค้าเห็นในใบเสนอราคา)
-            </label>
-            <textarea
-              rows={3}
-              className="input text-xs leading-relaxed"
-              placeholder="ระบุเงื่อนไขการส่งมอบ ชำระเงิน หรือการยืนราคา..."
-              value={customerNotes}
-              onChange={(e) => setCustomerNotes(e.target.value)}
-            />
+        <div className="space-y-3">
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-3">
+            <CollapsibleDetailField value={customerNotes} onChange={setCustomerNotes} addLabel="เพิ่มหมายเหตุ (แสดงให้ลูกค้าเห็น)" editLabel="หมายเหตุ (แสดงให้ลูกค้าเห็น)" placeholder="ระบุเงื่อนไขการส่งมอบ ชำระเงิน หรือการยืนราคา..." rows={3} />
           </div>
 
           <div className="rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/30 dark:bg-amber-950/15 p-3">
@@ -1898,8 +1993,8 @@ export default function QuotationForm() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
           {/* ลายเซ็นอิเล็กทรอนิกส์และตราประทับ */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
-            <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
+            <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               ลายเซ็นอิเล็กทรอนิกส์และตราประทับบริษัท
             </span>
             <div className="flex items-center gap-3">
@@ -1913,14 +2008,14 @@ export default function QuotationForm() {
                   <button
                     type="button"
                     onClick={() => setSignatureUrl('')}
-                    className="absolute -top-1.5 -right-1.5 rounded-full bg-rose-600 text-white w-5 h-5 text-[10px] flex items-center justify-center cursor-pointer shadow-xs hover:bg-rose-700"
+                    className="absolute -top-1.5 -right-1.5 rounded-full bg-rose-600 text-white w-5 h-5 text-xs flex items-center justify-center cursor-pointer shadow-xs hover:bg-rose-700"
                     title="ลบลายเซ็น"
                   >
                     <X className="h-3 w-3" />
                   </button>
                 </div>
               ) : (
-                <div className="h-14 w-28 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex items-center justify-center text-[10px] text-slate-400">
+                <div className="h-14 w-28 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex items-center justify-center text-xs text-slate-400">
                   ยังไม่มีลายเซ็น
                 </div>
               )}
@@ -1935,19 +2030,19 @@ export default function QuotationForm() {
                 <button
                   type="button"
                   onClick={() => sigInputRef.current?.click()}
-                  className="btn-ghost !py-1 text-xs"
+                  className="btn-ghost !py-1 text-sm"
                   disabled={busy}
                 >
                   {signatureUrl ? 'เปลี่ยนลายเซ็น' : 'อัปโหลดลายเซ็น/ตราประทับ'}
                 </button>
-                <p className="text-[10px] text-slate-400 mt-1">รองรับไฟล์ PNG โปร่งใส หรือ JPG</p>
+                <p className="text-xs text-slate-400 mt-1">รองรับไฟล์ PNG โปร่งใส หรือ JPG</p>
               </div>
             </div>
           </div>
 
           {/* ช่องแนบไฟล์เอกสารทั่วไป (รูปภาพ, PDF, Excel) */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
-            <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
+            <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               แนบไฟล์เอกสารประกอบ (PDF, รูปภาพ, Excel)
             </span>
             <div className="flex items-center gap-3">
@@ -1961,13 +2056,13 @@ export default function QuotationForm() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="btn-ghost !py-1 text-xs"
+                className="btn-ghost !py-1 text-sm"
                 disabled={busy}
               >
                 เลือกไฟล์แนบ
               </button>
               {attachmentUrl && (
-                <div className="flex items-center gap-1.5 text-xs text-sky-700 dark:text-sky-400">
+                <div className="flex items-center gap-1.5 text-sm text-sky-700 dark:text-sky-400">
                   <span>แนบแล้ว:</span>
                   <button
                     type="button"
@@ -1979,7 +2074,7 @@ export default function QuotationForm() {
                 </div>
               )}
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">เช่น สเปคสินค้า, BOQ ลูกค้า, หรือแบบร่างหน้างาน</p>
+            <p className="text-xs text-slate-400 mt-1">เช่น สเปคสินค้า, BOQ ลูกค้า, หรือแบบร่างหน้างาน</p>
           </div>
         </div>
       </div>
@@ -1988,7 +2083,7 @@ export default function QuotationForm() {
       <div className="flex items-center justify-end gap-3 pt-3">
         <Link
           to="/quotations"
-          className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
         >
           ยกเลิก
         </Link>
@@ -1996,7 +2091,7 @@ export default function QuotationForm() {
           type="button"
           onClick={save}
           disabled={busy}
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-6 py-2.5 text-xs font-semibold shadow-md hover:shadow-lg transition cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-6 py-2.5 text-sm font-semibold shadow-md hover:shadow-lg transition cursor-pointer disabled:opacity-50"
         >
           <Check className="h-4 w-4" />
           <span>{busy ? 'กำลังบันทึก...' : 'บันทึกใบเสนอราคา'}</span>

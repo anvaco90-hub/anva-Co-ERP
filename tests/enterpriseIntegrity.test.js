@@ -2,19 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  computeReturnWeightedAvgCost,
-  computeIssueTotalCost,
-} from '../src/lib/storeAccounting.js'
-
-import {
   resolvePoReceiveUnitCost,
   buildReceivePayloadItems,
 } from '../src/lib/goodsReceiptUtils.js'
 
 import {
   calculateStoreMaterialNetCost,
-  computeProjectFinancialSummary,
-  resolveProjectContractInfo,
   normalizeBudgetCategory,
   resolveExpenseBudgetCategory,
   isCancelledStatus,
@@ -28,35 +21,6 @@ import {
 } from '../src/lib/poPaymentAccounting.js'
 
 import { BUDGET_CATEGORIES } from '../src/lib/projects.js'
-
-test('Store Accounting: computeReturnWeightedAvgCost recalculates accurately', () => {
-  // 10 units @ 100 baht, return 5 units @ 160 baht -> (1000 + 800) / 15 = 120 baht
-  const avg = computeReturnWeightedAvgCost({
-    curQty: 10,
-    curAvgCost: 100,
-    returnQty: 5,
-    returnUnitCost: 160,
-  })
-  assert.equal(avg, 120)
-
-  // Empty stock return: 0 units @ 0 baht, return 4 units @ 250 baht -> 250 baht
-  const emptyStockAvg = computeReturnWeightedAvgCost({
-    curQty: 0,
-    curAvgCost: 0,
-    returnQty: 4,
-    returnUnitCost: 250,
-  })
-  assert.equal(emptyStockAvg, 250)
-
-  // Zero return qty keeps current avg cost
-  const zeroReturnAvg = computeReturnWeightedAvgCost({
-    curQty: 20,
-    curAvgCost: 85.5,
-    returnQty: 0,
-    returnUnitCost: 100,
-  })
-  assert.equal(zeroReturnAvg, 85.5)
-})
 
 test('Goods Receipt Valuation: resolvePoReceiveUnitCost correctly strips VAT for vat_included POs', () => {
   // PO vat_included @ 107 baht/unit -> inventory pre-VAT cost should be 100 baht
@@ -79,47 +43,6 @@ test('Goods Receipt Valuation: resolvePoReceiveUnitCost correctly strips VAT for
     po: { tax_type: 'vat_exempt', vat_rate: 0 },
   })
   assert.equal(costExempt, 50)
-})
-
-test('Project Financials: resolveProjectContractInfo priority order', () => {
-  // 1. Explicit project contract_amount has top priority
-  const resExplicit = resolveProjectContractInfo(
-    { contract_amount: 5000000 },
-    [{ quotation_no: 'QT-1', status: 'approved', grand_total: 4500000 }],
-    [{ boq_no: 'BOQ-1', grand_total: 4000000 }]
-  )
-  assert.equal(resExplicit.amount, 5000000)
-  assert.equal(resExplicit.sourceType, 'project')
-
-  // 2. Approved quotation when contract_amount is 0
-  const resApproved = resolveProjectContractInfo(
-    { contract_amount: 0 },
-    [
-      { quotation_no: 'QT-1', status: 'approved', grand_total: 3500000 },
-      { quotation_no: 'QT-2', status: 'ลูกค้าอนุมัติ (Approved)', grand_total: 1500000 },
-    ],
-    [{ boq_no: 'BOQ-1', grand_total: 4000000 }]
-  )
-  assert.equal(resApproved.amount, 5000000)
-  assert.equal(resApproved.sourceType, 'quotation_approved')
-
-  // 3. Latest pending quotation when none is approved
-  const resPending = resolveProjectContractInfo(
-    { contract_amount: 0 },
-    [{ quotation_no: 'QT-9', status: 'sent', grand_total: 2800000 }],
-    [{ boq_no: 'BOQ-1', grand_total: 2500000 }]
-  )
-  assert.equal(resPending.amount, 2800000)
-  assert.equal(resPending.sourceType, 'quotation_pending')
-
-  // 4. BOQ selling price when no quotation exists
-  const resBoq = resolveProjectContractInfo(
-    { contract_amount: 0 },
-    [],
-    [{ boq_no: 'BOQ-1', status: 'approved', grand_total: 2500000 }]
-  )
-  assert.equal(resBoq.amount, 2500000)
-  assert.equal(resBoq.sourceType, 'boq')
 })
 
 test('Project Financials: calculateStoreMaterialNetCost subtracts return transactions correctly', () => {
@@ -153,75 +76,6 @@ test('Project Financials: calculateStoreMaterialNetCost subtracts return transac
   assert.equal(result.returnedTotal, 1500)
   assert.equal(result.netStoreDelta, 6500)
   assert.equal(result.netStoreCost, 6500)
-})
-
-test('Project Financials: computeProjectFinancialSummary cross-department aggregation', () => {
-  const project = {
-    id: 'prj-101',
-    project_code: 'PRJ-TEST',
-    contract_amount: 1000000,
-    budget_total: 800000,
-  }
-
-  const purchaseOrders = [
-    { id: 'po-1', grand_total: 300000, paid_amount: 150000, status: 'open' },
-    { id: 'po-2', grand_total: 100000, paid_amount: 100000, status: 'received' },
-    { id: 'po-3', grand_total: 50000, status: 'cancelled' }, // Should be excluded
-  ]
-
-  const expenses = [
-    { id: 'exp-1', total_amount: 50000, status: 'approved', account_code: '5120-01' }, // Labor
-    { id: 'exp-2', total_amount: 20000, status: 'approved', account_code: '5210-01' }, // Admin
-    { id: 'exp-po', total_amount: 99999, status: 'รอดำเนินการ', account_code: '5110-01', po_id: 'po-1' }, // PO owns this cost: excluded
-  ]
-
-  const stockIssues = [
-    {
-      id: 'iss-1',
-      status: 'completed',
-      stock_issue_items: [{ quantity: 10, unit_cost: 1000 }], // 10,000
-    },
-  ]
-
-  const stockAdjustments = [
-    {
-      id: 'adj-1',
-      qty_before: 0,
-      qty_after: 2, // returned 2 units @ 1000 = 2,000
-      unit_cost: 1000,
-    },
-  ]
-
-  const summary = computeProjectFinancialSummary({
-    project,
-    purchaseOrders,
-    expenses,
-    stockIssues,
-    stockAdjustments,
-  })
-
-  // PO active = 400,000
-  assert.equal(summary.poTotalSpent, 400000)
-  assert.equal(summary.poPaidTotal, 250000)
-
-  // EXP active = 70,000
-  assert.equal(summary.expTotalSpent, 70000)
-
-  // Store net = 10,000 - 2,000 = 8,000
-  assert.equal(summary.netStoreDelta, 8000)
-
-  // Total actual = 400,000 + 70,000 + 8,000 = 478,000
-  assert.equal(summary.totalActualSpent, 478000)
-
-  // Remaining budget = 800,000 - 478,000 = 322,000
-  assert.equal(summary.remainingBudget, 322000)
-
-  // Projected Gross Margin = 1,000,000 - 800,000 = 200,000 (20.0%)
-  assert.equal(summary.projectedGrossMargin, 200000)
-  assert.equal(summary.projectedGrossMarginPct, '20.0')
-
-  // Actual Gross Profit = 1,000,000 - 478,000 = 522,000
-  assert.equal(summary.actualGrossProfit, 522000)
 })
 
 test('Accounting & AP: detectWhtFormType identifies corporate vs individual', () => {

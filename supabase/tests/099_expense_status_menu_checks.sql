@@ -34,9 +34,15 @@ begin
   v_msg := pg_temp.err(format('select set_expense_status(%L, %L)', v_e.id, 'รอดำเนินการ'));
   if v_msg not like '%เหตุผล%' then raise exception 'check2: got [%]', v_msg; end if;
   perform set_expense_status(v_e.id, 'รอดำเนินการ', 'TEST-099');
-  select count(*) into v_live from payment_transactions p join journal_entries j on j.id = p.journal_entry_id
-  where p.document_id = v_e.id and (p.status <> 'cancelled' or j.accounting_status <> 'ยกเลิก');
+  -- the payment journal is approved at once, so it is reversed, not cancelled
+  select count(*) into v_live from payment_transactions p
+  where p.document_id = v_e.id and p.status <> 'cancelled';
   if v_live <> 0 then raise exception 'check2: payment still live'; end if;
+  if (select coalesce(sum(l.debit - l.credit), 0) from journal_entry_lines l join journal_entries j on j.id = l.journal_entry_id
+       where l.account_id = v_pa.account_id and j.accounting_status <> 'ยกเลิก'
+         and j.reference_id in (select id from payment_transactions where document_id = v_e.id)) <> 0 then
+    raise exception 'check2: the payment journal was not reversed';
+  end if;
 
   -- check3: advance + reimbursement, then back to "waiting for reimbursement" keeps the advance
   perform pay_expense(v_e.id, 1070, current_date, 'employee_advance', null, null, null, '[]', 'TEST-099');

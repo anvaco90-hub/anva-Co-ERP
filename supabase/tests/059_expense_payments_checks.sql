@@ -80,7 +80,7 @@ begin
   assert pg_temp.jv_amt(v_pt.journal_entry_id, v_p3, 'cr') = 30, 'check1: Cr pnd3';
   assert (select sum(debit) - sum(credit) from journal_entry_lines where journal_entry_id = v_pt.journal_entry_id) = 0,
     'check1: balanced';
-  assert (select accounting_status from journal_entries where id = v_pt.journal_entry_id) = 'รอดำเนินการ', 'check1: JV pending';
+  assert (select accounting_status from journal_entries where id = v_pt.journal_entry_id) = 'อนุมัติแล้ว', 'check1: JV approved';
   assert (select count(*) from tax_records where journal_entry_id = v_pt.journal_entry_id
           and tax_type = 'WHT_3' and base_amount = 1000 and wht_amount = 30) = 1, 'check1: WHT tax record';
   assert pg_temp.pay_status(v_e) = 'ชำระเงินแล้ว', 'check1: paid status';
@@ -215,14 +215,16 @@ begin
   assert pg_get_functiondef('public.pay_expense(uuid, numeric, date, text, uuid, text, text, jsonb, text)'::regprocedure)
     ilike '%for update%', 'check7: for update';
 
-  -- 8. cancel a payment: pending JV -> ยกเลิก, WHT record voided, remaining restored; twice refused;
+  -- 8. cancel a payment: the JV (approved on payment) is reversed, WHT record voided, remaining restored; twice refused;
   --    an approved JV gets a reversing JV
   v_e := pg_temp.mk_exp(1000, 'vat_excluded', 3, 'WHT_3');
   v_pt := pay_expense(v_e, 535, current_date, 'transfer', v_bank, null, null, '[]', null);
   assert v_pt.wht_amount = 15, 'check8: wht 15';
   assert pg_temp.err(format('select cancel_expense_payment(%L, '' '')', v_pt.id)) <> '', 'check8: reason required';
   perform cancel_expense_payment(v_pt.id, 'TEST-059 ยกเลิก');
-  assert (select accounting_status from journal_entries where id = v_pt.journal_entry_id) = 'ยกเลิก', 'check8: JV voided';
+  assert (select accounting_status from journal_entries where id = v_pt.journal_entry_id) = 'อนุมัติแล้ว'
+    and exists (select 1 from journal_entries where reference_type = 'PAY' and reference_id = v_pt.id and id <> v_pt.journal_entry_id
+                and accounting_status = 'อนุมัติแล้ว'), 'check8: JV reversed';
   assert not exists (select 1 from tax_records where journal_entry_id = v_pt.journal_entry_id and status <> 'ยกเลิก'),
     'check8: WHT record voided';
   select * into v_pt2 from payment_transactions where id = v_pt.id;

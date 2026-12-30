@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Link, useOutletContext } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
-import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
+import { fetchUnifiedVendors, buildEntityLookupMap, ensureLegacyVendorId } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
   Building2, Calendar, Filter, Search, Download, RefreshCw, FileText,
@@ -13,7 +14,26 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import { showCancelBlockers } from '../../lib/cancelBlockers'
+import { isApAwaitingReceipt } from '../../lib/apLedger'
+import { isCancelledStatus } from '../../lib/projectFinancials'
+import { apAwaitingSummary } from '../../lib/apReport'
 import Modal from '../../components/common/Modal'
+import SlipLinks from '../../components/payment/SlipLinks'
+import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
+import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { asResult, loadErrorOf } from '../../lib/loadError'
+import Button from '../../components/common/Button'
+import { localToday } from '../../lib/dates'
+import FilterSelect from '../../components/common/FilterSelect'
+import StatusBadge from '../../components/common/StatusBadge'
+import { cancelApOpening, createApOpening } from '../../lib/openingBalances'
+import { rpcErrorText } from '../../lib/rpcErrors'
+import { promptDialog } from '../../lib/confirmDialog'
+import { toast } from '../../lib/toast'
+
+const isApOpening = (ap) => !ap.po_id && String(ap.ap_no || '').startsWith('AP-OB-')
 
 export default function ApAgingPage() {
   const { profile } = useAuth()
@@ -22,18 +42,21 @@ export default function ApAgingPage() {
   const dateFilter = outletCtx.dateFilter || localDateFilter
   const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   // Filters
   const [asOfDate, setAsOfDate] = useState(today)
   const [agingMethod, setAgingMethod] = useState('due_date') // 'due_date' | 'doc_date'
   const [selectedVendorId, setSelectedVendorId] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
+  const [showPaidOpening, setShowPaidOpening] = useState(false) // the only way to reach the payment of a settled opening payable
 
   // Data
   const [apList, setApList] = useState([])
+  const [receivedPoIds, setReceivedPoIds] = useState(null) // null until loaded or when it cannot be read: nothing is held back
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
   const [selectedApDetail, setSelectedApDetail] = useState(null)
   const [showOpeningModal, setShowOpeningModal] = useState(false)
@@ -41,14 +64,15 @@ export default function ApAgingPage() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [apRes, vndRes] = await Promise.all([
+      const [apRes, vndRes, grRes] = await Promise.all([
         fetchAll(() => supabase
           .from('accounts_payable')
           .select('*, vendors(id, vendor_code, vendor_name, tax_id), purchase_orders(id, po_no, project_id, projects(id, project_code, project_name))')
           .order('created_at', { ascending: false })),
-        fetchUnifiedVendors().catch(() => []),
-      ]).then(([rawApRes, unifiedVnds]) => {
-        const vndList = unifiedVnds || []
+        asResult(fetchUnifiedVendors()),
+        fetchAll(() => supabase.from('goods_receipts').select('po_id').not('po_id', 'is', null)),
+      ]).then(([rawApRes, rawVndRes, rawGrRes]) => {
+        const vndList = rawVndRes.data || []
         const vndMap = buildEntityLookupMap(vndList)
         const enriched = (rawApRes?.data || []).map((ap) => {
           const matched =
@@ -63,15 +87,19 @@ export default function ApAgingPage() {
         })
         return [
           { ...rawApRes, data: enriched },
-          { data: vndList, error: null },
+          rawVndRes,
+          rawGrRes,
         ]
       })
 
+      setLoadError(loadErrorOf(apRes, vndRes))
       setApList(apRes.data || [])
+      setReceivedPoIds(grRes?.error ? null : new Set((grRes?.data || []).map((g) => g.po_id)))
       setVendors(vndRes.data || [])
     } catch (err) {
       console.error('Error loading AP aging data:', err)
       setToastMsg({ text: 'ไม่สามารถโหลดข้อมูลเจ้าหนี้ได้', type: 'error' })
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -85,8 +113,10 @@ export default function ApAgingPage() {
   const agingRows = useMemo(() => {
     return apList
       .filter((ap) => {
+        if (isCancelledStatus(ap.status)) return false
+        if (isApAwaitingReceipt(ap, receivedPoIds)) return false // a PO with no receipt is a commitment, not an aged payable (same rule as the dashboard)
         const remaining = Number(ap.remaining_amount ?? ap.total_debt ?? 0)
-        if (remaining <= 0.01) return false // Already fully paid
+        if (remaining <= 0.01 && !(showPaidOpening && isApOpening(ap))) return false // Already fully paid
         const docDate = ap.created_at ? ap.created_at.slice(0, 10) : ap.due_date
         const targetDate = agingMethod === 'due_date' ? ap.due_date : docDate
         if (!matchesAccountingDateFilter(targetDate, dateFilter)) return false
@@ -108,6 +138,7 @@ export default function ApAgingPage() {
 
         return {
           id: ap.id,
+          is_opening: isApOpening(ap),
           doc_no: ap.po_no || ap.invoice_no || 'AP-DOC',
           doc_date: docDate,
           due_date: ap.due_date,
@@ -129,7 +160,8 @@ export default function ApAgingPage() {
           over90: bucket === 'over90' ? remaining : 0,
         }
       })
-  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate, dateFilter])
+  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate, dateFilter, receivedPoIds, showPaidOpening])
+  const awaiting = useMemo(() => apAwaitingSummary(apList, receivedPoIds), [apList, receivedPoIds])
 
   // Aggregate totals
   const totals = useMemo(() => {
@@ -184,136 +216,97 @@ export default function ApAgingPage() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-steel-200 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-              <Building2 className="h-4 w-4" />
-            </span>
-            <h1 className="text-xl font-bold text-ink">
-              รายงานเจ้าหนี้ตามเอกสาร (Accounts Payable Aging Report)
-            </h1>
-          </div>
-          <p className="text-xs text-steel-500 mt-1">
-            วิเคราะห์อายุหนี้ค้างชำระผู้จำหน่ายและผู้รับเหมาเพื่อวางแผนกระแสเงินสดจ่ายและรักษาเครดิตเทอม
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>ยอดยกมาเจ้าหนี้</span>
-          </button>
-          <button
-            onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export Excel
-          </button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        icon={Building2}
+        title="รายงานเจ้าหนี้"
+        subtitle="อายุหนี้คงค้างของผู้ขายและผู้รับเหมา เพื่อวางแผนการจ่ายเงิน"
+        actions={
+          <>
+            <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}>ยอดยกมาเจ้าหนี้</Button>
+            <Button icon={<Download className="h-4 w-4" />} onClick={handleExportCSV}>ส่งออก Excel</Button>
+          </>
+        }
+      />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {toastMsg.text && (
-        <div className="p-3 rounded-lg text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+        <div className="p-3 rounded-lg text-sm font-semibold bg-rose-50 text-rose-800 border border-rose-200">
           {toastMsg.text}
         </div>
       )}
 
+      {awaiting.count > 0 && (
+        <div className="px-3 py-2 rounded-lg text-sm bg-amber-50 text-amber-800 border border-amber-200">
+          ไม่รวมเจ้าหนี้ของ {awaiting.count} PO ที่ยังไม่รับของ (ทั้งระบบ คงเหลือ {formatBaht(awaiting.remaining)}) เพราะยังไม่ถึงกำหนดชำระ
+        </div>
+      )}
+
       {/* KPI Cards (Aging Buckets) */}
-      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
-        <div className="p-3 bg-white rounded-xl border border-steel-200 shadow-sm">
-          <div className="text-[10px] text-steel-500 font-medium">ยอดหนี้ AP รวม (Total AP)</div>
-          <div className="text-base font-bold text-ink font-sans tabular-nums mt-0.5">{formatBaht(totals.remaining)}</div>
-        </div>
-        <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
-          <div className="text-[10px] text-emerald-700 font-medium">ยังไม่ครบกำหนด (Current)</div>
-          <div className="text-base font-bold text-emerald-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.current)}</div>
-        </div>
-        <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
-          <div className="text-[10px] text-sky-700 font-medium">เกิน 1-30 วัน</div>
-          <div className="text-base font-bold text-sky-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d1_30)}</div>
-        </div>
-        <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 shadow-sm">
-          <div className="text-[10px] text-amber-700 font-medium">เกิน 31-60 วัน</div>
-          <div className="text-base font-bold text-amber-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d31_60)}</div>
-        </div>
-        <div className="p-3 bg-orange-50 rounded-xl border border-orange-200 shadow-sm">
-          <div className="text-[10px] text-orange-700 font-medium">เกิน 61-90 วัน</div>
-          <div className="text-base font-bold text-orange-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d61_90)}</div>
-        </div>
-        <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 shadow-sm">
-          <div className="text-[10px] text-rose-700 font-medium">มากกว่า 90 วัน</div>
-          <div className="text-base font-bold text-rose-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.over90)}</div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        {[
+          ['คงค้างรวม', totals.remaining, 'text-slate-900 dark:text-slate-100'],
+          ['ยังไม่ครบกำหนด', totals.current, 'text-emerald-700'],
+          ['เกินกำหนด 1-30 วัน', totals.d1_30, 'text-sky-700'],
+          ['เกินกำหนด 31-60 วัน', totals.d31_60, 'text-amber-700'],
+          ['เกินกำหนด 61-90 วัน', totals.d61_90, 'text-orange-700'],
+          ['เกินกำหนดเกิน 90 วัน', totals.over90, 'text-rose-700'],
+        ].map(([label, v, tone]) => (
+          <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
+            <div className={`text-lg font-bold tabular-nums ${tone}`}>{formatBaht(v)}</div>
+          </div>
+        ))}
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-steel-200 shadow-sm">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* As of Date */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold text-steel-700 flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5 text-steel-500" /> ณ วันที่:
-            </span>
-            <input
-              type="date"
-              value={asOfDate}
-              onChange={(e) => setAsOfDate(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs font-medium text-ink focus:ring-1 focus:ring-sky-500"
-            />
-          </div>
-
-          {/* Aging Method */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold text-steel-700">วิเคราะห์อายุ:</span>
-            <select
-              value={agingMethod}
-              onChange={(e) => setAgingMethod(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs font-semibold text-ink bg-white"
-            >
-              <option value="due_date">ตามวันที่ครบกำหนด (Due Date)</option>
-              <option value="doc_date">ตามวันที่เอกสาร (Document Date)</option>
-            </select>
-          </div>
-
-          {/* Vendor Selection */}
-          <div className="flex items-center gap-1.5 text-xs min-w-[240px]">
-            <span className="font-bold text-steel-700 shrink-0">ผู้จำหน่าย:</span>
-            <SearchableSelect
-              value={selectedVendorId}
-              onChange={(val) => setSelectedVendorId(val)}
-              options={[
-                { value: 'ALL', label: 'ทุกผู้จำหน่าย (All Vendors)' },
-                ...vendors.map((v) => ({
-                  value: v.id,
-                  label: v.vendor_name,
-                  subLabel: v.tax_id || '',
-                  keywords: `${v.vendor_name} ${v.tax_id || ''}`,
-                })),
-              ]}
-              size="sm"
-            />
-          </div>
-        </div>
-
-        {/* Search */}
-        <div className="relative min-w-[200px]">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-steel-400" />
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="relative min-w-[220px] flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
-            placeholder="ค้นหาเลขที่, ผู้จำหน่าย..."
+            placeholder="ค้นหาเลขที่ / ผู้ขาย"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
+            className="erp-field pl-9"
           />
         </div>
+        <label className="flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+            <Calendar className="h-4 w-4 text-slate-400 dark:text-slate-500" /> ณ วันที่
+          </span>
+          <input type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} className="erp-field w-auto" />
+        </label>
+        <label className="flex items-center gap-1.5">
+          <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">นับอายุตาม</span>
+          <FilterSelect
+            value={agingMethod}
+            ariaLabel="นับอายุตาม"
+            onChange={setAgingMethod}
+            options={[{ value: 'due_date', label: 'วันครบกำหนด' }, { value: 'doc_date', label: 'วันที่เอกสาร' }]}
+            className="w-48"
+          />
+        </label>
+        <div className="min-w-[240px]">
+          <SearchableSelect
+            value={selectedVendorId}
+            onChange={(val) => setSelectedVendorId(val)}
+            options={[
+              { value: 'ALL', label: 'ทุกผู้ขาย' },
+              ...vendors.map((v) => ({
+                value: v.id,
+                label: v.vendor_name,
+                subLabel: v.tax_id || '',
+                keywords: `${v.vendor_name} ${v.tax_id || ''}`,
+              })),
+            ]}
+            size="sm"
+          />
+        </div>
+        <label className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">
+          <input type="checkbox" checked={showPaidOpening} onChange={(e) => setShowPaidOpening(e.target.checked)} />
+          แสดงยอดยกมาที่จ่ายครบแล้ว
+        </label>
       </div>
 
       {/* Date / Month / Year Filter */}
@@ -324,47 +317,47 @@ export default function ApAgingPage() {
       />
 
       {/* AP Aging Table */}
-      <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900">
         <div className="overflow-x-auto">
-          <table className="table-auto w-full text-left text-xs text-steel-600">
+          <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
             <thead className="erp-thead">
               <tr>
-                <th className="px-3.5 py-2.5 whitespace-nowrap">เลขที่เอกสาร / PO</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">วันนัดชำระ</th>
-                <th className="px-3.5 py-2.5 min-w-[180px]">ผู้จำหน่าย / คู่ค้า</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">โครงการ</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">เครดิต (วัน)</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">เกิน (วัน)</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-emerald-800">ยังไม่ครบกำหนด</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-sky-800">1-30 วัน</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-amber-800">31-60 วัน</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-orange-800">61-90 วัน</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-rose-800">&gt; 90 วัน</th>
-                <th className="px-3.5 py-2.5 text-right whitespace-nowrap font-bold text-ink">ค้างจ่ายสุทธิ</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">ดูข้อมูล</th>
+                <th className="px-2 py-2 whitespace-nowrap">เลขที่เอกสาร / PO</th>
+                <th className="px-2 py-2 whitespace-nowrap">วันนัดชำระ</th>
+                <th className="px-2 py-2 min-w-[140px]">ผู้ขาย / ผู้รับเหมา</th>
+                <th className="px-2 py-2 whitespace-nowrap">โครงการ</th>
+                <th className="px-2 py-2 text-center">เครดิต (วัน)</th>
+                <th className="px-2 py-2 text-center">เกิน (วัน)</th>
+                <th className="px-2 py-2 text-right text-emerald-800">ยังไม่ครบกำหนด</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-sky-800">1-30 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-amber-800">31-60 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-orange-800">61-90 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-rose-800">เกิน 90 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap font-bold text-slate-900 dark:text-slate-100">คงค้าง</th>
+                <th className="px-2 py-2 text-center whitespace-nowrap">ดู</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-steel-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan="13" className="erp-empty">
-                    กำลังโหลดข้อมูลเจ้าหนี้คงค้าง...
+                    กำลังโหลดข้อมูล...
                   </td>
                 </tr>
               ) : agingRows.length === 0 ? (
                 <tr>
                   <td colSpan="13" className="erp-empty">
-                    ไม่พบรายการเจ้าหนี้คงค้าง ณ วันที่เลือก
+                    ไม่มีเจ้าหนี้คงค้าง ณ วันที่เลือก
                   </td>
                 </tr>
               ) : (
                 agingRows.map((row) => (
                   <tr
                     key={row.id}
-                    onClick={() => setSelectedApDetail(row)}
-                    className="hover:bg-sky-50/60 dark:hover:bg-slate-800/80 cursor-pointer transition group"
+                    {...rowClick(() => setSelectedApDetail(row))}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition group"
                   >
-                    <td className="px-3.5 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
+                    <td className="px-2 py-1.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                       {row.po_id ? (
                         <Link
                           to={`/purchasing/po/${row.po_id}`}
@@ -377,13 +370,13 @@ export default function ApAgingPage() {
                         <span>{row.doc_no}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap font-mono font-bold text-ink">
-                      {row.due_date}
+                    <td className="px-2 py-1.5 whitespace-nowrap tabular-nums text-slate-900 dark:text-slate-100">
+                      {formatThaiDate(row.due_date)}
                     </td>
-                    <td className="px-3.5 py-2.5 font-semibold text-ink min-w-[180px]">
+                    <td className="px-2 py-1.5 font-semibold text-slate-900 min-w-[140px] dark:text-slate-100">
                       {row.vendor_name}
                     </td>
-                    <td className="px-3 py-2.5 text-sky-700 whitespace-nowrap">
+                    <td className="px-2 py-1.5 text-sky-700 whitespace-nowrap">
                       {row.project_id ? (
                         <Link
                           to={`/projects/${row.project_id}`}
@@ -397,35 +390,35 @@ export default function ApAgingPage() {
                         <span>{row.project_code}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-center font-mono whitespace-nowrap">
+                    <td className="px-2 py-1.5 text-center font-mono whitespace-nowrap">
                       {row.credit_days}
                     </td>
-                    <td className="px-3 py-2.5 text-center font-mono font-bold whitespace-nowrap">
+                    <td className="px-2 py-1.5 text-center font-mono font-bold whitespace-nowrap">
                       {row.diffDays > 0 ? (
-                        <span className="text-rose-600">+{row.diffDays}</span>
+                        <span className="text-rose-600">{row.diffDays}</span>
                       ) : (
                         <span className="text-emerald-600">0</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap tabular-nums">
                       {row.current > 0 ? formatBaht(row.current) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-sky-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-sky-700 whitespace-nowrap tabular-nums">
                       {row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-amber-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-amber-700 whitespace-nowrap tabular-nums">
                       {row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-orange-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-orange-700 whitespace-nowrap tabular-nums">
                       {row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-rose-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-rose-700 whitespace-nowrap tabular-nums">
                       {row.over90 > 0 ? formatBaht(row.over90) : '-'}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono font-bold text-ink bg-steel-50/50 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-bold text-slate-900 bg-slate-50/50 whitespace-nowrap tabular-nums dark:text-slate-100 dark:bg-slate-800/60">
                       {formatBaht(row.remaining)}
                     </td>
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-2 py-1.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => setSelectedApDetail(row)}
@@ -442,30 +435,30 @@ export default function ApAgingPage() {
             </tbody>
             {/* Grand Total Footer */}
             {agingRows.length > 0 && (
-              <tfoot className="bg-steel-100/75 font-bold text-xs border-t-2 border-steel-300">
+              <tfoot className="bg-slate-100/75 font-bold text-sm border-t-2 border-slate-300 dark:bg-slate-800 dark:border-slate-700">
                 <tr>
-                  <td colSpan="6" className="px-3.5 py-2.5 text-right text-steel-700 whitespace-nowrap">
-                    ยอดรวมเจ้าหนี้ทุกช่วงอายุ (Grand Total):
+                  <td colSpan="6" className="px-2 py-1.5 text-right tabular-nums text-slate-700 whitespace-nowrap dark:text-slate-300">
+                    รวมทั้งหมด
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-emerald-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-emerald-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.current)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-sky-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-sky-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.d1_30)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-amber-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-amber-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.d31_60)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-orange-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-orange-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.d61_90)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-rose-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-rose-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.over90)}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right font-mono text-ink text-sm bg-steel-200/50 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-slate-900 text-sm bg-slate-200/50 whitespace-nowrap tabular-nums dark:text-slate-100">
                     {formatBaht(totals.remaining)}
                   </td>
-                  <td className="px-3 py-2.5 bg-steel-100/75"></td>
+                  <td className="px-2 py-1.5 bg-slate-100/75 dark:bg-slate-800"></td>
                 </tr>
               </tfoot>
             )}
@@ -477,7 +470,12 @@ export default function ApAgingPage() {
       {selectedApDetail && (
         <ApDetailModal
           row={selectedApDetail}
+          canWrite={() => requireWrite(profile?.role, 'accounting')}
           onClose={() => setSelectedApDetail(null)}
+          onChanged={() => {
+            setSelectedApDetail(null)
+            loadData()
+          }}
         />
       )}
 
@@ -498,10 +496,10 @@ export default function ApAgingPage() {
 }
 
 function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const [vendorId, setVendorId] = useState('')
   const [customVendorName, setCustomVendorName] = useState('')
-  const [docNo, setDocNo] = useState(`OB-AP-${new Date().toISOString().slice(2, 7).replace('-', '')}`)
+  const [docNo, setDocNo] = useState(`OB-AP-${localToday().slice(2, 7).replace('-', '')}`)
   const [invoiceDate, setInvoiceDate] = useState(today)
   const [dueDate, setDueDate] = useState(today)
   const [amount, setAmount] = useState('')
@@ -520,20 +518,17 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
     setSaving(true)
     setErr('')
     try {
-      const { error: insErr } = await supabase.from('accounts_payable').insert({
-        ap_no: `AP-OB-${Date.now().toString().slice(-6)}`,
-        vendor_id: selectedVendor?.id || null,
-        vendor_name: resolvedVendorName,
-        invoice_no: docNo.trim() || `OB-AP-${Date.now().toString().slice(-4)}`,
-        invoice_date: invoiceDate,
-        due_date: dueDate,
-        total_debt: numAmt,
-        paid_amount: 0,
-        remaining_amount: numAmt,
-        status: 'pending',
-        credit_days: 30,
+      // the picker can hold a contacts id; accounts_payable.vendor_id references vendors
+      const legacyVendorId = selectedVendor ? await ensureLegacyVendorId(selectedVendor) : null
+      if (selectedVendor && !legacyVendorId) throw new Error('เชื่อมผู้จำหน่ายกับทะเบียนผู้ขายไม่สำเร็จ ยังไม่ได้บันทึก')
+      await createApOpening({
+        vendorId: legacyVendorId,
+        vendorName: resolvedVendorName,
+        invoiceNo: docNo,
+        invoiceDate,
+        dueDate,
+        amount: numAmt,
       })
-      if (insErr) throw insErr
       onSuccess()
     } catch (error) {
       setErr(error.message || 'บันทึกยอดยกมาเจ้าหนี้ไม่สำเร็จ')
@@ -546,13 +541,13 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
     <Modal onClose={onClose} size="sm">
       <form
         onSubmit={handleSubmit}
-        className="p-5 space-y-4 text-xs"
+        className="p-5 space-y-4 text-sm"
       >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            บันทึกยอดยกมาเจ้าหนี้ (AP Opening Balance)
+            บันทึกยอดยกมาเจ้าหนี้
           </h3>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer">
+          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer dark:text-slate-500">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -578,7 +573,7 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
                 placeholder="หรือพิมพ์ชื่อเจ้าหนี้ / ร้านค้า..."
                 value={customVendorName}
                 onChange={(e) => setCustomVendorName(e.target.value)}
-                className="w-full mt-1.5 px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-900"
+                className="w-full mt-1.5 px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-900 dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
               />
             )}
           </div>
@@ -590,7 +585,7 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
                 required
                 value={docNo}
                 onChange={(e) => setDocNo(e.target.value)}
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
               />
             </div>
             <div>
@@ -603,7 +598,7 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 font-bold"
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 font-bold dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
               />
             </div>
           </div>
@@ -614,7 +609,7 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
                 type="date"
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
               />
             </div>
             <div>
@@ -624,13 +619,13 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
                 required
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
               />
             </div>
           </div>
         </div>
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 cursor-pointer">
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 cursor-pointer dark:text-slate-400 dark:border-slate-700">
             ยกเลิก
           </button>
           <button
@@ -646,125 +641,144 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
   )
 }
 
-function ApDetailModal({ row, onClose }) {
+// Payments of a payable and their slips. Only an opening payable is cancelled here: a PO payable is handled on its PO.
+function ApPayments({ row, canWrite, onChanged }) {
+  const [payments, setPayments] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    supabase
+      .from('payment_transactions')
+      .select('id, transaction_no, payment_date, amount_paid, status, slip_keys')
+      .in('document_type', ['AP', 'PO'])
+      .in('document_id', [row.id, row.po_id].filter(Boolean)) // a PO is paid against the PO or against its payable
+      .order('payment_date')
+      .then(({ data, error: err }) => {
+        if (err) setError(rpcErrorText(err))
+        else setPayments((data || []).filter((p) => p.status !== 'cancelled'))
+      })
+  }, [row.id, row.po_id])
+
+  const run = async (message, title, action, done, target) => {
+    if (!canWrite()) return
+    const reason = await promptDialog(message, { title, danger: true, placeholder: 'เหตุผลการยกเลิก' })
+    if (!reason?.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      await action(reason.trim())
+      toast(done, 'success')
+      onChanged()
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+      if (target) await showCancelBlockers({ ...target, error: err })
+    }
+  }
+  const cancelPayment = (p) =>
+    run(`ยกเลิกการจ่าย ${p.transaction_no || ''} ${formatBaht(p.amount_paid)} และกลับรายการบัญชี`, 'ยกเลิกการจ่ายเงิน', async (reason) => {
+      const { error: err } = await supabase.rpc('cancel_po_payment', { p_payment_id: p.id, p_reason: reason })
+      if (err) throw new Error(rpcErrorText(err))
+    }, 'ยกเลิกการจ่ายเงินแล้ว', { type: 'PAYMENT', id: p.id, docNo: p.transaction_no })
+  const cancelOpening = () =>
+    run(`ยกเลิกยอดยกมา ${row.doc_no} ${formatBaht(row.total_debt)} และกลับรายการบัญชี`, 'ยกเลิกยอดยกมาเจ้าหนี้',
+      (reason) => cancelApOpening(row.id, reason), 'ยกเลิกยอดยกมาแล้ว')
+
+  if (!row.is_opening && !error && !payments?.length) return null
+
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-bold text-slate-900 dark:text-white">{row.is_opening ? 'ยอดยกมา: การจ่ายเงินและการยกเลิก' : 'รายการจ่ายเงิน'}</h4>
+      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {payments?.map((p) => (
+        <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700">
+          <span>{p.transaction_no} · {formatThaiDate(p.payment_date)} · {formatBaht(p.amount_paid)}</span>
+          <div className="flex items-center gap-3">
+            <SlipLinks keys={p.slip_keys} />
+            {row.is_opening && <Button variant="danger" size="sm" disabled={busy} onClick={() => cancelPayment(p)}>ยกเลิกการจ่าย</Button>}
+          </div>
+        </div>
+      ))}
+      {row.is_opening && payments?.length === 0 && (
+        <Button variant="danger" size="sm" loading={busy} onClick={cancelOpening}>ยกเลิกยอดยกมานี้</Button>
+      )}
+      {row.is_opening && payments?.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">ต้องยกเลิกการจ่ายทุกรายการก่อน จึงจะยกเลิกยอดยกมาได้</p>}
+    </div>
+  )
+}
+
+function ApDetailModal({ row, canWrite, onClose, onChanged }) {
   if (!row) return null
 
   const isOverdue = row.diffDays > 0
 
   return (
     <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Modal Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-              <FileText className="w-5 h-5 text-sky-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white font-mono">{row.doc_no}</h3>
-                <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                  isOverdue ? 'bg-rose-500/30 text-rose-300 border border-rose-400/40' : 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/40'
-                }`}>
-                  {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
-                </span>
-              </div>
-              <p className="text-xs text-steel-300">
-                รายละเอียดเจ้าหนี้การค้า (Accounts Payable Aging Detail)
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-steel-400 hover:text-white hover:bg-white/10 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+        <div className="px-4 pt-4">
+          <DetailHeader
+            icon={FileText}
+            title="รายละเอียดเจ้าหนี้"
+            no={row.doc_no}
+            onClose={onClose}
+            badges={
+              <StatusBadge group={isOverdue ? 'danger' : 'success'} label={isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'} />
+            }
+          />
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-xs text-steel-700 dark:text-slate-300">
-          {/* Vendor & Project Info Card */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-steel-50/80 dark:bg-slate-800/50 p-4 rounded-xl border border-steel-200 dark:border-slate-700">
-            <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">ผู้จำหน่าย / เจ้าหนี้</p>
-              <p className="text-sm font-bold text-steel-900 dark:text-white mt-0.5">{row.vendor_name}</p>
-              <p className="text-[11px] text-steel-500 font-mono mt-0.5">เลขประจำตัวผู้เสียภาษี: {row.vendor_tax_id}</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">โครงการ / ไซต์งาน</p>
-              {row.project_id ? (
-                <Link
-                  to={`/projects/${row.project_id}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-700 dark:text-sky-400 hover:underline mt-0.5"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-sky-500" />
+        <div className="p-4 overflow-y-auto space-y-3 text-sm text-slate-700 dark:text-slate-300">
+          <DetailSplit
+            info={[
+              ['ผู้จำหน่าย', row.vendor_name],
+              ['เลขผู้เสียภาษี', <span className="font-mono">{row.vendor_tax_id}</span>],
+              ['โครงการ', row.project_id ? (
+                <Link to={`/projects/${row.project_id}`} className="text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" />
                   <span>[{row.project_code}]</span>
-                  <ExternalLink className="w-3 h-3 text-steel-400" />
+                  <ExternalLink className="h-3 w-3" />
                 </Link>
-              ) : (
-                <p className="text-sm font-semibold text-steel-700 dark:text-slate-300 mt-0.5">{row.project_code}</p>
-              )}
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันครบกำหนดชำระ (Due Date)</p>
-              <p className="text-sm font-mono font-bold text-steel-900 dark:text-white mt-0.5">{row.due_date}</p>
-              <p className="text-[11px] text-steel-500 mt-0.5">เครดิตเทอม: {row.credit_days} วัน</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันที่เอกสาร / บันทึกหนี้</p>
-              <p className="text-sm font-mono text-steel-900 dark:text-white mt-0.5">{row.doc_date || '-'}</p>
-              <p className="text-[11px] text-steel-500 mt-0.5">ช่วงอายุ: {row.bucket}</p>
-            </div>
-          </div>
-
-          {/* Debt Summary Cards */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl bg-steel-100/70 dark:bg-slate-800 text-center">
-              <span className="text-[11px] text-steel-500 dark:text-slate-400 block font-bold">ยอดหนี้ตั้งต้น</span>
-              <span className="text-sm font-mono font-bold text-steel-900 dark:text-white tabular-nums">
-                {formatBaht(row.total_debt || row.remaining)}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-center border border-emerald-200 dark:border-emerald-800">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 block font-bold">จ่ายชำระแล้ว</span>
-              <span className="text-sm font-mono font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
-                {formatBaht(row.paid_amount || 0)}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-center border border-rose-200 dark:border-rose-800">
-              <span className="text-[11px] text-rose-700 dark:text-rose-400 block font-bold">ยอดคงค้างสุทธิ</span>
-              <span className="text-base font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
-                {formatBaht(row.remaining)}
-              </span>
-            </div>
-          </div>
+              ) : row.project_code],
+              ['วันที่เอกสาร', row.doc_date ? formatThaiDate(row.doc_date) : '-'],
+              ['วันครบกำหนด', `${formatThaiDate(row.due_date)} (เครดิต ${row.credit_days} วัน)`],
+              ['ช่วงอายุ', row.bucket === 'current' ? 'ยังไม่ถึงกำหนด' : row.bucket === 'over90' ? 'เกิน 90 วัน' : `${row.bucket} วัน`],
+            ]}
+            amounts={[
+              { label: 'ยอดหนี้ตั้งต้น', value: formatBaht(row.total_debt || row.remaining) },
+              { label: 'จ่ายชำระแล้ว', value: formatBaht(row.paid_amount || 0) },
+              { label: 'ยอดคงค้างสุทธิ', value: formatBaht(row.remaining), total: true, tone: '!text-rose-700 dark:!text-rose-400' },
+            ]}
+          />
 
           {/* Aging Distribution */}
           <div>
-            <h4 className="text-xs font-bold text-steel-900 dark:text-white mb-2">การกระจายตามช่วงอายุหนี้ (Aging Distribution)</h4>
-            <div className="grid grid-cols-5 gap-2 text-center text-xs">
-              <div className={`p-2 rounded-lg border ${row.current > 0 ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-2">ยอดตามช่วงอายุหนี้</h4>
+            <div className="grid grid-cols-5 gap-2 text-center text-sm">
+              <div className={`p-2 rounded-lg border ${row.current > 0 ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700'}`}>
+                <span className="text-xs text-slate-500 block font-bold dark:text-slate-400">ยังไม่ถึงกำหนด</span>
                 <span className="font-sans tabular-nums font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
               </div>
-              <div className={`p-2 rounded-lg border ${row.d1_30 > 0 ? 'bg-sky-50 border-sky-300 dark:bg-sky-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">1-30 วัน</span>
+              <div className={`p-2 rounded-lg border ${row.d1_30 > 0 ? 'bg-sky-50 border-sky-300 dark:bg-sky-950/40' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700'}`}>
+                <span className="text-xs text-slate-500 block font-bold dark:text-slate-400">1-30 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
               </div>
-              <div className={`p-2 rounded-lg border ${row.d31_60 > 0 ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">31-60 วัน</span>
+              <div className={`p-2 rounded-lg border ${row.d31_60 > 0 ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700'}`}>
+                <span className="text-xs text-slate-500 block font-bold dark:text-slate-400">31-60 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
               </div>
-              <div className={`p-2 rounded-lg border ${row.d61_90 > 0 ? 'bg-orange-50 border-orange-300 dark:bg-orange-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">61-90 วัน</span>
+              <div className={`p-2 rounded-lg border ${row.d61_90 > 0 ? 'bg-orange-50 border-orange-300 dark:bg-orange-950/40' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700'}`}>
+                <span className="text-xs text-slate-500 block font-bold dark:text-slate-400">61-90 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
               </div>
-              <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">&gt; 90 วัน</span>
+              <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700'}`}>
+                <span className="text-xs text-slate-500 block font-bold dark:text-slate-400">&gt; 90 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
               </div>
             </div>
           </div>
+
+          <ApPayments row={row} canWrite={canWrite} onChanged={onChanged} />
 
           {/* Source PO Items Breakdown */}
           {row.po_id && (
@@ -777,12 +791,12 @@ function ApDetailModal({ row, onClose }) {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex items-center justify-between">
+        <div className="px-6 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
           <div className="flex items-center gap-2">
             {row.po_id && (
               <Link
                 to={`/purchasing/po/${row.po_id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-sky-700 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 shadow-sm dark:bg-slate-900"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>ไปที่ใบสั่งซื้อ (PO)</span>
@@ -792,7 +806,7 @@ function ApDetailModal({ row, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+            className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 shadow-sm transition dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700"
           >
             ปิดหน้าต่าง
           </button>

@@ -4,7 +4,7 @@ import { cancelDocument, previewCancel } from '../../lib/salesDocumentsApi'
 import Modal from '../common/Modal'
 
 /** Previews the cascade (QT -> BL -> INV -> CN) a cancel would touch; blockers (action 'block') disable confirm. */
-export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
+export default function CancelDocDialog({ docType, docId, docNo, onClose, onDone }) {
   const [items, setItems] = useState(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,7 +31,7 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
 
   return (
     <Modal size="sm" className="space-y-3 p-5">
-        <h3 className="text-base font-bold">ยืนยันการยกเลิกเอกสาร</h3>
+        <h3 className="text-base font-bold">{`ยืนยันการยกเลิก ${docType}${docNo ? ` ${docNo}` : ''}`}</h3>
         {!items && !error && <p className="text-sm text-slate-500">กำลังตรวจสอบเอกสารที่เกี่ยวข้อง...</p>}
         {items && (
           <ul className="space-y-1 text-sm">
@@ -41,12 +41,12 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
                 className={i.action === 'block' ? 'font-semibold text-rose-600' : 'text-slate-700 dark:text-slate-200'}
               >
                 {i.doc_type} {i.doc_no}
-                {i.action === 'block' ? ' — ยกเลิกไม่ได้ (ภาษีขายยื่นแล้ว หรือรับชำระแบบเดิม) ต้องออกใบลดหนี้' : ' — จะถูกยกเลิก (ถ้ามีรับชำระ/ใบเสร็จ จะถูกกลับรายการด้วย)'}
+                {i.action === 'block' ? ' — ยกเลิกไม่ได้ (ภาษีขายยื่นแล้วหรืออยู่ในงวดที่ล็อก หรือรับชำระแบบเดิม) ต้องออกใบลดหนี้' : ' — จะถูกยกเลิก (ถ้ามีรับชำระ/ใบเสร็จ จะถูกกลับรายการด้วย)'}
               </li>
             ))}
           </ul>
         )}
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+        <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">
           เหตุผลการยกเลิก
           <textarea
             value={reason}

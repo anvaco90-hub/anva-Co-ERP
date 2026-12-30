@@ -1,5 +1,8 @@
 import { round2 } from './tax.js'
 import { isCancelledStatus } from './projectFinancials.js'
+import { REMINDER_CHANNELS, nextDueInstallment, reminderChannel, reminderFor } from './paymentReminders.js'
+import { localToday, localYmd } from './dates.js'
+import { formatThaiDate } from './accounting.js'
 
 const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
@@ -64,8 +67,8 @@ export function computeExpenseDashboardData({
   trendYear = new Date().getFullYear(),
 } = {}) {
   const refIso = referenceDate instanceof Date
-    ? referenceDate.toISOString().slice(0, 10)
-    : toIsoDate(referenceDate) || new Date().toISOString().slice(0, 10)
+    ? localYmd(referenceDate)
+    : toIsoDate(referenceDate) || localToday()
 
   const matchProject = (projectId) => {
     if (projectFilter === 'all') return true
@@ -219,31 +222,32 @@ export function computeExpenseDashboardData({
   for (const e of activeExpenses) {
     const pending = isExpensePending(e)
     const dueIso = toIsoDate(e?.due_date)
-    const daysUntilDue = dueIso ? diffDaysBetween(refIso, dueIso) : null
+    // next unpaid installment (or the whole balance) checked against the channel's reminder days
+    const next = pending ? nextDueInstallment(e, e?.payment_schedule || [], e?.paid_amount || 0) : null
+    const channel = reminderChannel(e)
+    const rem = next ? reminderFor(next.dueDate, refIso, channel) : null
 
-    if (pending && daysUntilDue !== null && daysUntilDue < 0) {
+    if (rem) {
+      const overdue = rem.level === 'overdue'
+      const part = next.seq ? `งวด ${next.seq}/${next.count} · ` : ''
       todos.push({
-        id: `exp-overdue-${e.id}`,
-        kind: 'overdue',
-        urgency: 1,
+        id: `exp-${overdue ? 'overdue' : 'duesoon'}-${e.id}`,
+        kind: overdue ? 'overdue' : 'due_soon',
+        urgency: overdue ? 1 : 2,
         docNo: e.expense_no || 'EXP',
-        title: e.description || e.expense_category || 'ค่าใช้จ่ายเกินกำหนดชำระ',
-        subLabel: `เกินกำหนด ${Math.abs(daysUntilDue)} วัน (${dueIso})`,
-        dueDate: dueIso,
-        amount: Number(e.total_amount || 0),
-        to: '/accounting/expenses?status=pending',
-      })
-    } else if (pending && daysUntilDue !== null && daysUntilDue <= 7) {
-      todos.push({
-        id: `exp-duesoon-${e.id}`,
-        kind: 'due_soon',
-        urgency: 2,
-        docNo: e.expense_no || 'EXP',
-        title: e.description || e.expense_category || 'ค่าใช้จ่ายใกล้ครบกำหนด',
-        subLabel: daysUntilDue === 0 ? `ครบกำหนดวันนี้ (${dueIso})` : `ครบกำหนดใน ${daysUntilDue} วัน (${dueIso})`,
-        dueDate: dueIso,
-        amount: Number(e.total_amount || 0),
-        to: '/accounting/expenses?status=pending',
+        title: e.description || e.expense_category || (overdue ? 'ค่าใช้จ่ายเกินกำหนดชำระ' : 'ค่าใช้จ่ายใกล้ครบกำหนด'),
+        subLabel:
+          part +
+          REMINDER_CHANNELS[channel].label +
+          ' · ' +
+          (overdue
+            ? `เกินกำหนด ${Math.abs(rem.days)} วัน (${formatThaiDate(next.dueDate)})`
+            : rem.days === 0
+              ? `ครบกำหนดวันนี้ (${formatThaiDate(next.dueDate)})`
+              : `ครบกำหนดใน ${rem.days} วัน (${formatThaiDate(next.dueDate)})`),
+        dueDate: next.dueDate,
+        amount: next.amount,
+        to: '/accounting/expenses?status=waiting_payment',
       })
     } else if (e?.reimbursement_status === 'รอคืนเงินสำรองจ่าย' || e?.status === 'รอคืนเงินสำรองจ่าย') {
       todos.push({
@@ -267,7 +271,7 @@ export function computeExpenseDashboardData({
         subLabel: `วันที่ ${toIsoDate(e.expense_date) || '-'}`,
         dueDate: dueIso || toIsoDate(e.expense_date),
         amount: Number(e.total_amount || 0),
-        to: '/accounting/expenses?status=pending',
+        to: `/accounting/expenses/${e.id}`,
       })
     } else if (Number(e?.vat_amount || 0) > 0 && !String(e?.vendor_tax_invoice_no || '').trim()) {
       todos.push({
@@ -296,10 +300,10 @@ export function computeExpenseDashboardData({
         docNo: ap.invoice_no || ap.ap_no || 'AP',
         title: `${ap.vendor_name || 'เจ้าหนี้การค้า'} (AP)`,
         subLabel: overdue
-          ? `เกินกำหนด ${Math.abs(daysUntilDue)} วัน (${dueIso})`
+          ? `เกินกำหนด ${Math.abs(daysUntilDue)} วัน (${formatThaiDate(dueIso)})`
           : daysUntilDue === 0
-            ? `ครบกำหนดวันนี้ (${dueIso})`
-            : `ครบกำหนดใน ${daysUntilDue} วัน (${dueIso})`,
+            ? `ครบกำหนดวันนี้ (${formatThaiDate(dueIso)})`
+            : `ครบกำหนดใน ${daysUntilDue} วัน (${formatThaiDate(dueIso)})`,
         dueDate: dueIso,
         amount: Number(ap.remaining_amount || 0),
         to: '/accounting/ap-aging',

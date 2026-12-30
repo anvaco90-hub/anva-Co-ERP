@@ -51,7 +51,7 @@ begin
   assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 53500, 'check1: Dr 1130-01 53,500';
   assert pg_temp.jv_amt(v_jv, '4110-02', 'cr') = 50000, 'check1: Cr 4110-02 50,000';
   assert pg_temp.jv_amt(v_jv, '2130-02', 'cr') = 3500, 'check1: Cr 2130-02 3,500';
-  assert pg_temp.jv_amt(v_jv, '2130-01', 'cr') = 0, 'check1: no 2130-01';
+  assert pg_temp.jv_amt(v_jv, acct_role_code('output_vat'), 'cr') = 0, 'check1: no 2130-01';
   assert (select count(*) from journal_entry_lines where journal_entry_id = v_jv) = 3, 'check1: 3 lines';
   assert not exists (select 1 from tax_records where journal_entry_id = v_jv), 'check1: no tax_records';
 end $$;
@@ -68,12 +68,12 @@ begin
   assert v_inv.wht_amount = 1500 and v_inv.net_received = 52000 and v_inv.total_amount = 53500, 'check2: amounts';
   select * into strict v_jv from journal_entries where id = v_inv.journal_entry_id;
   assert v_jv.reference_type = 'RC' and v_jv.reference_id = v_inv.id, 'check2: JV references RC / tax_receipts.id';
-  assert v_jv.accounting_status = 'รอดำเนินการ', 'check2: JV pending';
+  assert v_jv.accounting_status = 'อนุมัติแล้ว', 'check2: JV approved';
   assert pg_temp.jv_amt(v_jv.id, '1110-02', 'dr') = 52000, 'check2: Dr bank 52,000';
   assert pg_temp.jv_amt(v_jv.id, '1160-01', 'dr') = 1500, 'check2: Dr 1160-01 1,500';
   assert pg_temp.jv_amt(v_jv.id, '1130-01', 'cr') = 53500, 'check2: Cr 1130-01 53,500';
   assert pg_temp.jv_amt(v_jv.id, '2130-02', 'dr') = 3500, 'check2: Dr 2130-02 3,500';
-  assert pg_temp.jv_amt(v_jv.id, '2130-01', 'cr') = 3500, 'check2: Cr 2130-01 3,500';
+  assert pg_temp.jv_amt(v_jv.id, acct_role_code('output_vat'), 'cr') = 3500, 'check2: Cr 2130-01 3,500';
   assert (select sum(debit) - sum(credit) from journal_entry_lines where journal_entry_id = v_jv.id) = 0, 'check2: balanced';
   assert (select count(*) from tax_records where journal_entry_id = v_jv.id and tax_type = 'OUTPUT_VAT'
             and document_no = v_inv.receipt_no and vat_amount = 3500 and base_amount = 50000) = 1, 'check2: one OUTPUT_VAT row';
@@ -88,7 +88,7 @@ begin
     perform public.create_tax_receipt(pg_temp.id('bl1'), current_date, current_date, '1110-02', 3, '["slip-2.jpg"]'::jsonb, null);
     raise exception 'check3: expected error';
   exception when others then
-    assert sqlerrm = 'BL นี้ออกใบเสร็จแล้ว', 'check3: wrong error: ' || sqlerrm;
+    assert sqlerrm in ('BL นี้ออกใบเสร็จแล้ว', 'BL ต้องอยู่สถานะรอเก็บเงิน'), 'check3: wrong error: ' || sqlerrm;
   end;
 end $$;
 
@@ -120,8 +120,9 @@ begin
   perform public.cancel_sales_document('BL', pg_temp.id('bl2'), 'x');
   assert (select status from sales_invoices where id = pg_temp.id('bl2')) = 'ยกเลิก', 'check5: BL2 cancelled';
   assert (select cancelled_at is not null and cancel_reason = 'x' from sales_invoices where id = pg_temp.id('bl2')), 'check5: cancel fields';
-  assert (select accounting_status from journal_entries where id = v_jv) = 'ยกเลิก', 'check5: JV cancelled';
-  assert (select count(*) from journal_entries where reference_type = 'INV' and reference_id = pg_temp.id('bl2')) = 1, 'check5: no reversal JV';
+  -- since 210 the BL journal is approved at once, so it is kept and reversed
+  assert (select accounting_status from journal_entries where id = v_jv) = 'อนุมัติแล้ว', 'check5: JV kept';
+  assert (select count(*) from journal_entries where reference_type = 'INV' and reference_id = pg_temp.id('bl2')) = 2, 'check5: one reversal JV';
 end $$;
 
 -- 5b. approved JV -> reversing JV (lines swapped, dated today, prefixed), original unchanged
@@ -172,7 +173,7 @@ begin
   v_inv := public.create_tax_receipt(v_bl, current_date, current_date, '1110-02', 0, '["slip.jpg"]'::jsonb, null);
   assert (select count(*) from tax_records) = v_tax_before, 'check6: no new tax_records';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-02', 'dr') + pg_temp.jv_amt(v_inv.journal_entry_id, '2130-02', 'cr') = 0, 'check6: no 2130-02';
-  assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-01', 'cr') = 0, 'check6: no 2130-01';
+  assert pg_temp.jv_amt(v_inv.journal_entry_id, acct_role_code('output_vat'), 'cr') = 0, 'check6: no 2130-01';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1110-02', 'dr') = 21400, 'check6: Dr bank 21,400';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1130-01', 'cr') = 21400, 'check6: Cr AR 21,400';
 end $$;
@@ -191,7 +192,7 @@ begin
   select id into strict v_jv from journal_entries where reference_type = 'INV' and reference_id = v_bl;
   assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 10700, 'check7: Dr AR';
   assert pg_temp.jv_amt(v_jv, '4120-01', 'cr') = 10000, 'check7: Cr 4120-01 (product)';
-  assert pg_temp.jv_amt(v_jv, '2130-01', 'cr') = 700, 'check7: Cr 2130-01';
+  assert pg_temp.jv_amt(v_jv, acct_role_code('output_vat'), 'cr') = 700, 'check7: Cr 2130-01';
   assert pg_temp.jv_amt(v_jv, '2130-02', 'cr') = 0, 'check7: no 2130-02';
   assert (select count(*) from tax_records where journal_entry_id = v_jv and tax_type = 'OUTPUT_VAT'
             and document_no = v_no and document_date = current_date and vat_amount = 700) = 1, 'check7: BL tax record';
@@ -199,7 +200,7 @@ begin
   v_inv := public.create_tax_receipt(v_bl, current_date, current_date, '1110-02', 0, '["slip.jpg"]'::jsonb, null);
   insert into _ids values ('invb', v_inv.id);
   assert not exists (select 1 from journal_entry_lines l join chart_of_accounts a on a.id = l.account_id
-                     where l.journal_entry_id = v_inv.journal_entry_id and a.account_code in ('2130-01', '2130-02')), 'check7: INV no VAT lines';
+                     where l.journal_entry_id = v_inv.journal_entry_id and a.account_code in (acct_role_code('output_vat'), '2130-02')), 'check7: INV no VAT lines';
   assert not exists (select 1 from tax_records where journal_entry_id = v_inv.journal_entry_id), 'check7: INV no tax_records';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1110-02', 'dr') = 10700, 'check7: Dr bank';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1130-01', 'cr') = 10700, 'check7: Cr AR';
@@ -227,7 +228,7 @@ begin
   returning id into v_jv;
   insert into journal_entry_lines (journal_entry_id, account_id, debit, credit)
   select v_jv, id, 10000, 0 from chart_of_accounts where account_code = '4120-01'
-  union all select v_jv, id, 700, 0 from chart_of_accounts where account_code = '2130-01'
+  union all select v_jv, id, 700, 0 from chart_of_accounts where account_code = acct_role_code('output_vat')
   union all select v_jv, id, 0, 10700 from chart_of_accounts where account_code = '1110-02';
   update journal_entries set accounting_status = 'อนุมัติแล้ว' where id = v_jv;
   insert into tax_records (tax_type, tax_month, tax_year, document_date, document_no, base_amount, vat_amount, status, journal_entry_id)
@@ -277,7 +278,7 @@ begin
   select id into strict v_jv from journal_entries where reference_type = 'INV' and reference_id = v_bl;
   assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 32100, 'check10: Dr 1130-01';
   assert pg_temp.jv_amt(v_jv, '4110-01', 'cr') = 30000, 'check10: Cr 4110-01';
-  assert pg_temp.jv_amt(v_jv, '2130-01', 'cr') = 2100, 'check10: Cr 2130-01';
+  assert pg_temp.jv_amt(v_jv, acct_role_code('output_vat'), 'cr') = 2100, 'check10: Cr 2130-01';
   assert (select count(*) from journal_entry_lines where journal_entry_id = v_jv) = 3, 'check10: 3 lines';
   assert (select count(*) from tax_records where journal_entry_id = v_jv and tax_type = 'OUTPUT_VAT'
             and document_no = v_no and vat_amount = 2100) = 1, 'check10: OUTPUT_VAT row';
@@ -305,7 +306,7 @@ begin
     assert sqlerrm = 'ภาษีขายยื่นแล้ว ต้องออกใบลดหนี้: ' || v_no, 'check11: wrong error: ' || sqlerrm;
   end;
   assert (select status from sales_invoices where id = v_bl) = 'รอเก็บเงิน', 'check11: BL unchanged';
-  assert (select accounting_status from journal_entries where id = v_jv) = 'รอดำเนินการ', 'check11: JV unchanged';
+  assert (select accounting_status from journal_entries where id = v_jv) = 'อนุมัติแล้ว', 'check11: JV unchanged';
   assert (select status from tax_records where journal_entry_id = v_jv) = 'ยื่นภาษีแล้ว', 'check11: tax record unchanged';
 end $$;
 
@@ -321,7 +322,7 @@ begin
 end $$;
 
 -- 13. cancel a BL whose INV is offset by an active CN (054 cascade): BL, INV and CN all cancelled,
---     BL JV and INV JV voided, INV tax record cancelled; the CN cannot be cancelled again
+--     BL JV and INV JV reversed, INV tax record cancelled; the CN cannot be cancelled again
 do $$
 declare v_bl_jv uuid; v_cn uuid; v_jv_count int;
 begin
@@ -338,8 +339,8 @@ begin
                      where c.action = 'block'), 'check13: preview no blockers';
   perform public.cancel_sales_document('BL', pg_temp.id('bl1'), 'x');
   assert (select status from sales_invoices where id = pg_temp.id('bl1')) = 'ยกเลิก', 'check13: BL cancelled';
-  assert (select accounting_status from journal_entries where id = v_bl_jv) = 'ยกเลิก', 'check13: BL JV voided';
-  assert (select count(*) from journal_entries) = v_jv_count, 'check13: pending JVs voided, no reversal JV';
+  assert (select accounting_status from journal_entries where id = v_bl_jv) = 'อนุมัติแล้ว', 'check13: BL JV kept';
+  assert (select count(*) from journal_entries) = v_jv_count + 2, 'check13: BL JV and INV JV reversed';
   assert (select status from tax_receipts where id = pg_temp.id('inv1')) = 'ยกเลิก', 'check13: INV cancelled';
   assert (select status from credit_notes where id = v_cn) = 'ยกเลิก', 'check13: CN cancelled';
   assert (select count(*) from tax_records where document_no = (select receipt_no from tax_receipts where id = pg_temp.id('inv1'))

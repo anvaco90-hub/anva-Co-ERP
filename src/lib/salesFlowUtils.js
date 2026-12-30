@@ -1,5 +1,6 @@
 import { calculateTaxBreakdown, inferQuotationTaxType, round2 } from './tax.js'
 import { isCancelledStatus } from './projectFinancials.js'
+import { localToday } from './dates.js'
 
 export function isPoReceivedStatus(status) {
   const s = String(status || '').trim().toLowerCase()
@@ -22,7 +23,7 @@ export function buildSalesInvoicePayload({
   customerId = null,
   contactId = null,
   invoiceNo,
-  issueDate = new Date().toISOString().split('T')[0],
+  issueDate = localToday(),
   dueDays = 30,
   customerPoNo = '',
 }) {
@@ -48,7 +49,7 @@ export function buildSalesInvoicePayload({
     vatRate: vatRateVal,
   })
 
-  const issue = issueDate || new Date().toISOString().split('T')[0]
+  const issue = issueDate || localToday()
   const dueObj = new Date(issue)
   if (!isNaN(dueObj.getTime())) {
     dueObj.setDate(dueObj.getDate() + Math.max(0, parseInt(dueDays, 10) || 0))
@@ -167,7 +168,7 @@ export function computeQuotationWorkflow({
   const activePOs = (pos || []).filter((po) => po && !isCancelledStatus(po.status))
   const activeInvoices = (invoices || []).filter((inv) => inv && !isCancelledStatus(inv.status))
   const activeIssues = (issues || []).filter(
-    (iss) => iss && !isCancelledStatus(iss.status) && iss.approval_status !== 'ไม่อนุมัติ'
+    (iss) => iss && !isCancelledStatus(iss.status) && !isCancelledStatus(iss.approval_status)
   )
 
   const receivedPoCount = activePOs.filter((po) => isPoReceivedStatus(po.status)).length
@@ -179,6 +180,7 @@ export function computeQuotationWorkflow({
   const issuableCount = hasStockSummary ? Number(stockSummary.issuableCount || 0) : 0
   const totalChecked = hasStockSummary ? Number(stockSummary.totalChecked || 0) : 0
   const hasActiveIssue = activeIssues.length > 0
+  const owedCount = Number(stockSummary?.owedCount || 0)
 
   // Step 4: Purchasing & Store
   let step4State = 'pending'
@@ -191,6 +193,10 @@ export function computeQuotationWorkflow({
         step4State = 'in_progress'
         step4Badge = 'รับ PO ครบ (รอเบิกสโตร์)'
         step4Detail = `รับของจาก PO ${receivedPoCount} ใบครบแล้ว · เหลือเปิดใบเบิกของในสโตร์ ${issuableCount} รายการ`
+      } else if (owedCount > 0) {
+        step4State = 'in_progress'
+        step4Badge = `รับ PO ครบ · ค้างส่ง ${owedCount} รายการ`
+        step4Detail = `รับของจาก PO ${receivedPoCount} ใบครบแล้ว · เบิกสโตร์ ${activeIssues.length} ใบ ยังส่งลูกค้าไม่ครบ ${owedCount} รายการ`
       } else {
         step4State = 'done'
         step4Badge = hasActiveIssue
@@ -222,6 +228,10 @@ export function computeQuotationWorkflow({
       step4State = 'in_progress'
       step4Badge = `เบิกแล้ว (${activeIssues.length}) · ขาด ${shortageCount}`
       step4Detail = `เบิกจากสโตร์แล้ว ${activeIssues.length} ใบ · ยังขาดต้องเปิด PR/PO ${shortageCount} รายการ`
+    } else if (owedCount > 0) {
+      step4State = 'in_progress'
+      step4Badge = `เบิกแล้ว (${activeIssues.length}) · ค้างส่ง ${owedCount}`
+      step4Detail = `เบิกจากสโตร์แล้ว ${activeIssues.length} ใบ ยังส่งลูกค้าไม่ครบ ${owedCount} รายการ`
     } else {
       step4State = 'done'
       step4Badge = `เบิกสโตร์ครบ (${activeIssues.length} ใบ)`
@@ -274,12 +284,6 @@ export function computeQuotationWorkflow({
     }, 0)
   )
   const latestInvoice = activeInvoices[0] || null
-  const hasCreditNote = Boolean(
-    latestInvoice &&
-      ((latestInvoice.notes && latestInvoice.notes.includes('ออกใบลดหนี้')) ||
-        latestInvoice.status === 'ลดหนี้ครบถ้วน' ||
-        latestInvoice.has_credit_note)
-  )
 
   let step5State = 'pending'
   let step5Badge = 'ปลายทางโครงการ'
@@ -309,21 +313,13 @@ export function computeQuotationWorkflow({
   }
 
   return {
-    isApproved,
-    canOpenPr: isApproved,
     activePRs,
     activePOs,
-    activeInvoices,
     activeIssues,
-    latestPR: activePRs[0] || null,
-    latestPO: activePOs[0] || null,
     latestInvoice,
-    hasCreditNote,
     latestIssue: activeIssues[0] || null,
     receivedPoCount,
     partialPoCount,
-    totalBilled,
-    totalPaid,
     totalRemaining,
     step4State,
     step4Badge,
@@ -336,7 +332,7 @@ export function computeQuotationWorkflow({
 
 /**
  * Build schema-safe PostgREST select/filter specs for loading `purchase_orders` linked strictly to a quotation
- * (by QT ID, sales_quotation_no, `[QT ขาย: ...]` notes, or PRs already matched to this quotation).
+ * (by QT ID, sales_quotation_no, or PRs already matched to this quotation; the notes match is only in the fallback for databases without quotation_id).
  * Never matches by `project_id` or vendor `quotation_no` so sibling quotations in the same project never leak POs.
  */
 export function buildQuotationPoQuerySpecs(quotation, matchedPrIds = []) {
@@ -346,10 +342,7 @@ export function buildQuotationPoQuerySpecs(quotation, matchedPrIds = []) {
 
   const primaryOrParts = []
   if (qId) primaryOrParts.push(`quotation_id.eq.${qId}`)
-  if (qNo) {
-    primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
-    primaryOrParts.push(`notes.ilike.%${qNo}%`)
-  }
+  if (qNo) primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
   for (const prId of uniquePrIds) {
     primaryOrParts.push(`pr_id.eq.${prId}`)
   }
@@ -378,10 +371,7 @@ export function buildQuotationPrQuerySpecs(quotation) {
 
   const primaryOrParts = []
   if (qId) primaryOrParts.push(`quotation_id.eq.${qId}`)
-  if (qNo) {
-    primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
-    primaryOrParts.push(`notes.ilike.%${qNo}%`)
-  }
+  if (qNo) primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
 
   const fallbackOrParts = []
   if (qNo) fallbackOrParts.push(`notes.ilike.%${qNo}%`)

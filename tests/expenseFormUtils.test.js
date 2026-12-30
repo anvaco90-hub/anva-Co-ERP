@@ -130,7 +130,7 @@ test('computeExpensesAccountingSummary aggregates VAT, WHT, cost types, sources,
 
 test('status menu of an RPC doc only offers what the RPCs can do', () => {
   const values = (row, payStatus) => expenseStatusOptionsFor(row, payStatus).filter((o) => !o.hint).map((o) => o.value)
-  const all = ['รอดำเนินการ', 'รอชำระเงิน', 'รอคืนเงินสำรองจ่าย', 'จ่ายเงินแล้ว', 'ยกเลิก']
+  const all = ['รอชำระเงิน', 'รอคืนเงินสำรองจ่าย', 'จ่ายเงินแล้ว', 'ยกเลิก']
   const rpc = { is_legacy: false, journal_entry_id: 'j1', status: 'รอดำเนินการ' }
   assert.deepEqual(values({ is_legacy: true, status: 'รอชำระเงิน' }), []) // old-style docs are view-only
   assert.deepEqual(values({ is_legacy: false, status: 'รอดำเนินการ' }), []) // no journal, no PO
@@ -138,7 +138,7 @@ test('status menu of an RPC doc only offers what the RPCs can do', () => {
   assert.deepEqual(values(rpc, 'ชำระเงินแล้ว'), all.filter((v) => v !== 'รอคืนเงินสำรองจ่าย'))
   assert.deepEqual(values({ ...rpc, reimbursement_status: 'คืนเงินแล้ว' }, 'ชำระเงินแล้ว'), all)
   const po = { is_legacy: false, po_id: 'p1', status: 'รอดำเนินการ' }
-  assert.deepEqual(values(po, 'รอชำระเงิน'), ['รอดำเนินการ', 'รอชำระเงิน', 'ยกเลิก'])
+  assert.deepEqual(values(po, 'รอชำระเงิน'), ['รอชำระเงิน', 'ยกเลิก'])
   assert.deepEqual(values(po, 'ชำระเงินแล้ว'), ['ยกเลิก'])
 
   const act = (row, payStatus, target) => expenseStatusAction(row, payStatus, target)
@@ -159,7 +159,9 @@ test('status menu of an RPC doc only offers what the RPCs can do', () => {
 test('asset purchase posts through the expense RPCs, never a direct insert', () => {
   const src = readFileSync(new URL('../src/pages/accounting/AssetPurchaseExpenseModal.jsx', import.meta.url), 'utf8')
   assert.match(src, /await createExpense\(/)
-  assert.match(src, /await payExpense\(/)
+  assert.match(src, /<PayExpenseModal/)
+  const pay = readFileSync(new URL('../src/components/expenses/PayExpenseModal.jsx', import.meta.url), 'utf8')
+  assert.match(pay, /await payExpense\(/)
   assert.doesNotMatch(src, /is_legacy: true|insertWithFallback\('expenses'/)
 })
 
@@ -212,7 +214,13 @@ test('deriveExpenseRow: RPC doc takes paid state, bank, vendor and slip from rea
     { document_type: 'AP', payment_stage: 'advance_reimburse', amount_paid: 100, slip_keys: ['slip.pdf'] },
   ]
   const d = deriveExpenseRow(row, { payStatus: 'ชำระบางส่วน', payments, vendors: [{ legacyVendorId: 'v1', vendor_name: 'ร้าน A' }] })
-  assert.equal(d.status, 'รอดำเนินการ')
+  // installments: some paid shows the view's partial label (display only, never saved)
+  assert.equal(d.status, 'ชำระบางส่วน')
+  assert.equal(deriveExpenseRow({ ...row, status: 'รอชำระเงิน' }, { payStatus: 'ชำระบางส่วน' }).status, 'ชำระบางส่วน')
+  // the payable is booked on create, so an unpaid EXP waits for payment whatever word is stored
+  assert.equal(deriveExpenseRow(row, { payStatus: 'รอชำระเงิน' }).status, 'รอชำระเงิน')
+  // a failed read must not claim that a bill is unpaid
+  assert.equal(deriveExpenseRow(row, {}).status, 'รอดำเนินการ')
   assert.equal(d.vendors.vendor_name, 'ร้าน A')
   assert.deepEqual(d.bankPaid, { '1110-03': 500 })
   assert.equal(d.cashPaid, 500)
@@ -252,4 +260,18 @@ test('expense accounts come from the live chart; a missing category account fall
   assert.equal(resolveExpenseAccount('5110-01', accounts), '5110-01')
   assert.equal(resolveExpenseAccount('5230-01', accounts), '5270-01')
   assert.equal(resolveExpenseAccount('5230-01', []), '5230-01') // chart not loaded yet
+})
+
+test('waiting reimbursement counts what the employee paid, not the document total', () => {
+  const base = { id: 'e1', is_legacy: false, status: 'รอดำเนินการ', reimbursement_status: 'รอคืนเงินสำรองจ่าย', total_amount: 1070, wht_amount: 30 }
+  const pay = (amount_paid, payment_method) => ({ document_type: 'EXP', amount_paid, payment_method })
+
+  const full = deriveExpenseRow(base, { payStatus: 'ชำระเงินแล้ว', payments: [pay(1040, 'employee_advance')] })
+  const a = computeExpensesAccountingSummary([full], { e1: 'ชำระเงินแล้ว' })
+  assert.deepEqual([a.pendingReimburseTotal, a.paidTotal, a.pendingApTotal, a.advanceTotal], [1040, 0, 0, 1040])
+
+  const mixed = deriveExpenseRow(base, { payStatus: 'ชำระบางส่วน', payments: [{ ...pay(300, 'transfer'), company_bank_account: '1110-02' }, pay(200, 'employee_advance')] })
+  const b = computeExpensesAccountingSummary([{ ...mixed, payment_source: 'advance_payment' }], { e1: 'ชำระบางส่วน' })
+  assert.deepEqual([b.pendingReimburseTotal, b.paidTotal, b.pendingApTotal], [200, 300, 540])
+  assert.deepEqual([b.advanceTotal, b.kbankTotal], [200, 300])
 })

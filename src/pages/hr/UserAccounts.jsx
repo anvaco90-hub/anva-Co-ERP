@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { KeyRound, Pencil, UserCheck, UserPlus, UserX, RefreshCw } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { callAdminUsers } from '../../lib/userAccounts'
@@ -9,6 +10,7 @@ import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import { assignableRoles } from '../../../supabase/functions/admin-users/rules.js'
 import { DataTable, th, td, rowCls, surface, fieldLabel, strong, muted, iconButton } from './hrTable'
+import Select from '../../components/common/Select'
 
 const TITLES = { create: 'เพิ่มบัญชีพนักงาน', edit: 'แก้ไขบัญชี', password: 'ตั้งรหัสผ่านชั่วคราวใหม่' }
 const when = (value) => (value ? new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่เคยเข้าระบบ')
@@ -73,14 +75,14 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {error && <p role="alert" className="text-sm text-rose-600">โหลดบัญชีผู้ใช้ไม่สำเร็จ: {error}</p>}
 
       {form && (
-        <form onSubmit={submit} className={`${surface} space-y-4 p-4`}>
+        <form onSubmit={submit} className={`${surface} space-y-3 p-3`}>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{TITLES[form.mode]}</h2>
-            {form.mode !== 'create' && <p className={`text-xs ${muted}`}>{form.email}</p>}
+            {form.mode !== 'create' && <p className={`text-sm ${muted}`}>{form.email}</p>}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {form.mode === 'create' && (
@@ -97,10 +99,10 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
                 </label>
                 <label>
                   <span className={fieldLabel}>ฝ่าย *</span>
-                  <select required={form.mode === 'create'} disabled={own && form.mode === 'edit'} value={form.role} onChange={set('role')} className="input">
+                  <Select required={form.mode === 'create'} disabled={own && form.mode === 'edit'} value={form.role} onChange={set('role')} className="input">
                     {!roles.includes(form.role) && <option value={form.role}>{ROLE_LABELS[form.role] || form.role || '-'}</option>}
                     {roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </>
             )}
@@ -133,13 +135,13 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
         rows={accounts}
         empty={error ? 'ยังแสดงรายการไม่ได้' : 'ยังไม่มีบัญชีผู้ใช้'}
         renderRow={(a) => (
-          <tr key={a.id} className={rowCls}>
+          <tr key={a.id} className={rowCls} {...rowClick((a.role !== 'admin' || callerRole === 'admin') && (() => open('edit', a)))}>
             <td className={`${td()} ${strong}`}>{a.full_name || '-'}{a.id === callerId && <span className={`ml-1.5 font-normal ${muted}`}>(คุณ)</span>}</td>
             <td className={td()}>{a.email}</td>
             <td className={td()}>{ROLE_LABELS[a.role] || a.role || '-'}</td>
             <td className={`${td()} tabular-nums`}>{when(a.last_sign_in_at)}</td>
             <td className={td('center')}>
-              <StatusBadge status={a.is_active ? 'success' : 'draft'} label={a.is_active ? 'ใช้งานอยู่' : 'ปิดใช้งาน'} />
+              <StatusBadge group={a.is_active ? 'success' : 'danger'} label={a.is_active ? 'ใช้งานอยู่' : 'ปิดใช้งาน'} />
             </td>
             <td className={`${td('right')} whitespace-nowrap`}>{actions(a)}</td>
           </tr>

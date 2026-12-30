@@ -1,14 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  MODULES, DENIED_MESSAGE, can, canView, requireWrite, errorMessage,
+  MODULES, DENIED_MESSAGE, can, canView, requireWrite, requireExpenseWithoutPo, errorMessage,
 } from '../src/lib/permissions.js'
 
 // Copied from docs/superpowers/specs/2026-12-07-role-permissions-design.md
 const ROLES = ['admin', 'management', 'accounting', 'purchasing', 'store']
 const MATRIX = {
   //             admin mgmt  acc   pur   store
-  projects:     [true, true, false, false, false],
+  projects:     [true, true, false, true, false],
   quotations:   [true, true, true, true, true],
   sales_docs:   [true, true, true, false, false],
   purchasing:   [true, true, true, true, true],
@@ -24,6 +24,10 @@ test('write matrix matches the spec for every role and module', () => {
   for (const [module, expected] of Object.entries(MATRIX)) {
     assert.deepEqual(ROLES.map((r) => can(r, module)), expected, module)
   }
+})
+
+test('an expense without a PO: purchasing and store are refused, accounting may', () => {
+  assert.deepEqual(ROLES.map((r) => requireExpenseWithoutPo(r)), [true, true, true, false, false])
 })
 
 test('unknown role or module is denied', () => {

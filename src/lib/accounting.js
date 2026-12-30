@@ -12,7 +12,12 @@ export const formatBaht = (n, showSymbol = true) => {
   return showSymbol ? `฿${formatted}` : formatted
 }
 
-export const formatThaiDate = (dateStr, showBuddhistYear = true) => {
+/** วันที่ในเอกสารพิมพ์ เช่น 1 ธันวาคม 2569 */
+export const formatThaiDateLong = (dateStr) =>
+  dateStr ? new Date(dateStr).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-'
+
+/** วันที่บนหน้าจอทั้งระบบ เช่น 01 ธ.ค. 2569 */
+export const formatThaiDate = (dateStr) => {
   if (!dateStr) return '-'
   try {
     const d = new Date(dateStr)
@@ -23,8 +28,7 @@ export const formatThaiDate = (dateStr, showBuddhistYear = true) => {
       'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
     ]
     const month = monthNames[d.getMonth()]
-    const year = showBuddhistYear ? d.getFullYear() + 543 : d.getFullYear()
-    return `${day} ${month} ${year}`
+    return `${day} ${month} ${d.getFullYear() + 543}`
   } catch {
     return dateStr
   }
@@ -126,36 +130,6 @@ export const exportToCSV = (filename, headers, rows) => {
     link.click()
     document.body.removeChild(link)
   }
-}
-
-/**
- * Generate Revenue Department (RD Prep) format file for WHT
- */
-export const exportRDPrepWHT = (filename, records, formType = 'PND53') => {
-  // RD Prep standard format: TaxID|Branch|Name|Address|Date|IncomeType|Rate|BaseAmount|TaxAmount|Condition
-  let content = '\uFEFF'
-  records.forEach((rec, idx) => {
-    const seq = idx + 1
-    const taxId = (rec.tax_id || '0000000000000').replace(/[^0-9]/g, '')
-    const branch = rec.branch_code || '00000'
-    const name = (rec.vendor_name || rec.contact_name || '').replace(/\|/g, '')
-    const dateStr = rec.document_date ? rec.document_date.replace(/-/g, '') : ''
-    const rate = Number(rec.wht_rate || 3).toFixed(2)
-    const base = Number(rec.base_amount || 0).toFixed(2)
-    const tax = Number(rec.wht_amount || 0).toFixed(2)
-    const incomeType = 'ค่าบริการ/จ้างทำของ'
-
-    content += `${seq}|${taxId}|${branch}|${name}||${dateStr}|${incomeType}|${rate}|${base}|${tax}|1\r\n`
-  })
-
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' })
-  const link = document.createElement('a')
-  link.setAttribute('href', URL.createObjectURL(blob))
-  link.setAttribute('download', `${filename}_${formType}.txt`)
-  link.style.visibility = 'hidden'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
 }
 
 /**

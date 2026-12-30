@@ -1,11 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  billedInstallmentSeqs,
   defaultVatPoint,
   docTitles,
   effectiveVatPoint,
   printTitle,
   resolveInstallments,
+  installmentRemaining,
+  installmentRowsSum,
   validateInstallmentPlan,
   quotationBillingTotal,
   buildBillingAmounts,
@@ -13,11 +16,21 @@ import {
   isQuotationBillingLocked,
   installmentStatus,
   revenueAccountCode,
+  receiptNosByBilling,
 } from '../src/lib/salesDocuments.js'
-import { COMPANY_BANKS, CASH_SOURCES } from '../src/lib/companyAccounts.js'
 
 const pct = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'percent', amount_value: value })
 const baht = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'amount', amount_value: value })
+
+describe('receipts of a billing note', () => {
+  it('lists every live receipt and leaves out the cancelled ones', () => {
+    assert.deepEqual(receiptNosByBilling([
+      { invoice_no: 'BL1', tax_receipts: [{ receipt_no: 'IV2', status: 'ออกแล้ว' }, { receipt_no: 'IV1', status: 'ออกแล้ว' }] },
+      { invoice_no: 'BL2', tax_receipts: [{ receipt_no: 'IV3', status: 'ยกเลิก' }] },
+      { invoice_no: 'BL3', tax_receipts: [] },
+    ]), { BL1: 'IV1, IV2' })
+  })
+})
 
 describe('VAT point', () => {
   it('defaults: project → inv, product → bl', () => {
@@ -33,7 +46,7 @@ describe('VAT point', () => {
     })
     assert.deepEqual(docTitles('bl'), {
       bl: 'ใบแจ้งหนี้/ใบกำกับภาษี',
-      inv: 'ใบเสร็จรับเงิน',
+      inv: 'ใบกำกับภาษี/ใบเสร็จรับเงิน',
     })
   })
 
@@ -214,40 +227,19 @@ describe('installmentStatus legacy BL', () => {
   })
 })
 
-describe('company accounts', () => {
-  it('shared bank and cash codes', () => {
-    assert.deepEqual(COMPANY_BANKS.map((b) => b.code), ['1110-02', '1110-03'])
-    assert.equal(CASH_SOURCES[0].code, '1110-01')
-  })
-})
-
 describe('printTitle', () => {
-  const chain = { billings: [{ id: 'b1', vat_point: 'bl' }, { id: 'b2', vat_point: 'inv' }] }
-  it('BL follows its own vat_point', () => {
-    assert.equal(printTitle('BL', { vat_point: 'inv' }, chain), 'ใบแจ้งหนี้/ใบวางบิล')
-    assert.equal(printTitle('BL', { vat_point: 'bl' }, chain), 'ใบแจ้งหนี้/ใบกำกับภาษี')
+  it('BL follows its own vat_point; a legacy BL is a tax invoice', () => {
+    assert.equal(printTitle('BL', { vat_point: 'inv' }), 'ใบแจ้งหนี้/ใบวางบิล')
+    assert.equal(printTitle('BL', { vat_point: 'bl' }), 'ใบแจ้งหนี้/ใบกำกับภาษี')
+    assert.equal(printTitle('BL', { vat_point: 'inv', is_legacy: true }), 'ใบแจ้งหนี้/ใบกำกับภาษี')
   })
-  it('INV follows its BL vat_point', () => {
-    assert.equal(printTitle('INV', { billing_id: 'b1' }, chain), 'ใบเสร็จรับเงิน')
-    assert.equal(printTitle('INV', { billing_id: 'b2' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+  it('INV has the same title with or without a BL', () => {
+    assert.equal(printTitle('INV', { billing_id: 'b1' }), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+    assert.equal(printTitle('INV', { billing_id: null }), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
   })
-  it('cash INV (no BL) is a tax invoice: VAT is posted at the INV', () => {
-    assert.equal(printTitle('INV', { billing_id: null }, { billings: [] }), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
-  })
-  it('INV with billing not in chain never claims to be a tax invoice', () => {
-    assert.equal(printTitle('INV', { billing_id: 'zzz' }, chain), 'ใบเสร็จรับเงิน')
-  })
-  it('legacy BL (VAT already at BL) titles BL as tax invoice and its INV as receipt only', () => {
-    const legacy = { billings: [{ id: 'L', vat_point: 'inv', is_legacy: true }, { id: 'N', vat_point: null }] }
-    assert.equal(printTitle('BL', legacy.billings[0], legacy), 'ใบแจ้งหนี้/ใบกำกับภาษี')
-    assert.equal(printTitle('INV', { billing_id: 'L' }, legacy), 'ใบเสร็จรับเงิน')
-    assert.equal(printTitle('INV', { billing_id: 'N' }, legacy), 'ใบเสร็จรับเงิน')
-  })
-  it('CN ignores vat_point', () => {
-    assert.equal(printTitle('CN', { vat_point: 'bl' }, chain), 'ใบลดหนี้/ใบกำกับภาษี')
-  })
-  it('CN is fixed', () => {
-    assert.equal(printTitle('CN', {}, chain), 'ใบลดหนี้/ใบกำกับภาษี')
+  it('CN is fixed and ignores vat_point', () => {
+    assert.equal(printTitle('CN', {}), 'ใบลดหนี้/ใบกำกับภาษี')
+    assert.equal(printTitle('CN', { vat_point: 'bl' }), 'ใบลดหนี้/ใบกำกับภาษี')
   })
 })
 
@@ -259,5 +251,120 @@ describe('effectiveVatPoint', () => {
     assert.equal(effectiveVatPoint({ vat_point: null }), 'bl')
     assert.equal(effectiveVatPoint({}), 'bl')
     assert.equal(effectiveVatPoint(null), 'bl')
+  })
+})
+
+it('creditNoteTaxInvoiceRef points at the tax invoice, not QT/BL', async () => {
+  const { creditNoteTaxInvoiceRef } = await import('../src/lib/salesDocuments.js')
+  const bl = { id: 'b1', invoice_no: 'BL-1', issue_date: '2026-12-01', vat_point: 'inv' }
+  const chain = {
+    billings: [bl],
+    receipts: [
+      { id: 'r0', billing_id: 'b1', receipt_no: 'INV-0', status: 'ยกเลิก' },
+      { id: 'r1', billing_id: 'b1', receipt_no: 'INV-1', issue_date: '2026-12-05', status: 'active' },
+    ],
+  }
+  assert.equal(creditNoteTaxInvoiceRef({ invoice_id: 'b1' }, chain), 'ใบกำกับภาษี INV-1 ลงวันที่ 2026-12-05')
+  assert.equal(creditNoteTaxInvoiceRef({ tax_receipt_id: 'r1' }, chain), 'ใบกำกับภาษี INV-1 ลงวันที่ 2026-12-05')
+  // VAT posted at BL: the BL itself is the tax invoice
+  assert.equal(creditNoteTaxInvoiceRef({ invoice_id: 'b1' }, { billings: [{ ...bl, vat_point: 'bl' }] }), 'ใบกำกับภาษี BL-1 ลงวันที่ 2026-12-01')
+  assert.equal(creditNoteTaxInvoiceRef({ invoice_id: 'zz' }, chain), null)
+})
+
+it('canBillQuotation: bill right after issuing, no customer approval needed', async () => {
+  const { canBillQuotation } = await import('../src/lib/salesDocuments.js')
+  assert.equal(canBillQuotation({ id: 'q', status: 'sent' }), true)
+  assert.equal(canBillQuotation({ id: 'q', status: 'approved' }), true)
+  for (const status of ['draft', 'cancelled', 'rejected', 'expired']) assert.equal(canBillQuotation({ id: 'q', status }), false)
+  assert.equal(canBillQuotation(null), false)
+})
+
+describe('BL partial receipts', () => {
+  const bl = { id: 'b1', installment_seq: 1, status: 'รอเก็บเงิน', subtotal: 1000, vat_amount: 70, total_amount: 1070 }
+
+  it('computeReceiptAmounts: partial amount splits VAT pro rata; last payment takes the exact remainder', () => {
+    const first = computeReceiptAmounts({ billing: bl, whtRate: 3, amount: 535 })
+    assert.deepEqual(first, { subtotal: 500, vat_amount: 35, total_amount: 535, wht_amount: 15, net_received: 520 })
+    const last = computeReceiptAmounts({ billing: bl, whtRate: 0, paidTotal: 535, paidSubtotal: 500 })
+    assert.deepEqual(last, { subtotal: 500, vat_amount: 35, total_amount: 535, wht_amount: 0, net_received: 535 })
+    // odd split: rounding drift lands in the last receipt, sums stay exact
+    const a = computeReceiptAmounts({ billing: bl, amount: 333.33 })
+    const b = computeReceiptAmounts({ billing: bl, paidTotal: a.total_amount, paidSubtotal: a.subtotal })
+    assert.equal(Math.round((a.subtotal + b.subtotal) * 100), 100000)
+    assert.equal(Math.round((a.vat_amount + b.vat_amount) * 100), 7000)
+  })
+
+  it('computeReceiptAmounts: amount above remaining is capped to remaining', () => {
+    const r = computeReceiptAmounts({ billing: bl, amount: 5000, paidTotal: 1000, paidSubtotal: 934.58 })
+    assert.equal(r.total_amount, 70)
+  })
+
+  it('installmentStatus: partial receipts show รับชำระบางส่วน until fully paid', () => {
+    assert.equal(installmentStatus({ seq: 1 }, [bl], [{ billing_id: 'b1', status: 'ออกแล้ว', total_amount: 535 }]), 'รับชำระบางส่วน')
+    assert.equal(
+      installmentStatus({ seq: 1 }, [bl], [
+        { billing_id: 'b1', status: 'ออกแล้ว', total_amount: 535 },
+        { billing_id: 'b1', status: 'ออกแล้ว', total_amount: 535 },
+      ]),
+      'เก็บเงินแล้ว'
+    )
+    assert.equal(installmentStatus({ seq: 1 }, [bl], [{ billing_id: 'b1', status: 'ยกเลิก', total_amount: 1070 }]), 'รอเก็บเงิน')
+  })
+})
+
+describe('billedInstallmentSeqs', () => {
+  it('collects seqs of live BLs; legacy BL counts as seq 1; cancelled ignored', () => {
+    const s = billedInstallmentSeqs([
+      { status: 'รอเก็บเงิน', installment_seq: 2 },
+      { status: 'ยกเลิก', installment_seq: 3 },
+      { status: 'เก็บเงินแล้ว', installment_seq: null },
+    ])
+    assert.deepEqual([...s].sort(), [1, 2])
+  })
+})
+
+describe('installment footer and validator share one sum', () => {
+  const row = (seq, amount_type, amount_value) => ({ seq, label: `งวดที่ ${seq}`, amount_type, amount_value })
+  const total = 161195.5
+
+  it('footer sum equals validator sum for the 45% / 20% / 36,418.42 / 20,000% case (total 161,195.50)', () => {
+    const rows = [row(1, 'percent', 45), row(2, 'percent', 20), row(3, 'amount', 36418.42), row(4, 'percent', 20000)]
+    const sum = installmentRowsSum(rows, total)
+    const { ok, errors } = validateInstallmentPlan({ plan: 'installments', rows, total })
+    assert.equal(ok, false)
+    assert.ok(errors.some((e) => e.includes(sum.toFixed(2))))
+  })
+
+  it('percent above 100 is reported with the row number', () => {
+    const rows = [row(1, 'percent', 50), row(2, 'percent', 150)]
+    const { errors } = validateInstallmentPlan({ plan: 'installments', rows, total })
+    assert.ok(errors.includes('งวดที่ 2: เปอร์เซ็นต์เกิน 100'))
+  })
+
+  it('rows loaded as strings ("45.00") sum correctly', () => {
+    const rows = [row(1, 'percent', '45.00'), row(2, 'percent', '55.00')]
+    assert.equal(installmentRowsSum(rows, total), total)
+    assert.equal(validateInstallmentPlan({ plan: 'installments', rows, total }).ok, true)
+  })
+
+  it('remaining after each row, in baht and %, with mixed units, a blank row and an overrun', () => {
+    const rows = [row(1, 'percent', 30), row(2, 'amount', '20000'), row(3, 'percent', ''), row(4, 'percent', 60)]
+    assert.deepEqual(installmentRemaining(rows, 100000), [
+      { amount: 70000, percent: 70 }, { amount: 50000, percent: 50 }, { amount: 50000, percent: 50 }, { amount: -10000, percent: -10 },
+    ])
+    const thirds = [row(1, 'percent', 33.33), row(2, 'percent', 33.33), row(3, 'percent', 33.34)]
+    assert.equal(installmentRemaining(thirds, total).at(-1).amount, 0)
+    assert.deepEqual(installmentRemaining([row(1, 'percent', 30)], 0), [{ amount: 0, percent: 0 }])
+  })
+
+  it('valid plan: 45% + 20% + 35% passes', () => {
+    const rows = [row(1, 'percent', 45), row(2, 'percent', 20), row(3, 'percent', 35)]
+    assert.deepEqual(validateInstallmentPlan({ plan: 'installments', rows, total }), { ok: true, errors: [] })
+  })
+
+  it('mixed % and baht rows summing exactly to total passes', () => {
+    const rows = [row(1, 'percent', 50), row(2, 'amount', 80597.75)]
+    assert.equal(installmentRowsSum(rows, total), total)
+    assert.equal(validateInstallmentPlan({ plan: 'installments', rows, total }).ok, true)
   })
 })

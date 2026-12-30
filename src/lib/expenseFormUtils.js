@@ -1,6 +1,6 @@
 import { round2 } from './tax.js'
+import { whtFormOf } from './contactsUtils.js'
 export const EXPENSE_STATUS_OPTIONS = [
-  { value: 'รอดำเนินการ', label: 'รอดำเนินการ' },
   { value: 'รอชำระเงิน', label: 'รอชำระเงิน' },
   { value: 'รอคืนเงินสำรองจ่าย', label: 'รอคืนเงินสำรองจ่าย' },
   { value: 'จ่ายเงินแล้ว', label: 'จ่ายเงินแล้ว' },
@@ -28,12 +28,8 @@ export function calcDueDateFromCredit(issueDate, creditDays = 0) {
 /**
  * Determine WHT form type (ภ.ง.ด.53 for juristic person vs ภ.ง.ด.3 for natural person).
  */
-export function detectWhtFormType(vendorName = '', entityType = '') {
-  const et = String(entityType || '').toLowerCase()
-  if (et === 'juristic' || et === 'นิติบุคคล' || et === 'company') return 'ภ.ง.ด.53'
-  if (et === 'individual' || et === 'natural' || et === 'บุคคลธรรมดา') return 'ภ.ง.ด.3'
-  const isJuristic = /บริษัท|บจก|หจก|ห้างหุ้นส่วน|จำกัด|มหาชน|corp|co\.,?\s*ltd|inc\.?/i.test(String(vendorName || ''))
-  return isJuristic ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3'
+export function detectWhtFormType(vendorName = '', entityType = '', taxId = '') {
+  return whtFormOf({ name: vendorName, taxId, entityType }) === 'WHT_53' ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3'
 }
 
 /**
@@ -184,7 +180,7 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
           ? 'ภ.ง.ด.3'
           : row.wht_form === 'WHT_53'
             ? 'ภ.ง.ด.53'
-            : detectWhtFormType(row.vendors?.vendor_name || row.vendor_name || '')
+            : detectWhtFormType(row.vendors?.vendor_name || row.vendor_name || '', '', row.vendors?.tax_id)
       if (form === 'ภ.ง.ด.3') {
         summary.wht3Total = round2(summary.wht3Total + wht)
       } else {
@@ -195,12 +191,23 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
     const isPaid = row.status === 'จ่ายเงินแล้ว' || payStatusById[row.id] === 'ชำระเงินแล้ว'
     const isReimb = row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
 
-    if (isPaid) {
+    // before isPaid: an advance settles the bill (pay_status = paid) while the employee is still owed
+    if (isReimb) {
+      const owed = reimburseOwed(row)
+      summary.pendingReimburseCount += 1
+      summary.pendingReimburseTotal = round2(summary.pendingReimburseTotal + owed)
+      if (row.advanceOwed !== undefined) {
+        // the company's own payments, and what the vendor is still owed
+        summary.paidTotal = round2(summary.paidTotal + Math.max(0, row.cashPaid - owed))
+        const rest = round2(net - row.cashPaid)
+        if (rest > 0 && !isPaid) {
+          summary.pendingApCount += 1
+          summary.pendingApTotal = round2(summary.pendingApTotal + rest)
+        }
+      }
+    } else if (isPaid) {
       summary.paidCount += 1
       summary.paidTotal = round2(summary.paidTotal + net)
-    } else if (isReimb) {
-      summary.pendingReimburseCount += 1
-      summary.pendingReimburseTotal = round2(summary.pendingReimburseTotal + total)
     } else {
       const cash = row.cashPaid || 0 // partial payments: only the rest is still owed
       summary.paidTotal = round2(summary.paidTotal + cash)
@@ -219,9 +226,11 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
       summary.opexTotal = round2(summary.opexTotal + total)
     }
 
-    if (row.payment_source === 'advance_payment') {
-      summary.advanceTotal = round2(summary.advanceTotal + total)
+    if (row.payment_source === 'advance_payment' && row.advanceOwed === undefined) {
+      summary.advanceTotal = round2(summary.advanceTotal + total) // no payment data
     } else if (row.bankPaid) {
+      // one bill can be paid partly by the company and partly by an employee
+      summary.advanceTotal = round2(summary.advanceTotal + (row.advanceOwed || 0))
       summary.scbTotal = round2(summary.scbTotal + (row.bankPaid['1110-03'] || 0))
       summary.kbankTotal = round2(summary.kbankTotal + (row.bankPaid['1110-02'] || 0))
     } else if (row.company_bank_account === '1110-03') {
@@ -301,9 +310,19 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
   if (row.status === 'รอดำเนินการ' || row.status === 'รอชำระเงิน') {
     if (row.reimbursement_status === 'รอคืนเงินสำรองจ่าย') out.status = 'รอคืนเงินสำรองจ่าย'
     else if (payStatus === 'ชำระเงินแล้ว') out.status = 'จ่ายเงินแล้ว'
+    else if (payStatus === 'ชำระบางส่วน') out.status = 'ชำระบางส่วน' // view label, display only: set_expense_status rejects it
+    // create_expense stores 'รอดำเนินการ'; the payable is already booked, so it is waiting for payment.
+    // An unknown payStatus (failed read) keeps the stored word: it may be paid.
+    else if (payStatus === 'รอชำระเงิน') out.status = 'รอชำระเงิน'
   }
 
   const paid = live.filter((p) => ['EXP', 'PO'].includes(p.document_type) && p.payment_stage !== 'advance_reimburse')
+  out.paySlipKeys = paid.flatMap((p) => p.slip_keys || [])
+  // same rows reimburse_expense_advance (168) sums; undefined = payments could not be loaded
+  if (payments) {
+    out.advanceOwed = round2(paid.filter((p) => p.document_type === 'EXP' && p.payment_method === 'employee_advance')
+      .reduce((s, p) => s + (Number(p.amount_paid) || 0), 0))
+  }
   out.cashPaid = 0
   out.bankPaid = {}
   for (const p of paid) {
@@ -321,10 +340,27 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
   return out
 }
 
+/** What the employee gets back. Falls back to the document total for rows without payment data. */
+export const reimburseOwed = (row) => Number(row.advanceOwed ?? row.total_amount) || 0
+
+export const isReimbursable = (row) =>
+  row.is_legacy === false && row.status !== 'ยกเลิก' &&
+  (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
+
 // these own a journal or a PO: status changes only through the RPCs
 export const isRpcDoc = (row) => row.is_legacy === false && Boolean(row.journal_entry_id || row.po_id)
 
-// all five statuses; `hint` set = greyed out, with the reason
+// สีป้ายสถานะค่าใช้จ่าย (ค่า = โทนของ StatusBadge) ใช้ร่วมกันทุกหน้า
+export const EXPENSE_STATUS_TONE = {
+  'รอดำเนินการ': 'draft',
+  'รอชำระเงิน': 'warning',
+  'ชำระบางส่วน': 'progress',
+  'รอคืนเงินสำรองจ่าย': 'warning',
+  'จ่ายเงินแล้ว': 'success',
+  'ยกเลิก': 'danger',
+}
+
+// the statuses a user can pick; `hint` set = greyed out, with the reason
 export function expenseStatusOptionsFor(row, payStatus) {
   if (!isRpcDoc(row) || row.status === 'ยกเลิก') return [] // old-style docs are view-only
   const paid = payStatus === 'ชำระเงินแล้ว' || payStatus === 'ชำระบางส่วน'
@@ -332,7 +368,6 @@ export function expenseStatusOptionsFor(row, payStatus) {
   const owed = row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
   const repaid = row.reimbursement_status === 'คืนเงินแล้ว'
   const hintFor = {
-    'รอดำเนินการ': row.po_id && paid && 'ย้อนการจ่ายผ่าน PO',
     'รอชำระเงิน': row.po_id && paid && 'ย้อนการจ่ายผ่าน PO',
     'รอคืนเงินสำรองจ่าย': row.po_id ? 'จ่ายเงินผ่าน PO' : full && !owed && !repaid && 'ย้อนการจ่ายก่อน',
     'จ่ายเงินแล้ว': row.po_id && 'จ่ายเงินผ่าน PO',

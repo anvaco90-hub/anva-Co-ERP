@@ -31,6 +31,12 @@ export const cancelExpense = (id, reason, client = defaultSupabase) =>
 export const setExpenseStatus = (id, status, reason = null, client = defaultSupabase) =>
   rpc(client, 'set_expense_status', { p_id: id, p_status: status, p_reason: reason })
 
+/** Cancels one EXP; payments on it are reversed in the same transaction. A PO's payments stay with the PO. */
+export const cancelExpenseDoc = (row, paidAmount, reason, client = defaultSupabase) =>
+  Number(paidAmount) > 0 && !row.po_id
+    ? setExpenseStatus(row.id, 'ยกเลิก', reason, client)
+    : cancelExpense(row.id, reason, client)
+
 export const payExpense = (
   { expenseId, amount, payDate, method, paymentAccountId = null, reference = null, notes = null, slipKeys = [], advancePayer = null },
   client = defaultSupabase
@@ -68,39 +74,47 @@ export const voidPaymentPreparation = ({ id, reason }, client = defaultSupabase)
 export const cancelExpensePayment = (paymentId, reason, client = defaultSupabase) =>
   rpc(client, 'cancel_expense_payment', { p_payment_id: paymentId, p_reason: reason })
 
-export async function fetchExpenses(
-  { search = '', payStatus = '', projectId = '', from = '', to = '', page = 1, pageSize = 20 } = {},
+// 168: one transaction, locks the EXP and refuses a second reimbursement
+export const reimburseExpenseAdvance = (
+  { expenseId, paymentAccountId, payDate, slipReference = null, slipKey = null, slipName = null },
   client = defaultSupabase
-) {
-  const term = String(search).trim().replace(/[,()%]/g, ' ')
-  let q = client.from('expenses_with_payment').select('*', { count: 'exact' })
-  if (term) q = q.or(`expense_no.ilike.%${term}%,reference_no.ilike.%${term}%`)
-  if (payStatus) q = q.eq('pay_status', payStatus)
-  if (projectId) q = q.eq('project_id', projectId)
-  if (from) q = q.gte('expense_date', from)
-  if (to) q = q.lte('expense_date', to)
-  const start = (Math.max(1, page) - 1) * pageSize
-  const res = await q.order('expense_date', { ascending: false }).order('created_at', { ascending: false }).range(start, start + pageSize - 1)
-  if (res.error) throw new Error(res.error.message || String(res.error))
-  return { rows: res.data || [], total: res.count ?? 0 }
-}
+) =>
+  rpc(client, 'reimburse_expense_advance', {
+    p_expense_id: expenseId,
+    p_payment_account_id: paymentAccountId,
+    p_pay_date: payDate,
+    p_slip_reference: slipReference,
+    p_slip_key: slipKey,
+    p_slip_name: slipName,
+  })
 
-/** `payments`: non-cancelled payment_transactions of the EXP, or of its linked PO. */
+/** `payments`: non-cancelled payment_transactions of the EXP, or of its linked PO. `reimbursements`: money paid back to the employee. */
 export async function fetchExpense(id, client = defaultSupabase) {
   const [expense] = unwrap(await client.from('expenses').select('*').eq('id', id)) || []
   if (!expense) throw new Error('ไม่พบใบค่าใช้จ่าย')
-  const items = unwrap(await client.from('expense_items').select('*').eq('expense_id', id).order('line_no')) || []
-  const payments =
-    unwrap(
-      await client
-        .from('payment_transactions')
-        .select('*')
-        .in('document_type', expense.po_id ? ['PO', 'EXP'] : ['EXP'])
-        .eq('document_id', expense.po_id || id)
-        .or('status.is.null,status.neq.cancelled')
-        .order('created_at')
-    ) || []
-  return { expense, items, payments }
+  const [itemRes, payRes, repayRes] = await Promise.all([
+    client.from('expense_items').select('*').eq('expense_id', id).order('line_no'),
+    client
+      .from('payment_transactions')
+      .select('*')
+      .in('document_type', expense.po_id ? ['PO', 'EXP'] : ['EXP'])
+      .eq('document_id', expense.po_id || id)
+      .or('status.is.null,status.neq.cancelled')
+      .order('created_at'),
+    // apart from `payments`: it repays the employee and settles nothing on the bill
+    expense.reimbursement_status === 'คืนเงินแล้ว'
+      ? client
+          .from('payment_transactions')
+          .select('*')
+          .eq('document_id', id)
+          .eq('payment_stage', 'advance_reimburse')
+          .or('status.is.null,status.neq.cancelled')
+      : { data: [], error: null },
+  ])
+  const items = unwrap(itemRes) || []
+  const payments = unwrap(payRes) || []
+  const reimbursements = unwrap(repayRes) || []
+  return { expense, items, payments, reimbursements }
 }
 
 export async function fetchPoExpense(poId, client = defaultSupabase) {
@@ -169,4 +183,39 @@ export async function withPayState(rows, { vendors = [] } = {}, client = default
       vendors,
     })),
   }
+}
+
+/** 104: replace an expense's planned installments and its reminder channel. rows = [{ due_date, amount, note }] */
+export async function savePaymentSchedule(expenseId, { channel = null, rows = [], contractorTrade = null, payee = {} }, client = defaultSupabase) {
+  // 119/120 columns are only sent when filled, so saves without them work before those migrations
+  const patch = channel === 'contractor' ? { pay_reminder: channel, contractor_trade: contractorTrade } : { pay_reminder: channel }
+  for (const k of ['payee_bank_name', 'payee_bank_account_no', 'billing_date']) if (payee[k]?.trim?.()) patch[k] = payee[k].trim()
+  unwrap(await client.from('expenses').update(patch).eq('id', expenseId))
+  // 220: replaced in one transaction
+  unwrap(await client.rpc('replace_expense_schedule', {
+    p_expense_id: expenseId,
+    p_rows: rows.map((r) => ({ due_date: r.due_date, amount: Number(r.amount), note: r.note || null })),
+  }))
+}
+
+/**
+ * Adds payment_schedule and paid_amount to expense rows for reminders.
+ * shortcut: a read error (e.g. 104 not applied) leaves rows without schedules, so reminders fall back to due_date.
+ */
+export async function withPaymentSchedules(rows, client = defaultSupabase) {
+  const [sched, paid, chan] = await Promise.all([
+    fetchAll(() => client.from('expense_payment_schedules').select('expense_id, seq, due_date, amount')),
+    fetchAll(() => client.from('expenses_with_payment').select('id, paid_amount')),
+    fetchAll(() => client.from('expenses').select('id, pay_reminder').not('pay_reminder', 'is', null)),
+  ])
+  const byExp = {}
+  for (const s of sched.error ? [] : sched.data || []) (byExp[s.expense_id] ||= []).push(s)
+  const paidById = Object.fromEntries((paid.error ? [] : paid.data || []).map((r) => [r.id, Number(r.paid_amount) || 0]))
+  const chanById = Object.fromEntries((chan.error ? [] : chan.data || []).map((r) => [r.id, r.pay_reminder]))
+  return (rows || []).map((e) => ({
+    ...e,
+    pay_reminder: chanById[e.id] ?? e.pay_reminder ?? null,
+    payment_schedule: byExp[e.id] || [],
+    paid_amount: paidById[e.id] ?? e.paid_amount ?? 0,
+  }))
 }

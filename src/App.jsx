@@ -1,62 +1,73 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useSearchParams, useParams } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
-import Placeholder from './pages/Placeholder'
-import PurchasingLayout from './pages/purchasing/PurchasingLayout'
-import PurchasingHub from './pages/purchasing/PurchasingHub'
-import PRList from './pages/purchasing/PRList'
-import PRForm from './pages/purchasing/PRForm'
-import PRDetail from './pages/purchasing/PRDetail'
-import POList from './pages/purchasing/POList'
-import POForm from './pages/purchasing/POForm'
-import PODetail from './pages/purchasing/PODetail'
-import Vendors from './pages/purchasing/Vendors'
-import StoreLayout from './pages/store/StoreLayout'
-import StockList from './pages/store/StockList'
-import IssueForm from './pages/store/IssueForm'
-import IssueList from './pages/store/IssueList'
-import ReceiptsList from './pages/store/ReceiptsList'
-import AdjustStock from './pages/store/AdjustStock'
-import ItemsMaster from './pages/store/ItemsMaster'
-import ProjectList from './pages/projects/ProjectList'
-import ProjectForm from './pages/projects/ProjectForm'
-import ProjectDetail from './pages/projects/ProjectDetail'
-import SalesLayout from './pages/quotations/SalesLayout'
-import QuotationList from './pages/quotations/QuotationList'
-import QuotationForm from './pages/quotations/QuotationForm'
-import QuotationDetail from './pages/quotations/QuotationDetail'
-import BOQList from './pages/boq/BOQList'
-import BOQForm from './pages/boq/BOQForm'
-import BOQDetail from './pages/boq/BOQDetail'
-import AccountingDashboard from './pages/accounting/AccountingDashboard'
-import AccountingLayout from './pages/accounting/AccountingLayout'
-import JournalEntriesPage from './pages/accounting/JournalEntriesPage'
-import ArAgingPage from './pages/accounting/ArAgingPage'
-import SalesDocListPage from './pages/sales/SalesDocListPage'
-import SalesDocFormPage from './pages/sales/SalesDocFormPage'
-import SalesDocDetailPage from './pages/sales/SalesDocDetailPage'
-import LegacySalesRedirect from './pages/sales/LegacySalesRedirect'
-import ApAgingPage from './pages/accounting/ApAgingPage'
-import ExpensesPage from './pages/accounting/ExpensesPage'
-import ExpenseModalFormPage from './pages/accounting/ExpenseModalFormPage'
-import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
-import ExpenseListPage from './pages/expenses/ExpenseListPage'
-import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
-import ExpenseDetailPage from './pages/expenses/ExpenseDetailPage'
-import WithholdingTaxPage from './pages/accounting/WithholdingTaxPage'
-import PaymentPreparationPage from './pages/accounting/PaymentPreparationPage'
-import AssetManagementPage from './pages/accounting/AssetManagementPage'
-import JobCostReportPage from './pages/accounting/JobCostReportPage'
-import ExpenseLayout from './pages/expenses/ExpenseLayout'
-import ExpenseModuleDashboardPage from './pages/expenses/ExpenseModuleDashboardPage'
-import TaxReportsPage from './pages/accounting/TaxReportsPage'
-import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
-import AccountSettingsPage from './pages/accounting/AccountSettingsPage'
-import HRDashboard from './pages/hr/HRDashboard'
-import ContactsPage from './pages/contacts/ContactsPage'
 import { NAV_ITEMS, ROLE_LABELS } from './lib/roles'
+
+// one file per page, so opening the app does not download every module
+const PurchasingLayout = lazy(() => import('./pages/purchasing/PurchasingLayout'))
+const PurchasingHub = lazy(() => import('./pages/purchasing/PurchasingHub'))
+const PRForm = lazy(() => import('./pages/purchasing/PRForm'))
+const PRDetail = lazy(() => import('./pages/purchasing/PRDetail'))
+const POForm = lazy(() => import('./pages/purchasing/POForm'))
+const PODetail = lazy(() => import('./pages/purchasing/PODetail'))
+const StoreLayout = lazy(() => import('./pages/store/StoreLayout'))
+const StoreActions = lazy(() => import('./pages/store/StoreActions'))
+const StockList = lazy(() => import('./pages/store/StockList'))
+const IssueForm = lazy(() => import('./pages/store/IssueForm'))
+const IssueList = lazy(() => import('./pages/store/IssueList'))
+const ReceiptsList = lazy(() => import('./pages/store/ReceiptsList'))
+const AdjustStock = lazy(() => import('./pages/store/AdjustStock'))
+const LoansPage = lazy(() => import('./pages/store/LoansPage'))
+const ItemsMaster = lazy(() => import('./pages/store/ItemsMaster'))
+const ProjectList = lazy(() => import('./pages/projects/ProjectList'))
+const ProjectForm = lazy(() => import('./pages/projects/ProjectForm'))
+const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'))
+const SalesLayout = lazy(() => import('./pages/quotations/SalesLayout'))
+const QuotationList = lazy(() => import('./pages/quotations/QuotationList'))
+const QuotationForm = lazy(() => import('./pages/quotations/QuotationForm'))
+const QuotationDetail = lazy(() => import('./pages/quotations/QuotationDetail'))
+const BOQList = lazy(() => import('./pages/boq/BOQList'))
+const BOQForm = lazy(() => import('./pages/boq/BOQForm'))
+const BOQDetail = lazy(() => import('./pages/boq/BOQDetail'))
+const AccountingDashboard = lazy(() => import('./pages/accounting/AccountingDashboard'))
+const AccountingLayout = lazy(() => import('./pages/accounting/AccountingLayout'))
+const JournalEntriesPage = lazy(() => import('./pages/accounting/JournalEntriesPage'))
+const ArAgingPage = lazy(() => import('./pages/accounting/ArAgingPage'))
+const SalesDocListPage = lazy(() => import('./pages/sales/SalesDocListPage'))
+const SalesDocFormPage = lazy(() => import('./pages/sales/SalesDocFormPage'))
+const SalesDocDetailPage = lazy(() => import('./pages/sales/SalesDocDetailPage'))
+const LegacySalesRedirect = lazy(() => import('./pages/sales/LegacySalesRedirect'))
+const ApAgingPage = lazy(() => import('./pages/accounting/ApAgingPage'))
+const ExpensesPage = lazy(() => import('./pages/accounting/ExpensesPage'))
+const ExpenseModalFormPage = lazy(() => import('./pages/accounting/ExpenseModalFormPage'))
+const InternalExpensesPage = lazy(() => import('./pages/accounting/InternalExpensesPage'))
+const ExpenseFormPage = lazy(() => import('./pages/expenses/ExpenseFormPage'))
+const ExpenseDetailPage = lazy(() => import('./pages/expenses/ExpenseDetailPage'))
+const WithholdingTaxPage = lazy(() => import('./pages/accounting/WithholdingTaxPage'))
+const PaymentPreparationPage = lazy(() => import('./pages/accounting/PaymentPreparationPage'))
+const AssetManagementPage = lazy(() => import('./pages/accounting/AssetManagementPage'))
+const JobCostReportPage = lazy(() => import('./pages/accounting/JobCostReportPage'))
+const DailyLaborPage = lazy(() => import('./pages/accounting/DailyLaborPage'))
+const FleetCardPage = lazy(() => import('./pages/accounting/FleetCardPage'))
+const RetentionPage = lazy(() => import('./pages/accounting/RetentionPage'))
+const PoTaxFilingPage = lazy(() => import('./pages/accounting/PoTaxFilingPage'))
+const ApByPoPage = lazy(() => import('./pages/accounting/ApByPoPage'))
+const SiteAllocationPage = lazy(() => import('./pages/accounting/SiteAllocationPage'))
+const JobCostSheetPage = lazy(() => import('./pages/accounting/JobCostSheetPage'))
+const ExpenseLayout = lazy(() => import('./pages/expenses/ExpenseLayout'))
+const ExpenseModuleDashboardPage = lazy(() => import('./pages/expenses/ExpenseModuleDashboardPage'))
+const TaxReportsPage = lazy(() => import('./pages/accounting/TaxReportsPage'))
+const ChartOfAccountsPage = lazy(() => import('./pages/accounting/ChartOfAccountsPage'))
+const AccountSettingsPage = lazy(() => import('./pages/accounting/AccountSettingsPage'))
+const AuditLogPage = lazy(() => import('./pages/accounting/AuditLogPage'))
+const PeriodLockPage = lazy(() => import('./pages/accounting/PeriodLockPage'))
+const TrialBalancePage = lazy(() => import('./pages/accounting/TrialBalancePage'))
+const FinancialStatementPage = lazy(() => import('./pages/accounting/FinancialStatementPage'))
+const HRDashboard = lazy(() => import('./pages/hr/HRDashboard'))
+const ContactsPage = lazy(() => import('./pages/contacts/ContactsPage'))
 
 const ALL_ROLES = Object.keys(ROLE_LABELS)
 const rolesOf = (path) => {
@@ -77,14 +88,10 @@ function ExpenseDetailOrEdit() {
   return <ProtectedRoute write="expenses" fallback={`/accounting/expenses/${id}`}><ExpenseFormPage /></ProtectedRoute>
 }
 const guard = (path, el) => <ProtectedRoute roles={rolesOf(path)}>{el}</ProtectedRoute>
-const guarded = (path, title, step) => (
-  <ProtectedRoute roles={rolesOf(path)}>
-    <Placeholder title={title} step={step} />
-  </ProtectedRoute>
-)
 
 export default function App() {
   return (
+    <Suspense fallback={<div className="p-8 text-slate-500 dark:text-slate-400">กำลังโหลด...</div>}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
@@ -122,19 +129,24 @@ export default function App() {
           <Route path="po/new" element={<POForm />} />
           <Route path="po/:id" element={<PODetail />} />
           <Route path="po/:id/edit" element={<ProtectedRoute write="purchasing" fallback="/purchasing"><POForm /></ProtectedRoute>} />
-          <Route path="vendors" element={<Vendors />} />
+          <Route path="vendors" element={<Navigate to="/contacts?role=vendor" replace />} />
         </Route>
         <Route path="store" element={<ProtectedRoute roles={ALL_ROLES}><StoreLayout /></ProtectedRoute>}>
           <Route index element={<StockList />} />
           <Route path="receipts" element={<ReceiptsList />} />
+          <Route path="actions" element={<StoreActions />} />
           <Route path="issue/new" element={<ProtectedRoute write="stock_issue" fallback="/store/issues"><IssueForm /></ProtectedRoute>} />
           <Route path="issues" element={<IssueList />} />
           <Route path="adjust" element={<ProtectedRoute write="stock_master" fallback="/store"><AdjustStock /></ProtectedRoute>} />
+          <Route path="loans" element={<LoansPage />} />
           <Route path="items" element={<ItemsMaster />} />
         </Route>
         {/* EXP form/detail sit outside AccountingLayout so purchasing (PO -> EXP) can reach them */}
-        <Route path="accounting/expenses/new" element={<ProtectedRoute roles={ALL_ROLES}><ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseFormPage /></ProtectedRoute></ProtectedRoute>} />
-        <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={ALL_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
+        {/* แถบแท็บบัญชีครอบไว้ให้รู้ว่าอยู่โมดูลไหน (ไม่มี guard ของ /accounting เพื่อให้จัดซื้อยังเข้าได้) */}
+        <Route element={<AccountingLayout />}>
+          <Route path="accounting/expenses/new" element={<ProtectedRoute roles={ALL_ROLES}><ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseFormPage /></ProtectedRoute></ProtectedRoute>} />
+          <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={ALL_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
+        </Route>
         <Route path="expenses" element={guard('/expenses', <ExpenseLayout />)}>
           <Route index element={<ExpenseModuleDashboardPage />} />
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
@@ -150,22 +162,36 @@ export default function App() {
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
-          <Route path="expenses/list" element={<ExpenseListPage />} />
           <Route path="expenses/form" element={<ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseModalFormPage /></ProtectedRoute>} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
-          <Route path="withholding-tax" element={<WithholdingTaxPage />} />
-          <Route path="payment-prep" element={<PaymentPreparationPage />} />
-          <Route path="assets" element={<AssetManagementPage />} />
+          <Route path="withholding-tax" element={<Navigate to="/expenses/withholding-tax" replace />} />
+          <Route path="payment-prep" element={<Navigate to="/expenses/payment-prep" replace />} />
+          <Route path="assets" element={<Navigate to="/expenses/assets" replace />} />
           <Route path="job-cost-report" element={<JobCostReportPage />} />
+          <Route path="daily-labor" element={<DailyLaborPage />} />
+          <Route path="fleet-card" element={<FleetCardPage />} />
+          <Route path="retention" element={<RetentionPage />} />
+          <Route path="po-tax-filing" element={<PoTaxFilingPage />} />
+          <Route path="ap-by-po" element={<ApByPoPage />} />
+          <Route path="site-allocation" element={<SiteAllocationPage />} />
+          <Route path="job-cost-sheet" element={<JobCostSheetPage />} />
           <Route path="tax-reports" element={<TaxReportsPage />} />
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />
           <Route path="dashboard" element={<AccountingDashboard />} />
+          {/* old URL from before audit log became its own module */}
+          <Route path="audit-log" element={<Navigate to="/audit-log" replace />} />
+          <Route path="period-lock" element={<PeriodLockPage />} />
+          <Route path="trial-balance" element={guard('/accounting/trial-balance', <TrialBalancePage />)} />
+          <Route path="income-statement" element={guard('/accounting/income-statement', <FinancialStatementPage key="income" kind="income" />)} />
+          <Route path="balance-sheet" element={guard('/accounting/balance-sheet', <FinancialStatementPage key="balance" kind="balance" />)} />
         </Route>
+        <Route path="audit-log" element={guard('/audit-log', <AuditLogPage />)} />
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
         <Route path="contacts" element={guard('/contacts', <ContactsPage />)} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

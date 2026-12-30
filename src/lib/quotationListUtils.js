@@ -271,3 +271,13 @@ export function buildQuotationPurchasingMap(quotations = [], prs = [], pos = [])
 
   return result
 }
+
+/** Status names of a quotation, shared by the list, its tabs and the detail page. Color comes from StatusBadge. */
+export const QUOTATION_STATUS_LABELS = {
+  draft: 'ฉบับร่าง',
+  sent: 'ส่งลูกค้าแล้ว',
+  approved: 'ลูกค้าอนุมัติแล้ว',
+  partial: 'รับชำระบางส่วน',
+  rejected: 'ปฏิเสธ / ยกเลิก',
+  expired: 'หมดอายุยืนราคา',
+}

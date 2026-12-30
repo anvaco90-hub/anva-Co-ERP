@@ -1,4 +1,6 @@
-import { Check, XCircle, ArrowRight } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
+import StatusProgress, { SegmentBar } from '../common/StatusProgress'
+import { Check, ArrowRight } from 'lucide-react'
 import { computeProcurementFlow } from '../../lib/purchasingFlow'
 
 export { computeProcurementFlow }
@@ -10,10 +12,7 @@ export function CompactProcurementSteps({ flow }) {
   if (!flow) return null
   if (flow.isCancelled) {
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-800">
-        <XCircle className="h-3 w-3 shrink-0" />
-        <span>ยกเลิกเอกสาร</span>
-      </span>
+      <StatusBadge group="danger" label="ยกเลิกเอกสาร" />
     )
   }
 
@@ -30,18 +29,18 @@ export function CompactProcurementSteps({ flow }) {
         {steps.map((st, idx) => (
           <div key={st.key} className="flex items-center gap-1">
             <span
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap ${
                 st.state === 'done'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                  ? 'text-emerald-700 dark:text-emerald-300'
                   : st.state === 'active'
-                  ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700 ring-1 ring-amber-400/30'
-                  : 'bg-slate-50 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
+                  ? 'text-amber-900 dark:text-amber-300'
+                  : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               {st.state === 'done' ? (
                 <Check className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <span className="font-mono text-[9px]">{st.num}</span>
+                <span className="font-mono text-[11px]">{st.num}</span>
               )}
               <span>{st.label}</span>
             </span>
@@ -51,9 +50,28 @@ export function CompactProcurementSteps({ flow }) {
           </div>
         ))}
       </div>
-      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
         {flow.currentStepLabel}
       </div>
     </div>
+  )
+}
+
+const STAGE_GROUP = { cancelled: 'danger', done: 'success', po: 'warning', receive: 'progress' }
+
+/**
+ * ช่องสถานะในตาราง PR/PO: ป้ายบอกขั้นตอนปัจจุบัน (สีตามขั้น) + แถบ 4 ช่องบอกความคืบหน้า
+ * ใช้แทนป้ายสถานะทั่วไป + ข้อความขั้นตอนซ้ำกัน
+ */
+export function FlowStatusCell({ flow }) {
+  if (!flow) return null
+  const tone = flow.isCancelled ? 'cancelled' : flow.isComplete ? 'done' : flow.currentStep >= 3 ? 'receive' : 'po'
+  const label = String(flow.currentStepLabel || '').replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, '')
+  return (
+    <StatusProgress group={STAGE_GROUP[tone]} label={label}>
+      {!flow.isCancelled && (
+        <SegmentBar states={['s1', 's2', 's3', 's4'].map((k) => flow.stepStates?.[k])} text={`${flow.currentStep}/4`} label={`ขั้นที่ ${flow.currentStep} จาก 4`} />
+      )}
+    </StatusProgress>
   )
 }

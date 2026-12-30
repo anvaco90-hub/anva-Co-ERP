@@ -1,4 +1,4 @@
-import { supabase as defaultSupabase } from './supabase.js'
+import { supabase as defaultSupabase, fetchAll } from './supabase.js'
 import {
   fetchUnifiedCustomers,
   ensureLegacyCustomerId,
@@ -7,15 +7,17 @@ import {
 import { normalizeName, normalizeTaxId } from './contactsUtils.js'
 import { isCancelledStatus } from './projectFinancials.js'
 import { buildSalesInvoicePayload } from './salesFlowUtils.js'
-import { canCreatePrFromQuotation } from './quotationStockCheck.js'
 import { inferQuotationTaxType } from './tax.js'
 import {
   buildBillingAmounts,
+  canBillQuotation,
   defaultVatPoint,
-  isQuotationBillingLocked,
+  billedInstallmentSeqs,
+  QT_NOT_BILLABLE,
   quotationBillingTotal,
   validateInstallmentPlan,
 } from './salesDocuments.js'
+import { localToday } from './dates.js'
 
 const unwrap = ({ data, error }) => {
   if (error) throw error
@@ -24,7 +26,8 @@ const unwrap = ({ data, error }) => {
 
 /** Match unified customer and ensure valid FKs for both `customer_id` and `contact_id`. */
 export async function resolveBillingParties(quotation, client = defaultSupabase) {
-  const unifiedCustomers = await fetchUnifiedCustomers({}, client).catch(() => [])
+  // a failed lookup stops here: read as "no customer" the bill would be posted with nobody to collect from
+  const unifiedCustomers = await fetchUnifiedCustomers({}, client)
   const normCustName = normalizeName(quotation.customer_name)
   const normTax = normalizeTaxId(quotation.customer_tax_id)
 
@@ -42,7 +45,7 @@ export async function resolveBillingParties(quotation, client = defaultSupabase)
 
   if (matchedCustomer) {
     if (!customerId) {
-      customerId = await ensureLegacyCustomerId(matchedCustomer, client).catch(() => null)
+      customerId = await ensureLegacyCustomerId(matchedCustomer, client)
     }
     if (!contactId) {
       contactId = await ensureContactIdForEntity(matchedCustomer, 'customer', client).catch(() => null)
@@ -54,7 +57,7 @@ export async function resolveBillingParties(quotation, client = defaultSupabase)
       address: quotation.customer_address || null,
       postal_code: quotation.customer_postal_code || null,
     }
-    customerId = await ensureLegacyCustomerId(synthetic, client).catch(() => null)
+    customerId = await ensureLegacyCustomerId(synthetic, client)
     contactId = await ensureContactIdForEntity(synthetic, 'customer', client).catch(() => null)
   }
   return { customerId, contactId }
@@ -68,7 +71,7 @@ export async function createBillingForInstallment(
   {
     quotation,
     installment,
-    issueDate = new Date().toISOString().split('T')[0],
+    issueDate = localToday(),
     dueDays = 30,
     customerPoNo = '',
     notes = null,
@@ -104,6 +107,10 @@ export async function createBillingForInstallment(
 
   const payload = buildSalesInvoicePayload({ quotation, customerId, contactId, invoiceNo: null, issueDate, dueDays, customerPoNo })
   const amounts = buildBillingAmounts({ quotation, installmentAmount: installment.amount })
+  // create_billing_note checks only that the parts add up (128) and the quotation cap (184), not this installment's share: never send a BL whose parts do not add up
+  if (!(amounts.total_amount > 0) || Math.abs(amounts.subtotal + amounts.vat_amount - amounts.total_amount) > 0.01) {
+    throw new Error('ยอดใบวางบิลไม่ถูกต้อง (ยอดก่อนภาษี + ภาษี ไม่เท่ากับยอดรวม) ยังไม่ได้ออกใบวางบิล')
+  }
   const header = {
     quotation_id: quotation.id,
     installment_id: installment.id || null,
@@ -164,7 +171,7 @@ export async function createCashTaxReceipt({ header, items, receiveAccountCode, 
 }
 
 export async function createTaxReceipt(
-  { billingId, issueDate, receivedDate, receiveAccountCode, whtRate = 0, slipKeys = [], notes = null },
+  { billingId, issueDate, receivedDate, receiveAccountCode, whtRate = 0, slipKeys = [], notes = null, amount = null },
   client = defaultSupabase
 ) {
   return unwrap(
@@ -176,6 +183,8 @@ export async function createTaxReceipt(
       p_wht_rate: whtRate,
       p_slip_keys: slipKeys,
       p_notes: notes,
+      // 103 adds p_amount; omitted for a full receipt so the pre-103 function still matches
+      ...(amount == null ? {} : { p_amount: amount }),
     })
   )
 }
@@ -248,32 +257,36 @@ export async function fetchSalesDocs(
 }
 
 /** Docs a new doc of docType can reference: BL -> approved QT, INV -> unpaid BL without INV, CN -> issued INV. */
+// paged: a candidate list past 1000 rows must not drop docs from the picker (audit G8)
 export async function fetchReferenceCandidates(docType, client = defaultSupabase) {
   if (docType === 'BL') {
-    // same rule as the QT page's billing shortcut (canCreatePrFromQuotation)
+    // same rule as the QT page's billing panel (canBillQuotation): any issued QT
     const rows = unwrap(
-      await client
+      await fetchAll(() => client
         .from('quotations')
         .select('*')
-        .or('status.in.(approved,partial),customer_po_no.not.is.null')
-        .order('created_at', { ascending: false })
+        .not('status', 'in', `(${QT_NOT_BILLABLE.join(',')})`)
+        .order('created_at', { ascending: false }))
     ) || []
-    return rows.filter(canCreatePrFromQuotation)
+    return rows.filter(canBillQuotation)
   }
   if (docType === 'INV') {
     const bls = unwrap(
-      await client.from('sales_invoices').select('*').eq('status', 'รอเก็บเงิน').order('created_at', { ascending: false })
+      await fetchAll(() => client.from('sales_invoices').select('*').eq('status', 'รอเก็บเงิน').order('created_at', { ascending: false }))
     ) || []
     if (!bls.length) return []
+    // 103: a BL stays รอเก็บเงิน until fully paid, so partly-paid BLs can take another receipt
+    // joined on the BL status, not .in(ids): hundreds of open BLs would overflow the request URL
     const invs = unwrap(
-      await client.from('tax_receipts').select('billing_id, status').in('billing_id', bls.map((b) => b.id)).neq('status', 'ยกเลิก')
+      await fetchAll(() => client.from('tax_receipts').select('billing_id, status, total_amount, sales_invoices!inner(status)').eq('sales_invoices.status', 'รอเก็บเงิน').neq('status', 'ยกเลิก'))
     ) || []
-    const paid = new Set(invs.map((r) => r.billing_id))
-    return bls.filter((b) => !paid.has(b.id))
+    const paidBy = new Map()
+    for (const r of invs) paidBy.set(r.billing_id, (paidBy.get(r.billing_id) || 0) + Number(r.total_amount ?? Infinity))
+    return bls.filter((b) => (paidBy.get(b.id) || 0) < (b.total_amount == null ? Infinity : Number(b.total_amount) - 0.005))
   }
   if (docType === 'CN') {
     return unwrap(
-      await client.from('tax_receipts').select('*').eq('status', 'ออกแล้ว').order('created_at', { ascending: false })
+      await fetchAll(() => client.from('tax_receipts').select('*').eq('status', 'ออกแล้ว').order('created_at', { ascending: false }))
     ) || []
   }
   throw new Error(`ไม่รู้จักประเภทเอกสาร ${docType}`)
@@ -354,30 +367,39 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
 export async function saveInstallmentPlan(quotationId, { plan, rows = [], vatPoint }, client = defaultSupabase) {
   const { data: billings, error: billErr } = await client
     .from('sales_invoices')
-    .select('id, status')
+    .select('id, status, installment_seq, is_legacy')
     .eq('quotation_id', quotationId)
   if (billErr) throw billErr
-  if (isQuotationBillingLocked(billings || [])) throw new Error('มีใบวางบิลแล้ว แก้แผนงวดไม่ได้')
+  const billed = billedInstallmentSeqs(billings || [])
 
   const [quotation] = unwrap(await client.from('quotations').select('*').eq('id', quotationId)) || []
+
+  // billed installments are frozen: same plan, same VAT point, same billed rows; only unbilled rows change
+  if (billed.size) {
+    if (plan !== 'installments' || (quotation && quotation.payment_plan !== 'installments'))
+      throw new Error('มีใบวางบิลแล้ว เปลี่ยนเป็นชำระก้อนเดียวไม่ได้')
+    if (quotation && (quotation.vat_point || vatPoint) !== vatPoint) throw new Error('มีใบวางบิลแล้ว เปลี่ยนจุดออกใบกำกับภาษีไม่ได้')
+    const stored = unwrap(
+      await client.from('quotation_installments').select('seq, label, amount_type, amount_value').eq('quotation_id', quotationId)
+    ) || []
+    for (const seq of billed) {
+      const a = stored.find((r) => Number(r.seq) === seq)
+      const b = rows.find((r) => Number(r.seq) === seq)
+      if (a && (!b || a.amount_type !== b.amount_type || Number(a.amount_value) !== Number(b.amount_value) || (a.label || '') !== (b.label || '')))
+        throw new Error(`งวดที่ ${seq} วางบิลแล้ว แก้ไขหรือลบไม่ได้`)
+    }
+  }
+
   const check = validateInstallmentPlan({ plan, rows, total: quotation ? quotationBillingTotal(quotation) : 0 })
   if (!check.ok) throw new Error(check.errors.join(', '))
 
-  unwrap(await client.from('quotation_installments').delete().eq('quotation_id', quotationId))
-  if (plan === 'installments' && rows.length) {
-    unwrap(
-      await client.from('quotation_installments').insert(
-        rows.map((r) => ({
-          quotation_id: quotationId,
-          seq: r.seq,
-          label: r.label,
-          amount_type: r.amount_type,
-          amount_value: r.amount_value,
-        }))
-      )
-    )
-  }
-  unwrap(await client.from('quotations').update({ payment_plan: plan, vat_point: vatPoint }).eq('id', quotationId))
+  // 238: rows and plan saved in one transaction; billed rows are kept by the database as well
+  unwrap(await client.rpc('replace_quotation_installments', {
+    p_quotation_id: quotationId,
+    p_plan: plan,
+    p_vat_point: vatPoint,
+    p_rows: rows.map((r) => ({ seq: r.seq, label: r.label, amount_type: r.amount_type, amount_value: r.amount_value })),
+  }))
 }
 
 /** True when a doc's stored lines are only the single placeholder installment/doc summary row. */

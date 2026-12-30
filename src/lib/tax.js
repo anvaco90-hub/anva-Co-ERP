@@ -41,6 +41,33 @@ export function applyMarkup(baseUnitCost, markupPercent = 0) {
 }
 
 /**
+ * Selling unit price of one line. `profit_type` 'percent' | 'amount' (Baht per unit) overrides the
+ * document markup; a line without it follows the document markup.
+ */
+export function applyLineProfit(baseUnitCost, line, markupPercent = 0) {
+  if (line?.profit_type === 'amount') {
+    return round2(Math.max(0, Number(baseUnitCost) || 0) + Math.max(0, Number(line.profit_value) || 0))
+  }
+  return applyMarkup(baseUnitCost, line?.profit_type === 'percent' ? line.profit_value : markupPercent)
+}
+
+/**
+ * Recover a saved line's own profit from its stored cost and price, so reopening never changes the price.
+ * shortcut: only prices are stored, so a Baht profit equal to a whole or half % reopens as that %;
+ * add a profit_type column if the entered unit itself must be remembered.
+ */
+export function inferLineProfit(baseUnitCost, unitPrice, markupPercent = 0) {
+  const cost = round2(baseUnitCost)
+  const price = round2(unitPrice)
+  if (price < cost || applyMarkup(cost, markupPercent) === price) return {}
+  const pct = cost > 0 ? round2((price / cost - 1) * 100) : 0
+  if (Number.isInteger(pct * 2) && applyMarkup(cost, pct) === price) {
+    return { profit_type: 'percent', profit_value: String(pct) }
+  }
+  return { profit_type: 'amount', profit_value: String(round2(price - cost)) }
+}
+
+/**
  * Unified pricing pipeline shared across BOQ, Project Quotations, and Product Quotations:
  *   base_cost -> markup % (unit rounded 2dp) -> line sums -> discount -> VAT/WHT -> below-cost check.
  */
@@ -66,7 +93,7 @@ export function calculateDocumentPricing({
     const lineBaseCost = round2(baseUnitCost * qty)
 
     const unitSellingPrice = pricingFromCost
-      ? applyMarkup(baseUnitCost, safeMarkupPct)
+      ? applyLineProfit(baseUnitCost, item, safeMarkupPct)
       : round2(Math.max(0, Number(item?.unit_price) || 0))
 
     const lineGross = round2(unitSellingPrice * qty)

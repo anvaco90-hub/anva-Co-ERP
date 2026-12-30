@@ -19,6 +19,13 @@ export function lineTotal(item) {
   return round2(qty * price * (1 - disc / 100))
 }
 
+/** Text for the confirm before saving: lines at 0 baht can be free goods or a forgotten price. '' = none. */
+export function zeroPriceWarning(items = []) {
+  const zero = items.map((it, i) => ({ no: i + 1, it })).filter(({ it }) => round2(Number(it.unit_price) || 0) === 0)
+  if (!zero.length) return ''
+  return `มี ${zero.length} รายการที่ราคาต่อหน่วยเป็น 0 บาท: ${zero.map(({ no, it }) => `${no}. ${String(it.item_name || '').trim()}`).join(', ')} ต้องการบันทึกต่อหรือไม่?`
+}
+
 export function computeDocTotals({ items = [], taxType = 'vat_excluded', vatRate = 7, discountAmount = 0, whtRate = 0 }) {
   const gross = round2(items.reduce((s, it) => s + lineTotal(it), 0))
   const raw = round2(Math.max(0, gross - (Number(discountAmount) || 0)))

@@ -8,7 +8,7 @@ export default function NotificationCountBadge({ count = 0, className = '' }) {
 
   return (
     <span
-      className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full border text-[10px] font-semibold tabular-nums leading-none bg-rose-500 text-white border-rose-600 shadow-xs ring-2 ring-rose-500/20 shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full border text-xs font-semibold tabular-nums leading-none bg-rose-500 text-white border-rose-600 shadow-xs ring-2 ring-rose-500/20 shrink-0 ${className}`}
     >
       {num}
     </span>

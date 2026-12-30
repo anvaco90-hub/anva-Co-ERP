@@ -246,31 +246,31 @@ export default function SourceItemsBreakdown({
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
       <div className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+        <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
           <PackageSearch className="h-3.5 w-3.5 text-sky-600 shrink-0" />
           <span>{title}</span>
         </div>
         {items.length > 0 && (
-          <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
             {items.length} รายการ
           </span>
         )}
       </div>
 
       {loading ? (
-        <div className="p-4 text-center text-xs text-slate-400">กำลังโหลดรายการที่มาของยอดเงิน...</div>
+        <div className="p-4 text-center text-sm text-slate-400">กำลังโหลดรายการที่มาของยอดเงิน...</div>
       ) : error ? (
-        <div className="p-3.5 flex items-center gap-2 text-xs text-rose-600 bg-rose-50/50">
+        <div className="p-3.5 flex items-center gap-2 text-sm text-rose-600 bg-rose-50/50">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       ) : items.length === 0 ? (
-        <div className="p-4 text-center text-xs text-slate-400">
+        <div className="p-4 text-center text-sm text-slate-400">
           ไม่พบรายการสินค้าย่อยในเอกสารอ้างอิงนี้ (อาจเป็นยอดยกมาหรือรายการปรับปรุงบัญชี)
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="table-auto w-full text-left text-xs">
+          <table className="table-auto w-full text-left text-sm">
             <thead className="erp-thead">
               <tr>
                 <th className="px-3 py-2 w-8 text-center">#</th>
@@ -283,15 +283,15 @@ export default function SourceItemsBreakdown({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {items.map((it, idx) => (
                 <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                  <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                  <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">{it.name}</td>
-                  <td className="px-3 py-2 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  <td className="px-3 py-1.5 text-center text-slate-400">{idx + 1}</td>
+                  <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">{it.name}</td>
+                  <td className="px-3 py-1.5 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     {it.qty.toLocaleString('th-TH', { maximumFractionDigits: 2 })} {it.unit}
                   </td>
-                  <td className="px-3 py-2 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  <td className="px-3 py-1.5 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     {baht(it.unitPrice)}
                   </td>
-                  <td className="px-3 py-2 text-right font-sans tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <td className="px-3 py-1.5 text-right font-sans tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                     {baht(it.total)}
                   </td>
                 </tr>
@@ -299,16 +299,16 @@ export default function SourceItemsBreakdown({
             </tbody>
             <tfoot className="bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700">
               <tr>
-                <td colSpan="4" className="px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">
+                <td colSpan="4" className="px-3 py-1.5 text-right tabular-nums font-bold text-slate-600 dark:text-slate-300">
                   รวมมูลค่ารายการ (ก่อนภาษี)
                 </td>
-                <td className="px-3 py-2 text-right font-sans tabular-nums font-bold text-sky-800 dark:text-sky-300 whitespace-nowrap">
+                <td className="px-3 py-1.5 text-right font-sans tabular-nums font-bold text-sky-800 dark:text-sky-300 whitespace-nowrap">
                   {baht(totalItemsAmount)}
                 </td>
               </tr>
               {summaryNote && (
                 <tr>
-                  <td colSpan="5" className="px-3 py-1.5 text-right text-[11px] text-slate-500 dark:text-slate-400">
+                  <td colSpan="5" className="px-3 py-1.5 text-right tabular-nums text-xs text-slate-500 dark:text-slate-400">
                     {summaryNote}
                   </td>
                 </tr>

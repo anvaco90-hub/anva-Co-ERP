@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import {
   createExpense,
   payExpense,
+  reimburseExpenseAdvance,
   payPaymentPreparation,
   voidPaymentPreparation,
   fetchPoExpense,
-  fetchExpenses,
+  cancelExpenseDoc,
   fetchExpense,
   buildExpenseFromPo,
   previewPaymentWht,
+  savePaymentSchedule,
 } from '../src/lib/expensesApi.js'
 
 function fakeClient(config = {}) {
@@ -52,6 +54,23 @@ describe('expensesApi', () => {
     })
   })
 
+  it('reimburseExpenseAdvance maps args to p_ params and surfaces the double-reimburse refusal', async () => {
+    const c = fakeClient()
+    await reimburseExpenseAdvance({ expenseId: 'e1', paymentAccountId: 'b1', payDate: '2026-12-22', slipKey: 'k1' }, c)
+    assert.deepEqual(c.calls[0], {
+      rpc: 'reimburse_expense_advance',
+      args: {
+        p_expense_id: 'e1', p_payment_account_id: 'b1', p_pay_date: '2026-12-22',
+        p_slip_reference: null, p_slip_key: 'k1', p_slip_name: null,
+      },
+    })
+    const bad = fakeClient({ rpc: { reimburse_expense_advance: { data: null, error: { message: 'คืนเงินสำรองจ่ายของเอกสาร EXP1 แล้ว' } } } })
+    await assert.rejects(
+      reimburseExpenseAdvance({ expenseId: 'e1', paymentAccountId: 'b1', payDate: '2026-12-22' }, bad),
+      /คืนเงินสำรองจ่ายของเอกสาร EXP1 แล้ว/
+    )
+  })
+
   it('payPaymentPreparation maps camelCase args to p_ params and surfaces RPC errors', async () => {
     const c = fakeClient()
     await payPaymentPreparation({ id: 'p1', payDate: '2026-01-01', paymentAccountId: 'a1', whtForm: 'WHT_3' }, c)
@@ -80,13 +99,13 @@ describe('expensesApi', () => {
     assert.equal(await fetchPoExpense('po2', fakeClient()), null)
   })
 
-  it('fetchExpenses pages, filters, returns total', async () => {
-    const c = fakeClient({ expenses_with_payment: { data: [{ id: 1 }], count: 7, error: null } })
-    const r = await fetchExpenses({ payStatus: 'รอชำระเงิน', projectId: 'p1', page: 2, pageSize: 5 }, c)
-    assert.deepEqual(r, { rows: [{ id: 1 }], total: 7 })
-    const ops = c.calls[0].ops
-    assert.ok(ops.some((o) => o[0] === 'range' && o[1] === 5 && o[2] === 9))
-    assert.ok(ops.some((o) => o[0] === 'eq' && o[1] === 'pay_status'))
+  it('cancelExpenseDoc reverses payments of a paid EXP, but leaves a PO-linked one to cancel_expense', async () => {
+    const c = fakeClient()
+    await cancelExpenseDoc({ id: 'e1', po_id: null }, 40, 'x', c)
+    await cancelExpenseDoc({ id: 'e2', po_id: null }, 0, 'x', c)
+    await cancelExpenseDoc({ id: 'e3', po_id: 'po1' }, 40, 'x', c)
+    assert.deepEqual(c.calls.map((k) => k.rpc), ['set_expense_status', 'cancel_expense', 'cancel_expense'])
+    assert.equal(c.calls[0].args.p_status, 'ยกเลิก')
   })
 
   it('fetchExpense uses PO payments when linked, EXP otherwise', async () => {
@@ -96,6 +115,14 @@ describe('expensesApi', () => {
     assert.ok(pay.some((o) => o[0] === 'in' && o[1] === 'document_type' && o[2].join() === 'PO,EXP'))
     assert.ok(pay.some((o) => o[0] === 'eq' && o[1] === 'document_id' && o[2] === 'po1'))
     await assert.rejects(fetchExpense('x', fakeClient()), /ไม่พบ/)
+  })
+
+  it('fetchExpense keeps the repayment of an advance apart from the payments', async () => {
+    const c = fakeClient({ expenses: { data: [{ id: 'e1', reimbursement_status: 'คืนเงินแล้ว' }], error: null } })
+    await fetchExpense('e1', c)
+    const [pay, repay] = c.calls.filter((x) => x.table === 'payment_transactions').map((x) => x.ops)
+    assert.ok(pay.some((o) => o[0] === 'in' && o[2].join() === 'EXP'))
+    assert.ok(repay.some((o) => o[0] === 'eq' && o[2] === 'advance_reimburse'))
   })
 
   it('buildExpenseFromPo maps header and items', () => {
@@ -135,5 +162,35 @@ describe('expensesApi', () => {
     assert.equal(previewPaymentWht({ payAmount: 1000, totalAmount: 1000, whtTotal: 30 }), 30)
     assert.equal(previewPaymentWht({ payAmount: 500, totalAmount: 1000, whtTotal: 30, whtPaidSoFar: 40 }), 0)
     assert.equal(previewPaymentWht({ payAmount: 1000, totalAmount: 1000, whtTotal: 30, whtPaidSoFar: 40 }), 0)
+  })
+})
+
+describe('savePaymentSchedule contractor trade', () => {
+  it('sends contractor_trade only for contractor payments', async () => {
+    const c = fakeClient()
+    await savePaymentSchedule('e1', { channel: 'contractor', contractorTrade: 'โซล่าเซลล์' }, c)
+    assert.deepEqual(c.calls[0].ops[0], ['update', { pay_reminder: 'contractor', contractor_trade: 'โซล่าเซลล์' }])
+    const t = fakeClient()
+    await savePaymentSchedule('e2', { channel: 'transfer', contractorTrade: 'โยธา' }, t)
+    assert.deepEqual(t.calls[0].ops[0], ['update', { pay_reminder: 'transfer' }])
+  })
+})
+
+describe('savePaymentSchedule payee fields', () => {
+  it('sends bank and billing date only when filled', async () => {
+    const c = fakeClient()
+    await savePaymentSchedule('e1', { channel: 'transfer', payee: { payee_bank_name: ' กสิกร ', payee_bank_account_no: '', billing_date: '2026-12-01' } }, c)
+    assert.deepEqual(c.calls[0].ops[0], ['update', { pay_reminder: 'transfer', payee_bank_name: 'กสิกร', billing_date: '2026-12-01' }])
+  })
+})
+
+describe('savePaymentSchedule rows', () => {
+  it('replaces the instalments in one database call and passes its error on', async () => {
+    const c = fakeClient()
+    await savePaymentSchedule('e1', { channel: 'transfer', rows: [{ due_date: '2026-12-01', amount: '50', note: '' }] }, c)
+    assert.deepEqual(c.calls.filter((x) => x.rpc), [{ rpc: 'replace_expense_schedule', args: { p_expense_id: 'e1', p_rows: [{ due_date: '2026-12-01', amount: 50, note: null }] } }])
+    assert.ok(!c.calls.some((x) => x.table === 'expense_payment_schedules'))
+    const bad = fakeClient({ rpc: { replace_expense_schedule: { data: null, error: { message: 'boom' } } } })
+    await assert.rejects(savePaymentSchedule('e1', { channel: 'transfer', rows: [] }, bad), /boom/)
   })
 })

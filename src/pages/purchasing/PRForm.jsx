@@ -1,6 +1,10 @@
+import StatusBadge from '../../components/common/StatusBadge'
+import { fetchLastPurchasePrices, lastPriceKey, lastPriceOf } from '../../lib/lastPurchasePrice'
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, ensureCustomerByName, ensureVendorByName } from '../../lib/contactsSync'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
@@ -20,7 +24,6 @@ import {
   keepQuotationOnProjectChange,
   stripQuotationNoteTag,
 } from '../../lib/prQuotationLink'
-import { toast } from '../../lib/toast'
 import ItemsEditor from './ItemsEditor'
 import { FieldError } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -46,6 +49,9 @@ export default function PRForm() {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sourceError, setSourceError] = useState('') // the saved document did not load in full: saving would replace its items
+  const [lookupError, setLookupError] = useState('') // picker lists that failed to load: an empty picker must not look like "no data"
+  const noteLookupFail = (what) => setLookupError((prev) => prev || `โหลด${what}ไม่สำเร็จ`)
   const [errors, setErrors] = useState({})
   const [showItemErrors, setShowItemErrors] = useState(false)
 
@@ -105,15 +111,16 @@ export default function PRForm() {
     setVatIncluded(mode === 'with_vat' && Boolean(syncData.hasVat))
   }
 
+  // lists for the pickers: load once per mount, not on every ?params change
+  // shortcut: the ?project= preset is read at mount only, upgrade if this page is reused across different presets without remount
   useEffect(() => {
-    supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data ?? []))
-    fetchUnifiedCustomers().then((data) => setCustomers(data ?? []))
-    fetchUnifiedVendors().then((data) => setVendors(data ?? []))
+    supabase.from('projects').select('id, project_code, project_name').order('project_code').then((res) => { if (res.error) setLookupError((prev) => prev || loadErrorOf(res)); setProjects(res.data ?? []) })
+    fetchUnifiedCustomers().then((data) => setCustomers(data ?? [])).catch(() => noteLookupFail('ทะเบียนลูกค้า'))
+    fetchUnifiedVendors().then((data) => setVendors(data ?? [])).catch(() => noteLookupFail('ทะเบียนผู้ขาย'))
 
-    // ?project= มาจากปุ่ม "+ PR" หน้าโครงการ
     const presetProject = !id && !params.get('quotation_id') ? params.get('project') : null
-    if (presetProject) setProjectId(presetProject)
-    fetchAll(() => supabase.from('quotations').select('id, quotation_no, customer_name, project_id, status, customer_po_no').order('quotation_no', { ascending: false })).then(({ data }) => {
+    fetchAll(() => supabase.from('quotations').select('id, quotation_no, customer_name, project_id, status, customer_po_no').order('quotation_no', { ascending: false })).then(({ data, error: qErr }) => {
+      if (qErr) setLookupError((prev) => prev || loadErrorOf({ error: qErr }))
       setQuotations(data ?? [])
       const picked = presetProject ? autoPickQuotation(data, presetProject) : null
       if (picked) {
@@ -121,6 +128,12 @@ export default function PRForm() {
         setSalesQuotationNo(picked.quotation_no || '')
       }
     })
+  }, [])
+
+  useEffect(() => {
+    // ?project= มาจากปุ่ม "+ PR" หน้าโครงการ
+    const presetProject = !id && !params.get('quotation_id') ? params.get('project') : null
+    if (presetProject) setProjectId(presetProject)
 
     // โหลดรายการจากใบเสนอราคาขายถ้ามีการส่งต่อมา (Quotation -> PR)
     const qId = params.get('quotation_id')
@@ -130,7 +143,7 @@ export default function PRForm() {
       Promise.all([
         supabase.from('quotations').select('*').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, last_unit_cost')),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         if (qt?.project_id) {
@@ -143,17 +156,30 @@ export default function PRForm() {
         setSalesQuotationId(qt?.id || '')
         setSalesQuotationNo(qt?.quotation_no || '')
 
-        let boqItems = []
-        if (qt?.boq_id) {
-          const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', qt.boq_id)
-          if (bi) boqItems = bi
-        } else if (qt?.ref_no) {
-          const { data: bHead } = await supabase.from('boqs').select('id').eq('boq_no', qt.ref_no).maybeSingle()
-          if (bHead?.id) {
-            const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', bHead.id)
-            if (bi) boqItems = bi
+        const loadBoqItems = async () => {
+          if (qt?.boq_id) {
+            const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', qt.boq_id)
+            return bi || []
+          }
+          if (qt?.ref_no) {
+            const { data: bHead } = await supabase.from('boqs').select('id').eq('boq_no', qt.ref_no).maybeSingle()
+            if (bHead?.id) {
+              const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', bHead.id)
+              return bi || []
+            }
+          }
+          return []
+        }
+        const loadLinkedDocs = async () => {
+          if (!qt?.id) return { prs: [], pos: [], issues: [] }
+          try {
+            return await fetchQuotationLinkedDocs(qt)
+          } catch (e) {
+            console.warn('PRForm check linked docs notice:', e)
+            return { prs: [], pos: [], issues: [] }
           }
         }
+        const [boqItems, linkedDocs] = await Promise.all([loadBoqItems(), loadLinkedDocs()])
 
         const qItems = itemsRes.data || []
         const qTaxType = inferQuotationTaxType(qt)
@@ -185,14 +211,6 @@ export default function PRForm() {
         }
 
         const invData = invRes.data || []
-        let linkedDocs = { prs: [], pos: [], issues: [] }
-        if (qt?.id) {
-          try {
-            linkedDocs = await fetchQuotationLinkedDocs(qt)
-          } catch (e) {
-            console.warn('PRForm check linked docs notice:', e)
-          }
-        }
         const { alreadyIssuedQtyByItemId, shortfallItems, orderedItems, prCoverage } = computeQuotationShortfall({
           quotation: qt,
           items: qItems,
@@ -243,14 +261,16 @@ export default function PRForm() {
     // โหลดรายการวัสดุจากสโตร์ถ้ามีการกดปุ่ม "สั่ง PR" มาจากหน้าสต็อก (?item_id=...)
     const itId = params.get('item_id')
     if (itId && !id && !qId) {
-      supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost').eq('id', itId).single().then(({ data }) => {
+      supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost, last_unit_cost').eq('id', itId).single().then(async ({ data }) => {
         if (data) {
+          // never received yet: suggest the latest PO price instead of leaving the price blank
+          const price = lastPriceOf(data) || (await fetchLastPurchasePrices([data.item_name])).get(lastPriceKey(data.item_name))
           setItems([{
             item_name: data.item_name,
             quantity: '1',
             unit: data.unit || 'ชิ้น',
-            price: data.avg_unit_cost ? String(data.avg_unit_cost) : '',
-            autoCost: Number(data.avg_unit_cost) || undefined,
+            price: price ? String(price) : '',
+            autoCost: price || undefined,
             item_id: data.id,
           }])
         }
@@ -262,7 +282,9 @@ export default function PRForm() {
       supabase.from('purchase_requisitions').select('*').eq('id', id).single(),
       supabase.from('purchase_requisition_items').select('*').eq('pr_id', id).order('item_name'),
     ]).then(([a, b]) => {
+      setSourceError(loadErrorOf(a, b))
       if (a.error) return setError('ไม่พบใบขอซื้อ')
+      if (b.error) setError('โหลดรายการในใบขอซื้อไม่สำเร็จ: ' + loadErrorOf(b))
       setStatus(a.data.status)
       setProjectId(a.data.project_id || '')
       if (a.data.custom_project_name) {
@@ -277,7 +299,7 @@ export default function PRForm() {
       const saved = splitPrNotes(a.data.notes)
       setNotes(saved.notes)
       setVatIncluded(saved.vatIncluded)
-      setItems((b.data ?? []).map((i) => ({ id: i.id, item_name: i.item_name, quantity: String(i.quantity), unit: i.unit ?? '', price: String(i.estimated_price ?? '') })))
+      setItems((b.data ?? []).map((i) => ({ id: i.id, item_id: i.item_id || null, item_name: i.item_name, quantity: String(i.quantity), unit: i.unit ?? '', price: String(i.estimated_price ?? '') })))
     })
   }, [id, params])
 
@@ -306,6 +328,10 @@ export default function PRForm() {
 
   async function save() {
     setError('')
+    if (sourceError) {
+      setError('บันทึกไม่ได้: โหลดใบขอซื้อเดิมไม่ครบ ถ้าบันทึกรายการเดิมจะหาย กรุณาโหลดหน้านี้ใหม่ (' + sourceError + ')')
+      return
+    }
     const newErrors = {}
 
     const hasEmptyItem = !items || items.length === 0 || !items.some((i) => i.item_name && i.item_name.trim())
@@ -335,57 +361,24 @@ export default function PRForm() {
       }
 
       const savedNotes = joinPrNotes(notes, vatIncluded)
-      const p_items = items.map((i) => ({ id: i.id, item_name: i.item_name, quantity: Number(i.quantity), unit: i.unit, estimated_price: Number(i.price) || 0 }))
-      const { data, error } = id
-        ? await supabase.rpc('update_purchase_requisition', { p_pr_id: id, p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })
-        : await supabase.rpc('create_purchase_requisition', { p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })
-
-      if (error) throw error
-
-      const targetPrId = id || data
-      if (targetPrId) {
-        let prPayload = {
+      const p_items = items.map((i) => ({ id: i.id, item_id: i.item_id || null, item_name: i.item_name, quantity: Number(i.quantity), unit: i.unit, estimated_price: Number(i.price) || 0 }))
+      // one RPC (migration 131): the PR and its quotation / customer / vendor fields are saved in one transaction
+      const { data, error } = await supabase.rpc('save_purchase_requisition', {
+        p_pr_id: id || null,
+        p_project_id: finalProjectId,
+        p_notes: savedNotes || null,
+        p_items,
+        p_extra: {
           customer_name: customerName.trim() || null,
           custom_project_name: finalCustomProjectName || null,
           suggested_vendor: suggestedVendor.trim() || null,
           quotation_id: selectedQuotationId || null,
           sales_quotation_no: salesQuotationNo || null,
-          notes: savedNotes || null,
-        }
-        let saveError = ''
-        for (let attempt = 0; attempt < 4; attempt++) {
-          const updRes = await supabase.from('purchase_requisitions').update(prPayload).eq('id', targetPrId)
-          saveError = updRes.error?.message || ''
-          if (!updRes.error) break
-          const msg = updRes.error.message || ''
-          if (!msg.includes('does not exist') && !msg.includes('Could not find')) break
+        },
+      })
+      if (error) throw error
 
-          if (msg.includes('quotation_id')) {
-            delete prPayload.quotation_id
-            continue
-          }
-          if (msg.includes('sales_quotation_no')) {
-            delete prPayload.sales_quotation_no
-            continue
-          }
-          delete prPayload.customer_name
-          delete prPayload.custom_project_name
-          delete prPayload.suggested_vendor
-          const tags = [
-            customerName.trim() ? `[ลูกค้า: ${customerName.trim()}]` : '',
-            finalCustomProjectName ? `[โครงการ: ${finalCustomProjectName}]` : '',
-            suggestedVendor.trim() ? `[ร้านค้าแนะนำ: ${suggestedVendor.trim()}]` : '',
-          ].filter(Boolean).join(' ')
-          prPayload.notes = (savedNotes ? `${savedNotes}\n${tags}` : tags) || null
-        }
-        // PR ถูกสร้างแล้ว: แจ้งแล้วพาไปหน้า PR ต่อ ถ้าค้างที่ฟอร์ม การกดบันทึกซ้ำจะได้ PR ใบที่สอง
-        if (saveError || (selectedQuotationId && !('quotation_id' in prPayload))) {
-          toast(
-            `บันทึก PR แล้ว แต่${selectedQuotationId ? 'ผูกใบเสนอราคา' : 'บันทึกข้อมูลลูกค้า/โครงการ'}ไม่สำเร็จ: ${saveError || 'ฐานข้อมูลไม่มีคอลัมน์ quotation_id'}`,
-            'error'
-          )
-        }
-      }
+      const targetPrId = id || data
 
       navigate(`/purchasing/pr/${targetPrId}`)
     } catch (err) {
@@ -397,7 +390,7 @@ export default function PRForm() {
 
   // ตัวเลือกสำหรับ SearchableSelect
   const projectOptions = [
-    { value: '', label: 'ของกลางบริษัท / สต็อกส่วนกลาง (ไม่ระบุโครงการ)', badge: 'ของกลาง', keywords: 'ของกลาง สต็อก ส่วนกลาง' },
+    { value: '', label: 'ส่วนกลางบริษัท (ไม่ระบุโครงการ)', badge: 'ส่วนกลาง', keywords: 'ส่วนกลาง ของกลาง สต็อก' },
     ...projects.map((p) => ({
       value: p.id,
       badge: p.project_code,
@@ -432,13 +425,14 @@ export default function PRForm() {
   }))
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5 pb-12">
+    <div className="max-w-6xl mx-auto space-y-3">
+      <LoadError error={lookupError} />
       {/* แถบนำทางและหัวเรื่อง */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Link
             to={id ? `/purchasing/pr/${id}` : '/purchasing?tab=pr'}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>รายการ PR</span>
@@ -450,30 +444,12 @@ export default function PRForm() {
       </div>
 
       {/* กรอบเอกสาร PR รูปแบบเป็นขั้นตอนชัดเจน */}
-      <div className="space-y-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-sm">
-        {/* ส่วนหัวเอกสาร (Masthead) */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-black tracking-tight text-slate-900 dark:text-white">ANVA &amp; CO., LTD.</span>
-              <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-[10px] font-bold">
-                ใบขอซื้อพัสดุ
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              บันทึกความต้องการจัดซื้อวัสดุ/อุปกรณ์โครงการ ส่งต่อฝ่ายจัดซื้อเพื่อเปรียบเทียบราคาและออกใบสั่งซื้อ (PO)
-            </p>
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-            {id ? 'Mode: Edit PR' : 'Mode: New PR'}
-          </div>
-        </div>
-
+      <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 sm:px-5 shadow-sm">
         {/* 1. โครงการ ลูกค้า และร้านค้าแนะนำ */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-xs font-bold">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
                 1
               </span>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -481,15 +457,15 @@ export default function PRForm() {
                 <span>โครงการ และ คู่ค้า / ผู้ว่าจ้าง</span>
               </h3>
             </div>
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm">
               <button
                 type="button"
                 disabled={status === 'ordered'}
                 onClick={() => setProjectMode('select')}
-                className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+                className={`px-2.5 py-0.5 rounded-md border-2 font-medium transition cursor-pointer ${
                   projectMode === 'select'
-                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-2xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-white dark:text-slate-950 shadow-sm font-semibold'
+                    : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 เลือกโครงการในระบบ
@@ -498,10 +474,10 @@ export default function PRForm() {
                 type="button"
                 disabled={status === 'ordered'}
                 onClick={() => setProjectMode('custom')}
-                className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+                className={`px-2.5 py-0.5 rounded-md border-2 font-medium transition cursor-pointer ${
                   projectMode === 'custom'
-                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-2xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-white dark:text-slate-950 shadow-sm font-semibold'
+                    : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 พิมพ์ชื่อโครงการเอง
@@ -509,9 +485,9 @@ export default function PRForm() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label title="พิมพ์รหัสหรือชื่อเพื่อค้นหา หรือพิมพ์ชื่อโครงการเองได้" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 โครงการ / จุดประสงค์ *
               </label>
               {projectMode === 'select' ? (
@@ -537,20 +513,17 @@ export default function PRForm() {
                 <input
                   type="text"
                   disabled={status === 'ordered'}
-                  className="input text-xs"
+                  className="input text-sm"
                   placeholder="พิมพ์ระบุชื่อโครงการ เช่น โครงการติดตั้งโซลาร์สระบุรี"
                   value={customProjectName}
                   onChange={(e) => setCustomProjectName(e.target.value)}
                 />
               )}
-              {status === 'ordered' && <span className="text-[11px] text-amber-700 dark:text-amber-400 block mt-0.5">ออกใบสั่งซื้อแล้ว เปลี่ยนโครงการไม่ได้</span>}
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-                {projectMode === 'select' ? 'พิมพ์รหัสหรือชื่อเพื่อกรองทันที' : 'พิมพ์ชื่อโครงการเองได้อิสระ'}
-              </span>
+              {status === 'ordered' && <span className="text-xs text-amber-700 dark:text-amber-400 block mt-0.5">ออกใบสั่งซื้อแล้ว เปลี่ยนโครงการไม่ได้</span>}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label title="ผูกเพื่อให้ใบเสนอราคาเห็นสถานะจัดซื้อ (จับคู่สินค้าด้วยชื่อ)" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 ใบเสนอราคาขาย (ไม่บังคับ)
               </label>
               <SearchableSelect
@@ -560,16 +533,12 @@ export default function PRForm() {
                 onChange={(val) => linkQuotation(quotations.find((q) => q.id === val) || null)}
                 placeholder="พิมพ์เลขที่ใบเสนอราคาหรือชื่อลูกค้า..."
               />
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-                {quotationLocked
-                  ? 'ออกใบสั่งซื้อแล้ว เปลี่ยนใบเสนอราคาไม่ได้'
-                  : 'ผูกเพื่อให้ใบเสนอราคาเห็นสถานะจัดซื้อ (จับคู่สินค้าด้วยชื่อ)'}
-              </span>
+              {quotationLocked && <span className="text-xs text-amber-700 dark:text-amber-400 block mt-0.5">ออกใบสั่งซื้อแล้ว เปลี่ยนใบเสนอราคาไม่ได้</span>}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                ลูกค้า / ผู้ว่าจ้าง (Customer / Client)
+              <label title="ดึงจากสมุดรายชื่อ (Contacts) หรือพิมพ์ใหม่ได้" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                ลูกค้า / ผู้ว่าจ้าง
               </label>
               <SearchableSelect
                 options={customerOptions}
@@ -580,14 +549,11 @@ export default function PRForm() {
                 placeholder="พิมพ์ค้นหาชื่อลูกค้า หรือพิมพ์ชื่อลูกค้าใหม่..."
                 customPlaceholder="กด Enter เพื่อใช้ชื่อลูกค้านี้"
               />
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-                ดึงจากสมุดรายชื่อ (Contacts) หรือพิมพ์ใหม่ได้
-              </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                ร้านค้าที่แนะนำ (Suggested Vendor)
+              <label title="ช่วยแนะนำแหล่งซื้อส่งต่อให้ฝ่ายจัดซื้อ" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                ร้านค้าที่แนะนำ
               </label>
               <SearchableSelect
                 options={vendorOptions}
@@ -598,28 +564,23 @@ export default function PRForm() {
                 placeholder="พิมพ์ค้นหาร้านค้า หรือพิมพ์ชื่อร้านแนะนำ..."
                 customPlaceholder="กด Enter เพื่อใช้ชื่อร้านค้านี้"
               />
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-                ช่วยแนะนำแหล่งซื้อส่งต่อให้ฝ่ายจัดซื้อ
-              </span>
             </div>
           </div>
 
           {/* หมายเหตุพับซ่อนได้เพื่อความมินิมอล */}
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-3">
-            <CollapsibleDetailField
-              value={notes}
-              onChange={setNotes}
-              addLabel="เพิ่มวัตถุประสงค์ / หมายเหตุเพิ่มเติม"
-              editLabel="วัตถุประสงค์ / หมายเหตุเพิ่มเติม"
-              placeholder="เช่น วัสดุสำหรับเริ่มเทปูนสัปดาห์หน้า หรือ ขอซื้อด่วน"
-              rows={2}
-            />
-          </div>
+          <CollapsibleDetailField
+            value={notes}
+            onChange={setNotes}
+            addLabel="เพิ่มวัตถุประสงค์ / หมายเหตุเพิ่มเติม"
+            editLabel="วัตถุประสงค์ / หมายเหตุเพิ่มเติม"
+            placeholder="เช่น วัสดุสำหรับเริ่มเทปูนสัปดาห์หน้า หรือ ขอซื้อด่วน"
+            rows={2}
+          />
         </section>
 
         {/* แจ้งเตือนหากใบเสนอราคานี้เปิด PR ไปแล้ว ป้องกันการเปิดซ้ำ */}
         {(existingQtPrs.length > 0 || (quotationSync?.shortfallOnly && quotationSync.orderedItems.length > 0)) && !id && (
-          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-950 dark:text-amber-200 space-y-2 shadow-2xs">
+          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-950 dark:text-amber-200 space-y-2 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
@@ -637,7 +598,7 @@ export default function PRForm() {
                     setIncludeAlreadyRequested(true)
                     applyPriceMode(prPriceMode, quotationSync, true)
                   }}
-                  className="rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700 cursor-pointer"
+                  className="rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   โหลดรายการที่ขอไปแล้วกลับมาทั้งหมด
                 </button>
@@ -648,14 +609,14 @@ export default function PRForm() {
                 <Link
                   key={existingPr.id}
                   to={`/purchasing/pr/${existingPr.id}`}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 px-2.5 py-1 font-mono font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 px-2.5 py-1 font-mono font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700"
                 >
                   <span>เปิดดู {existingPr.pr_no}</span>
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               ))}
             </div>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">
+            <p className="text-xs text-amber-800 dark:text-amber-300">
               {quotationSync?.shortfallOnly && !includeAlreadyRequested
                 ? quotationSync.uncoveredCount > 0
                   ? `ระบบคัดกรองออกให้แล้ว เหลือเฉพาะ ${quotationSync.uncoveredCount} รายการที่ยังไม่เคยขอซื้อหรือสั่งซื้อ`
@@ -667,74 +628,60 @@ export default function PRForm() {
 
         {/* กล่องแสดงการซิงค์ข้อมูลและเลือกโหมดราคากับใบเสนอราคาขาย */}
         {quotationSync && (
-          <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-4 space-y-2.5 text-xs shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/80 dark:border-sky-800/80 pb-2.5">
+          <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 px-3 py-2 text-sm shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-bold text-sky-950 dark:text-sky-200 flex items-center gap-1.5 flex-wrap">
                 <FileText className="h-4 w-4 text-sky-700 dark:text-sky-400" />
-                <span>ซิงค์ข้อมูลจากใบเสนอราคาขาย: <b className="font-mono text-sky-800 dark:text-sky-300">{quotationSync.quotation_no}</b></span>
+                <span>จากใบเสนอราคา <b className="font-mono text-sky-800 dark:text-sky-300">{quotationSync.quotation_no}</b></span>
                 {quotationSync.shortfallOnly && (
-                  <span className="rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-black text-amber-900 dark:text-amber-300">
-                    เปิด PR เฉพาะส่วนที่ขาด ({quotationSync.shortfallCount} รายการ)
+                  <span className="text-xs font-black text-amber-900 dark:text-amber-300">
+                    เฉพาะส่วนที่ขาด ({quotationSync.shortfallCount} รายการ)
                   </span>
                 )}
                 {quotationSync.isApproved === false && (
-                  <span className="rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 px-2.5 py-0.5 text-[10px] font-black text-rose-900 dark:text-rose-300">
-                    คำเตือน: ใบเสนอราคานี้ยังไม่มีบันทึกการอนุมัติจากลูกค้า
-                  </span>
+                  <StatusBadge group="danger" label="ลูกค้ายังไม่อนุมัติ" />
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-sky-200 dark:border-sky-800">
+              <div role="group" aria-label="ราคาตั้งต้นของรายการ" className="flex flex-wrap items-center gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-sky-200 dark:border-sky-800">
                 <button
                   type="button"
                   onClick={() => applyPriceMode('cost_baseline')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition cursor-pointer flex items-center gap-1 ${
-                    prPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
+                  className={`px-2.5 py-1 rounded-md border-2 font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
+                    prPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
                   }`}
-                  title="ดึงต้นทุนวัสดุจาก BOQ หรือราคาเฉลี่ยคลัง และเว้นช่องที่ไม่รู้ให้กรอกราคาซื้อจริง"
+                  title="ดึงต้นทุนวัสดุจาก BOQ หรือราคาซื้อล่าสุดของสโตร์ และเว้นช่องที่ไม่รู้ให้กรอกราคาซื้อจริง"
                 >
                   <CheckCircle2 className={`h-3.5 w-3.5 ${prPriceMode === 'cost_baseline' ? 'inline' : 'hidden'}`} />
-                  <span>ต้นทุนซื้อจริง (BOQ / สต็อก) · แนะนำ</span>
+                  <span>ต้นทุนซื้อจริง (แนะนำ)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyPriceMode('net_before_vat')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition cursor-pointer flex items-center gap-1 ${
-                    prPriceMode === 'net_before_vat' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
+                  className={`px-2.5 py-1 rounded-md border-2 font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
+                    prPriceMode === 'net_before_vat' ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
                   }`}
                   title="ดึงราคาเสนอขายลูกค้า (ก่อน VAT) มาใช้เป็นตัวเลขตั้งต้นอ้างอิง"
                 >
                   <CheckCircle2 className={`h-3.5 w-3.5 ${prPriceMode === 'net_before_vat' ? 'inline' : 'hidden'}`} />
-                  <span>ราคาขาย QT ก่อน VAT (฿{baht(quotationSync.subtotalNet)})</span>
+                  <span>ราคาขายก่อน VAT (฿{baht(quotationSync.subtotalNet)})</span>
                 </button>
                 {quotationSync.hasVat && (
                   <button
                     type="button"
                     onClick={() => applyPriceMode('with_vat')}
-                    className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition cursor-pointer flex items-center gap-1 ${
-                      prPriceMode === 'with_vat' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
+                    className={`px-2.5 py-1 rounded-md border-2 font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
+                      prPriceMode === 'with_vat' ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
                     }`}
                     title="ใช้ราคารวม VAT 7% (ระบบจะทำเครื่องหมายให้ PO รู้ว่ารวม VAT แล้ว)"
                   >
                     <CheckCircle2 className={`h-3.5 w-3.5 ${prPriceMode === 'with_vat' ? 'inline' : 'hidden'}`} />
-                    <span>รวม VAT 7% (฿{baht(quotationSync.grandTotal)})</span>
+                    <span>รวม VAT {quotationSync.vatRate}% (฿{baht(quotationSync.grandTotal)})</span>
                   </button>
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-300 text-xs">
-              <span>ยอดสินค้าก่อน VAT (ใน QT): <b className="font-mono text-slate-900 dark:text-white">{baht(quotationSync.subtotalNet)}</b> บ.</span>
-              {quotationSync.hasVat && (
-                <span>VAT {quotationSync.vatRate}% (ใน QT): <b className="font-mono text-slate-900 dark:text-white">+{baht(quotationSync.vatAmt)}</b> บ.</span>
-              )}
-              <span className="text-emerald-800 dark:text-emerald-300 font-bold">
-                ยอดรวมสุทธิ (QT): <b className="font-mono">{baht(quotationSync.grandTotal)}</b> บาท
-              </span>
-            </div>
-            <p className="text-[11px] text-sky-900/80 dark:text-sky-300/80">
-              * ระบบแยกราคาขายลูกค้าออกจากราคาขอซื้อจริงให้อัตโนมัติ (ดึงจาก BOQ/สต็อกก่อน หากไม่มีให้กรอกราคาประเมินซื้อจริง โดยแสดงราคาขาย QT กำกับใต้รายการให้เทียบกำไร)
-            </p>
             {quotationSync.shortfallOnly && quotationSync.shortfallCount === 0 && (
-              <div className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+              <div className="mt-2 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                 ✓ สต็อกในคลังมีเพียงพอครบทุกรายการแล้ว ไม่มีส่วนที่ขาดสำหรับเปิด PR (สามารถกลับไปกดเบิกจากสต็อกได้ทันที)
               </div>
             )}
@@ -742,26 +689,26 @@ export default function PRForm() {
         )}
 
         {/* 2. รายการวัสดุ */}
-        <section className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-xs font-bold">
+        <section className="rounded-xl border-2 border-[var(--primary)] shadow-sm">
+          <div className="flex flex-wrap items-center gap-2 rounded-t-[10px] bg-[var(--primary-soft)] px-4 py-2.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary)] text-white text-sm font-bold">
               2
             </span>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Package className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <Package className="h-5 w-5 text-[var(--primary)]" />
               <span>รายการวัสดุขอซื้อ *</span>
             </h3>
+            <label className="ml-auto flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-sky-600"
+                checked={vatIncluded}
+                onChange={(e) => setVatIncluded(e.target.checked)}
+              />
+              <span>ราคาต่อหน่วยรวม VAT 7% แล้ว</span>
+            </label>
           </div>
-          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-sky-600"
-              checked={vatIncluded}
-              onChange={(e) => setVatIncluded(e.target.checked)}
-            />
-            <span>ราคาต่อหน่วยรวม VAT 7% แล้ว</span>
-          </label>
-          <div>
+          <div className="p-3 sm:p-4">
             <ItemsEditor
               items={items}
               onChange={(newItems) => {
@@ -776,13 +723,14 @@ export default function PRForm() {
         </section>
 
         {error && (
-          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3 text-xs sm:text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3 text-sm sm:text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
+        {/* ติดขอบล่างจอ กดบันทึกได้โดยไม่ต้องเลื่อนลงสุด */}
+        <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2.5 rounded-b-2xl border-t border-slate-200 bg-white px-4 py-2.5 sm:-mx-5 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
           <Link
             to={id ? `/purchasing/pr/${id}` : '/purchasing?tab=pr'}
             className="btn-ghost"

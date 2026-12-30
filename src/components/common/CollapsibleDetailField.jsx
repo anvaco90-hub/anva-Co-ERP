@@ -57,12 +57,12 @@ export default function CollapsibleDetailField({
               type="button"
               disabled={disabled}
               onClick={handleOpen}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 max-w-full ${buttonAccent}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold transition cursor-pointer disabled:opacity-50 max-w-full ${buttonAccent}`}
               title={hasContent ? 'คลิกเพื่อดูหรือแก้ไขข้อความทั้งหมด' : addLabel}
             >
               {hasContent ? (
                 <>
-                  <FileText className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <FileText className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <span className="text-slate-700 dark:text-slate-200 shrink-0">{editLabel}:</span>
                   <span className="truncate max-w-[240px] sm:max-w-[380px] font-normal text-slate-500 dark:text-slate-400">
                     {trimmed.replace(/\s+/g, ' ')}
@@ -73,21 +73,21 @@ export default function CollapsibleDetailField({
                 </>
               ) : (
                 <>
-                  <Plus className="h-3 w-3 shrink-0" />
+                  <Plus className="h-4 w-4 shrink-0" />
                   <span>{addLabel}</span>
                 </>
               )}
             </button>
           ) : (
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">
                 <Info className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
                 <span>{editLabel}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition cursor-pointer"
               >
                 <ChevronUp className="h-3 w-3" />
                 <span>{hideLabel}</span>
@@ -105,13 +105,13 @@ export default function CollapsibleDetailField({
             ref={textareaRef}
             rows={rows}
             disabled={disabled}
-            className={`w-full rounded-xl border p-2.5 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 transition leading-relaxed font-sans resize-y ${textareaAccent}`}
+            className={`w-full rounded-xl border p-3 text-sm text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 transition leading-relaxed font-sans resize-y ${textareaAccent}`}
             placeholder={placeholder}
             value={value || ''}
             onChange={(e) => onChange?.(e.target.value)}
           />
           {hint && (
-            <div className="text-[10px] text-slate-400 dark:text-slate-500 flex justify-end">
+            <div className="text-xs text-slate-400 dark:text-slate-500 flex justify-end">
               {hint}
             </div>
           )}

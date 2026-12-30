@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
+import R2Image from '../../components/R2Image'
 import { getTodayAttendanceStatus } from '../../lib/hrUtils'
 import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import SearchableSelect from '../../components/SearchableSelect'
+import { localToday } from '../../lib/dates'
+import Select from '../../components/common/Select'
 
 const fmtTime = (iso) => {
   if (!iso) return ''
@@ -36,7 +39,7 @@ export default function AttendanceCheckInModal({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = localToday()
   const todayStatus = useMemo(
     () => getTodayAttendanceStatus(empId, attendance, todayIso),
     [empId, attendance, todayIso]
@@ -99,14 +102,16 @@ export default function AttendanceCheckInModal({
       const emp = employees.find((x) => x.id === empId)
       const nowIso = new Date().toISOString()
 
+      // a failed lookup must stop here: read as "no row today" it inserts a second row (audit G9)
       if (mode === 'check_in') {
-        const { data: dupRow } = await supabase
+        const { data: dupRow, error: dupErr } = await supabase
           .from('attendance_records')
           .select('id, check_in_at')
           .eq('emp_id', empId)
           .eq('work_date', todayIso)
           .limit(1)
           .maybeSingle()
+        if (dupErr) throw new Error(`ตรวจการลงเวลาของวันนี้ไม่สำเร็จ: ${dupErr.message}`)
 
         if (dupRow?.id) {
           setError('พนักงานรายนี้ลงเวลาเข้างานวันนี้แล้ว ไม่สามารถ Check-in ซ้ำได้ กรุณาใช้โหมด Check-out')
@@ -117,7 +122,7 @@ export default function AttendanceCheckInModal({
       }
 
       if (mode === 'check_out') {
-        const { data: existing } = await supabase
+        const { data: existing, error: existingErr } = await supabase
           .from('attendance_records')
           .select('id')
           .eq('emp_id', empId)
@@ -125,8 +130,26 @@ export default function AttendanceCheckInModal({
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle()
+        if (existingErr) throw new Error(`ตรวจการลงเวลาของวันนี้ไม่สำเร็จ: ${existingErr.message}`)
 
-        if (existing?.id) {
+        // a shift that ends after midnight belongs to the row it started on
+        // shortcut: a shift longer than 16 hours is taken as a forgotten check-out; raise it if such shifts exist
+        let openId = existing?.id
+        if (!openId) {
+          const { data: overnight, error: overnightErr } = await supabase
+            .from('attendance_records')
+            .select('id')
+            .eq('emp_id', empId)
+            .is('check_out_at', null)
+            .gte('check_in_at', new Date(Date.now() - 16 * 3600 * 1000).toISOString())
+            .order('check_in_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          if (overnightErr) throw new Error(`ตรวจการลงเวลาของเมื่อคืนไม่สำเร็จ: ${overnightErr.message}`)
+          openId = overnight?.id
+        }
+
+        if (openId) {
           const otVal = Number(otHours || 0)
           const upd = {
             check_out_at: nowIso,
@@ -134,10 +157,7 @@ export default function AttendanceCheckInModal({
             ot_hours: otVal,
             ot_status: otVal > 0 ? 'pending' : 'none',
           }
-          let res = await supabase.from('attendance_records').update(upd).eq('id', existing.id)
-          if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-            res = await supabase.from('attendance_records').update({ ot_hours: otVal }).eq('id', existing.id)
-          }
+          const res = await supabase.from('attendance_records').update(upd).eq('id', openId)
           if (res.error) throw res.error
           onSaved?.()
           onClose?.()
@@ -162,10 +182,9 @@ export default function AttendanceCheckInModal({
         ot_status: otVal > 0 ? 'pending' : 'none',
       }
 
-      let res = await supabase.from('attendance_records').insert(extRow)
-      if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-        res = await supabase.from('attendance_records').insert(baseRow)
-      }
+      const res = await supabase.from('attendance_records').insert(extRow)
+      // 238: another device saved today's row after the check above
+      if (res.error?.code === '23505') throw new Error('มีการลงเวลาของพนักงานรายนี้ในวันนี้แล้ว กรุณาปิดหน้าต่างแล้วเปิดใหม่')
       if (res.error) throw res.error
       onSaved?.()
       onClose?.()
@@ -178,7 +197,7 @@ export default function AttendanceCheckInModal({
 
   return (
     <Modal onClose={onClose} size="sm" className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-2.5">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[#1E88E5]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">ลงเวลาเข้า-ออกงาน (GPS &amp; Photo)</h3>
@@ -188,7 +207,7 @@ export default function AttendanceCheckInModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-4 space-y-3 text-sm">
           {error && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
@@ -196,7 +215,7 @@ export default function AttendanceCheckInModal({
           )}
 
           {todayStatus.hasCheckedIn && (
-            <div className={`rounded-xl border px-3 py-2 text-[11px] font-medium flex items-start gap-2 ${
+            <div className={`rounded-xl border px-3 py-2 text-xs font-medium flex items-start gap-2 ${
               todayStatus.hasCheckedOut
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-sky-200 bg-sky-50 text-sky-800'
@@ -286,7 +305,7 @@ export default function AttendanceCheckInModal({
                 <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoChange} />
               </label>
               {photoUrl && (
-                <img src={photoUrl} alt="Check-in verification" className="h-12 w-12 rounded-lg object-cover border border-slate-200" />
+                <R2Image fileKey={photoUrl} alt="Check-in verification" className="h-12 w-12 rounded-lg object-cover border border-slate-200" />
               )}
             </div>
           </div>
@@ -295,7 +314,7 @@ export default function AttendanceCheckInModal({
             {mode === 'check_in' && (
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">สถานะเข้างาน</label>
-                <select
+                <Select
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
@@ -303,7 +322,7 @@ export default function AttendanceCheckInModal({
                   <option value="present">ตรงเวลา (Present)</option>
                   <option value="late">มาสาย (Late)</option>
                   <option value="absent">ขาดงาน (Absent)</option>
-                </select>
+                </Select>
               </div>
             )}
             <div>

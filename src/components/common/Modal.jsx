@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { shouldCloseOnKey } from '../../lib/modal'
 
 // ขนาดมาตรฐาน: sm = ฟอร์มสั้น/ยืนยัน, md = ฟอร์มทั่วไป, lg = ฟอร์ม+ตาราง, xl = เอกสาร/รายงานเต็ม
@@ -40,7 +41,8 @@ export default function Modal({ onClose, size = 'md', className = '', stacked = 
   const scroll = /max-h-/.test(className) ? '' : 'max-h-[92vh] overflow-y-auto'
   const surface = /(^|\s)bg-/.test(className) ? '' : 'bg-white dark:bg-slate-900'
 
-  return (
+  // portal to body: inside page content a parent stacking context let the sticky top bar cover the modal
+  return createPortal(
     <div
       className={`fixed inset-0 ${stacked ? 'z-[60]' : 'z-50'} flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-4`}
       onClick={dismissOnBackdrop ? (e) => { if (e.target === e.currentTarget) onCloseRef.current?.() } : undefined}
@@ -56,6 +58,7 @@ export default function Modal({ onClose, size = 'md', className = '', stacked = 
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

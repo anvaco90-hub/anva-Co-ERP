@@ -1,3 +1,5 @@
+import { localYmd } from './dates.js'
+
 const THAI_MONTHS = [
   'มกราคม',
   'กุมภาพันธ์',
@@ -33,6 +35,15 @@ export function createDefaultAccountingDateFilter(now = new Date()) {
     fromDate: monthStartIso,
     toDate: todayIso,
   }
+}
+
+/**
+ * ช่วงลัด "N วันล่าสุด" นับถึงวันนี้: เป็นโหมด range ธรรมดา ส่วน preset ใช้แค่จำว่าเลือกปุ่มลัดไหน
+ */
+export function lastDaysFilter(days, now = new Date()) {
+  const from = new Date(now)
+  from.setDate(from.getDate() - days)
+  return { mode: 'range', preset: `last${days}`, fromDate: localYmd(from), toDate: localYmd(now) }
 }
 
 /**
@@ -81,6 +92,19 @@ export function matchesAccountingDateFilter(rawDate, filter) {
   }
 
   return true
+}
+
+/**
+ * แปลงตัวกรองเป็นช่วงวันที่ { from, to } (YYYY-MM-DD, null = ไม่จำกัด) สำหรับ query ที่กรองในฐานข้อมูล
+ */
+export function accountingFilterRange(filter) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const { mode, date, month, year, fromDate, toDate } = filter || {}
+  if (mode === 'day') return { from: date || null, to: date || null }
+  if (mode === 'month') return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}` }
+  if (mode === 'year') return { from: `${year}-01-01`, to: `${year}-12-31` }
+  if (mode === 'range') return { from: fromDate || null, to: toDate || null }
+  return { from: null, to: null }
 }
 
 /**

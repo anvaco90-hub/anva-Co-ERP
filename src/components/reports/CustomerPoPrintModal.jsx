@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
@@ -5,8 +7,10 @@ import { printElement } from '../../lib/printElement'
 import R2Image, { useFileUrl } from '../R2Image'
 import { Printer, X, Edit3, ExternalLink, FileCheck, FileText } from 'lucide-react'
 import Modal from '../common/Modal'
+import PrintModalHeader, { PrintHeaderAction } from './PrintModalHeader'
 
 export default function CustomerPoPrintModal({ quotation, items = [], onClose, onEdit }) {
+  const company = useCompanyProfile()
   if (!quotation) return null
 
   const approval = getCustomerApprovalDisplay(quotation)
@@ -37,69 +41,23 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
     <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col overflow-hidden">
       {/* Modal Container */}
         
-        {/* แถบควบคุมด้านบน (ซ่อนตอนพิมพ์เด็ดขาดด้วย class no-print) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-steel-200 bg-slate-900 px-5 py-3.5 text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-              <FileCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm sm:text-base text-white">
-                  {approval.docTitle}
-                </span>
-                <span className="rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                  {approval.badgeLabel}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 font-mono">
-                {approval.shortLabel} | อ้างอิงใบเสนอราคา: {quotation.quotation_no}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {onEdit && (
-              <button
-                type="button"
-                onClick={onEdit}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 transition shadow-2xs cursor-pointer"
-              >
-                <Edit3 className="h-3.5 w-3.5 text-amber-400" />
-                <span>แก้ไขข้อมูลการอนุมัติ</span>
-              </button>
-            )}
-
-            {quotation.customer_po_file_url && !quotation.customer_po_file_url.includes('example.com') && (
-              <button
-                type="button"
-                onClick={openAttachedFile}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-800 bg-sky-950/60 hover:bg-sky-900 px-3 py-1.5 text-xs font-semibold text-sky-200 transition shadow-2xs cursor-pointer"
-              >
-                <ExternalLink className="h-3.5 w-3.5 text-sky-400" />
-                <span>เปิดไฟล์แนบต้นฉบับ</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-4 py-1.5 text-xs font-semibold shadow-md transition cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>พิมพ์เอกสาร PO (A4)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-white transition cursor-pointer"
-              title="ปิดหน้าต่าง"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        <PrintModalHeader
+          icon={FileCheck}
+          title={approval.docTitle}
+          docNo={approval.refNo}
+          tag={<span className="text-xs font-bold text-emerald-800">{approval.badgeLabel}</span>}
+          subtitle={`อ้างอิงใบเสนอราคา: ${quotation.quotation_no}`}
+          actions={
+            <>
+              {onEdit && <PrintHeaderAction icon={Edit3} onClick={onEdit}>แก้ไขข้อมูลการอนุมัติ</PrintHeaderAction>}
+              {quotation.customer_po_file_url && !quotation.customer_po_file_url.includes('example.com') && (
+                <PrintHeaderAction icon={ExternalLink} onClick={openAttachedFile}>เปิดไฟล์แนบต้นฉบับ</PrintHeaderAction>
+              )}
+            </>
+          }
+          onPrint={handlePrint}
+          onClose={onClose}
+        />
 
         {/* ส่วนเอกสารที่พิมพ์ (A4 Customer Purchase Order Format) */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-100">
@@ -110,14 +68,13 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-black pb-5">
               <div>
-                <h1 className="text-lg font-black text-black">บริษัท อันวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-                <p className="text-xs text-neutral-700 font-semibold">ANVA CONSTRUCTION &amp; ENGINEERING CO., LTD.</p>
-                <p className="text-[11px] text-neutral-600 mt-1">สำนักงานใหญ่: อาคารเอ็นจิเนียริ่ง คอมเพล็กซ์ กรุงเทพมหานคร | โทร 02-123-4567</p>
-                <p className="text-[11px] text-neutral-600">เลขประจำตัวผู้เสียภาษีอากร: 0105562098711</p>
+                <h1 className="text-base font-black text-black">{company.name}</h1>
+                <p className="text-[11px] text-neutral-600 mt-1">{companyAddressLine(company)}</p>
+                <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
               </div>
               <div className="sm:text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
-                  <h2 className="text-base font-extrabold uppercase tracking-wider text-black">
+                  <h2 className="text-lg font-extrabold uppercase tracking-wider text-black">
                     {approval.isDirectQt ? 'เอกสารอนุมัติใบเสนอราคา' : 'ใบสั่งซื้อจากลูกค้า'}
                   </h2>
                   <p className="text-[10px] font-bold text-neutral-700">
@@ -155,9 +112,9 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
                 <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 border-b border-neutral-200 pb-1">
                   สั่งซื้อถึง (SUPPLIER / CONTRACTOR):
                 </div>
-                <div className="text-sm font-extrabold text-black">บริษัท อันวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</div>
-                <div>สาขา: สำนักงานใหญ่ (00000)</div>
-                <div>เลขประจำตัวผู้เสียภาษี: <span className="font-mono font-bold">0105562098711</span></div>
+                <div className="text-sm font-extrabold text-black">{company.name}</div>
+                <div>สาขา: {company.branch}</div>
+                <div>{company.taxId && <>เลขประจำตัวผู้เสียภาษี: <span className="font-mono font-bold">{company.taxId}</span></>}</div>
                 <div>ระบบวิศวกรรมพลังงานแสงอาทิตย์และงานก่อสร้างครบวงจร</div>
               </div>
             </div>
@@ -209,7 +166,7 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
                 {Number(quotation.discount_amount || 0) > 0 && (
                   <div className="flex justify-between text-rose-600 font-medium">
                     <span>ส่วนลด:</span>
-                    <span className="font-mono">-{baht(quotation.discount_amount)}</span>
+                    <span className="font-mono">{baht(quotation.discount_amount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-neutral-700">
@@ -278,10 +235,10 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
               </div>
 
               <div className="space-y-4">
-                <div className="text-neutral-700 font-bold">ผู้รับคำสั่งซื้อ (Acknowledged &amp; Accepted By ANVA &amp; CO.)</div>
+                <div className="text-neutral-700 font-bold">ผู้รับคำสั่งซื้อ (Acknowledged &amp; Accepted By {company.name})</div>
                 <div className="h-14 border-b border-dashed border-neutral-400 mx-6"></div>
                 <div>
-                  <div className="font-bold text-black">บริษัท อันวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</div>
+                  <div className="font-bold text-black">{company.name}</div>
                   <div className="text-neutral-500 text-[11px] mt-0.5">
                     วันที่: {new Date().toLocaleDateString('th-TH')}
                   </div>

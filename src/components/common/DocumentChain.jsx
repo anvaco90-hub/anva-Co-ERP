@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Check, ExternalLink, Workflow } from 'lucide-react'
+import { Check, ExternalLink } from 'lucide-react'
 
 const THEME = {
   done: {
@@ -28,67 +28,56 @@ const THEME = {
  * ผังขั้นตอน 8 ขั้น ใช้ร่วมกันในหน้าใบเสนอราคา / PR / PO
  * steps มาจาก buildDocumentChain · actions คือปุ่มของหน้านั้น แยกตาม step.key
  */
-export default function DocumentChain({ steps, statusText, actions = {}, linkSuffix = '', linkState }) {
+export default function DocumentChain({ steps, statusText = '', actions = {}, linkSuffix = '', linkState }) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">
-            <Workflow className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">ลำดับขั้นตอนการทำงาน</h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              ใบเสนอราคา → ใบขอซื้อ → ใบสั่งซื้อ → รับของ → ส่งมอบ → บัญชี
-            </p>
-          </div>
-        </div>
-        {statusText && (
-          <div className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
-            สถานะปัจจุบัน: <span className="text-sky-600 dark:text-sky-400 font-bold">{statusText}</span>
-          </div>
-        )}
-      </div>
-
-      <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm">
+      {statusText && (
+        <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+          สถานะปัจจุบัน: <b className="text-sky-700 dark:text-sky-400">{statusText}</b>
+        </p>
+      )}
+      <ol aria-label="ลำดับขั้นตอนการทำงาน" className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
         {steps.map((s) => {
           const theme = THEME[s.state]
           return (
-            <li key={s.key} className={`rounded-xl border p-3.5 flex flex-col justify-between ${theme.card}`}>
+            <li key={s.key} className={`min-w-0 rounded-lg border px-2 py-1.5 flex flex-col justify-between ${theme.card}`}>
               <div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-bold text-xs shadow-xs ${theme.circle}`}>
-                    {s.state === 'done' ? <Check className="h-3.5 w-3.5" /> : s.num}
+                <div className="flex items-center gap-1.5">
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold text-xs ${theme.circle}`}>
+                    {s.state === 'done' ? <Check className="h-3 w-3" /> : s.num}
                   </span>
-                  <span className={`text-[10px] font-bold uppercase tracking-wider truncate ${theme.badge}`}>{s.badge}</span>
+                  <span className="truncate text-sm font-bold leading-tight text-slate-900 dark:text-white" title={s.title}>{s.title}</span>
                 </div>
-                <div className="font-bold text-slate-900 dark:text-white mt-2 text-xs">
-                  {s.num}. {s.title}
-                </div>
-                {s.detail && <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{s.detail}</div>}
+                <div className={`mt-0.5 truncate text-xs font-semibold ${theme.badge}`} title={s.badge}>{s.badge}</div>
+                {s.detail && <div className="truncate text-xs text-slate-500 dark:text-slate-400" title={s.detail}>{s.detail}</div>}
                 {s.docs.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {s.docs.map((d) => (
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    {/* แสดงสูงสุด 2 ใบ ที่เหลือรวมเป็น +N (ชี้ดูเลขที่ได้) */}
+                    {s.docs.slice(0, 2).map((d) => (
                       <Link
                         key={d.id}
                         to={`${d.to}${linkSuffix}`}
                         state={linkState}
                         aria-current={d.current ? 'page' : undefined}
-                        className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-mono hover:underline ${
-                          d.current
-                            ? 'font-black bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                            : 'font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
+                        className="inline-flex items-center gap-1 text-xs font-mono font-bold text-slate-700 dark:text-slate-200 hover:underline"
                       >
                         <span>{d.no}</span>
                         {!d.current && <ExternalLink className="h-2.5 w-2.5" />}
                       </Link>
                     ))}
+                    {s.docs.length > 2 && (
+                      <span
+                        className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                        title={s.docs.slice(2).map((d) => d.no).join(', ')}
+                      >
+                        +{s.docs.length - 2}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
               {actions[s.key] && (
-                <div className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                   {actions[s.key]}
                 </div>
               )}

@@ -39,7 +39,7 @@ begin
   select id into strict v_jv from journal_entries where reference_type = 'INV' and reference_id = v_bl.id;
   assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 1070, 'check1: Dr 1130-01';
   assert pg_temp.jv_amt(v_jv, '4120-01', 'cr') = 1000, 'check1: Cr 4120-01';
-  assert pg_temp.jv_amt(v_jv, '2130-01', 'cr') = 70, 'check1: Cr 2130-01';
+  assert pg_temp.jv_amt(v_jv, acct_role_code('output_vat'), 'cr') = 70, 'check1: Cr 2130-01';
   assert (select count(*) from tax_records where journal_entry_id = v_jv and tax_type = 'OUTPUT_VAT') = 1, 'check1: tax record';
   assert (select count(*) from sales_invoice_items where billing_id = v_bl.id) = 1, 'check1: 1 item';
   assert (select total_amount from sales_invoice_items where billing_id = v_bl.id) = 1000, 'check1: item total';
@@ -71,7 +71,7 @@ begin
 
   v_inv := create_tax_receipt(v_bl.id, current_date, current_date, '1110-02', 0, '["slip.png"]', null);
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-02', 'dr') = 70, 'check4: Dr 2130-02';
-  assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-01', 'cr') = 70, 'check4: Cr 2130-01';
+  assert pg_temp.jv_amt(v_inv.journal_entry_id, acct_role_code('output_vat'), 'cr') = 70, 'check4: Cr 2130-01';
   assert (select count(*) from tax_records where document_no in (v_bl.invoice_no, v_inv.receipt_no)) = 1,
     'check4: one OUTPUT_VAT';
 
@@ -87,7 +87,7 @@ begin
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1110-02', 'dr') = 1040, 'check5: Dr 1110-02';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1160-01', 'dr') = 30, 'check5: Dr 1160-01';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '4110-02', 'cr') = 1000, 'check5: Cr 4110-02';
-  assert pg_temp.jv_amt(v_inv.journal_entry_id, '2130-01', 'cr') = 70, 'check5: Cr 2130-01';
+  assert pg_temp.jv_amt(v_inv.journal_entry_id, acct_role_code('output_vat'), 'cr') = 70, 'check5: Cr 2130-01';
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1130-01', 'dr') + pg_temp.jv_amt(v_inv.journal_entry_id, '1130-01', 'cr') = 0,
     'check5: no AR';
   assert (select sum(debit) - sum(credit) from journal_entry_lines where journal_entry_id = v_inv.journal_entry_id) = 0,

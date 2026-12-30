@@ -107,7 +107,7 @@ describe('Quotation Linked PO/PR/Issue Query Specs (src/lib/salesFlowUtils.js)',
 
     assert.match(specs.primaryOr, /quotation_id\.eq\.767ae2bb-e599-4713-8a4b-02308f9bba6a/)
     assert.match(specs.primaryOr, /sales_quotation_no\.eq\.QT-202611-9828/)
-    assert.match(specs.primaryOr, /notes\.ilike\.%QT-202611-9828%/)
+    assert.doesNotMatch(specs.primaryOr, /notes\.ilike/)
     assert.match(specs.primaryOr, /pr_id\.eq\.pr-111/)
     assert.match(specs.primaryOr, /pr_id\.eq\.pr-222/)
 
@@ -139,7 +139,7 @@ describe('Quotation Linked PO/PR/Issue Query Specs (src/lib/salesFlowUtils.js)',
 
     assert.match(prSpecs.primaryOr, /quotation_id\.eq\.qt-only/)
     assert.match(prSpecs.primaryOr, /sales_quotation_no\.eq\.QT-1/)
-    assert.match(prSpecs.primaryOr, /notes\.ilike\.%QT-1%/)
+    assert.doesNotMatch(prSpecs.primaryOr, /notes\.ilike/)
     assert.doesNotMatch(prSpecs.primaryOr, /project_id\.eq\./)
     assert.doesNotMatch(prSpecs.fallbackOr, /project_id\.eq\./)
     assert.equal(prSpecs.fallbackOr, 'notes.ilike.%QT-1%')

@@ -6,12 +6,13 @@ import { WRITE_ROLES, MODULES } from '../src/lib/permissions.js'
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const migration = () => read('supabase/migrations/080_module_permissions.sql')
+const roleSql = () => read('supabase/migrations/155_purchasing_projects.sql')
 const checks = () => read('supabase/tests/080_module_permissions_checks.sql')
 
 const rows = (sql) => [...sql.matchAll(/^\s*\('(\w+)',\s*'(\w+)'\)[,)]?/gm)].map((m) => `${m[1]}:${m[2]}`).sort()
 
 test('SQL role lists equal the JS matrix', () => {
-  const found = Object.fromEntries([...migration().matchAll(/when '(\w+)'\s+then array\[([^\]]*)\]/g)]
+  const found = Object.fromEntries([...roleSql().matchAll(/when '(\w+)'\s+then array\[([^\]]*)\]/g)]
     .map((m) => [m[1], [...m[2].matchAll(/'(\w+)'/g)].map((x) => x[1]).sort()]))
   for (const module of MODULES) assert.deepEqual(found[module], [...WRITE_ROLES[module]].sort(), module)
   assert.deepEqual(found.shared, ['accounting', 'management', 'purchasing', 'store'])
@@ -57,4 +58,13 @@ test('081 closes direct writes to profiles and fails loudly if a hole remains', 
   const check = read('supabase/tests/081_profiles_lockdown_checks.sql')
   assert.doesNotMatch(check, /^\s*commit\b/im)
   assert.match(check, /raise exception 'OK: all 081 checks passed[^\n]*\n\s*end \$\$;\s*$/)
+})
+
+test('155 is one transaction and only adds project-linked reads for purchasing', () => {
+  const sql = roleSql()
+  assert.match(sql, /^begin;$/m)
+  assert.match(sql, /^commit;$/m)
+  assert.equal([...sql.matchAll(/for select to authenticated/g)].length, 2)
+  assert.match(sql, /project_id is not null/)
+  assert.doesNotMatch(sql, /using\s*\(\s*true\s*\)/i)
 })

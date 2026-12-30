@@ -100,7 +100,7 @@ test('stock pages and forms use the shared matrix', () => {
   assert.match(app, /write="stock_master" fallback="\/store"/)
   assert.match(read('src/pages/store/StockList.jsx'), /can\(profile\??\.role, 'stock_master'\)/)
   assert.match(read('src/pages/store/IssueList.jsx'), /STOCK_APPROVER_ROLES/)
-  assert.match(read('src/pages/store/StoreLayout.jsx'), /can\(profile\??\.role, t\.module\)/)
+  assert.match(read('src/lib/roles.js'), /can\(role, c\.module\)/)
   assert.doesNotMatch(read('src/lib/store.js'), /canManageStore|canIssueStock/)
 })
 
@@ -138,13 +138,13 @@ const SITES = [
   ['accounting/AssetManagementPage', 'setShowCatModal(true)', 'accounting', 'if'],
   ['accounting/AssetManagementPage', 'setShowBuyAssetExpModal(true)', 'accounting', 'if'],
   ['accounting/AssetManagementPage', 'const handlePostDepreciationGL = async', 'accounting', 'guard'],
-  ['accounting/AssetManagementPage', 'onSelect={async (nextStatus) => {', 'accounting', 'guard'],
+  ['accounting/AssetManagementPage', 'const setAssetStatus = async', 'accounting', 'guard'],
   ['accounting/AssetManagementPage', 'onClick: async () => {', 'accounting', 'guard'],
   ['accounting/AssetManagementPage', 'onClick={async () => {', 'accounting', 'guard'],
   ['accounting/ChartOfAccountsPage', 'setShowOpeningModal(true)', 'accounting', 'wrap'],
   ['accounting/ChartOfAccountsPage', 'setModalAccount({})', 'accounting', 'wrap'],
   ['accounting/ChartOfAccountsPage', 'setModalAccount(acc)', 'accounting', 'if'],
-  ['accounting/ExpensesPage', 'setShowImportModal(true)', 'expenses', 'wrap'],
+  ['accounting/ExpensesPage', 'setShowImportModal(true)', 'expense without PO', 'wrap'],
   ['accounting/ExpensesPage', 'setPayTarget({ row,', 'accounting', 'before'],
   ['accounting/ExpensesPage', 'setReimburseTarget(row)', 'accounting', 'before'],
   ['accounting/ExpensesPage', 'setReimburseTarget(target)', 'accounting', 'before'],
@@ -155,18 +155,20 @@ const SITES = [
   ['accounting/InternalExpensesPage', 'const handleDeleteCustomCategory = async', 'expenses', 'guard'],
   ['accounting/JournalEntriesPage', 'const handleApproveEntry = async', 'accounting', 'guard'],
   ['accounting/JournalEntriesPage', 'setShowManualModal(true)', 'accounting', 'wrap'],
+  ['accounting/PayrollTaxPanel', 'const markFiled = async', 'accounting', 'guard'],
+  ['accounting/PayrollTaxPanel', 'const unmarkFiled = async', 'accounting', 'guard'],
   ['accounting/PaymentPreparationPage', 'setShowCreateModal(true)', 'accounting', 'wrap'],
   ['accounting/PaymentPreparationPage', 'setApprovingDoc(doc)', 'accounting', 'wrap'],
   ['accounting/PaymentPreparationPage', 'setPayingDoc(doc)', 'accounting', 'wrap'],
   ['accounting/PaymentPreparationPage', 'setVoidingDoc(doc)', 'accounting', 'wrap'],
   ['accounting/WithholdingTaxPage', 'setShowCreateModal(true)', 'accounting', 'wrap'],
   ['accounting/WithholdingTaxPage', 'const handleStatusChange = async', 'accounting', 'guard'],
-  ['accounting/WithholdingTaxPage', 'const handleOnlineFilingExport = async', 'accounting', 'guard'],
+  ['accounting/WithholdingTaxPage', 'const handleOnlineFilingExport = ()', 'accounting', 'guard'],
   ['expenses/ExpenseDetailPage', 'setCancelDocOpen(true)', 'expenses', 'wrap'],
   ['expenses/ExpenseDetailPage', '(e.po_id ? openPoPayment() : setPayOpen(true))', 'accounting', 'wrap'],
   ['expenses/ExpenseDetailPage', 'setCancelPayment(p)', 'accounting', 'wrap'],
 ]
-const checkOf = (module) => `requireWrite(profile?.role, ${module.includes('?') ? module : `'${module}'`})`
+const checkOf = (module) => module === 'expense without PO' ? 'requireExpenseWithoutPo(profile?.role)' : `requireWrite(profile?.role, ${module.includes('?') ? module : `'${module}'`})`
 
 test('every expense and accounting write action checks permission', () => {
   const missing = []
@@ -205,7 +207,7 @@ test('each component that checks permission declares its own profile', () => {
 })
 
 test('purchasing pages use the shared matrix, so manager and accounting get the buttons', () => {
-  for (const name of ['PurchasingHub', 'PRList', 'PRDetail', 'POList', 'PODetail', 'Vendors']) {
+  for (const name of ['PurchasingHub', 'PRDetail', 'PODetail']) {
     const src = read(`src/pages/purchasing/${name}.jsx`)
     assert.match(src, /can\(profile\??\.role, 'purchasing'\)/, name)
     assert.doesNotMatch(src, /canCreatePurchasing|canReceiveGoods/, name)

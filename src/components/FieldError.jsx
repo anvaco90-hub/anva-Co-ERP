@@ -8,8 +8,8 @@ export function FieldError({ error }) {
   if (!error) return null
 
   return (
-    <div className="mt-1 flex items-center gap-1 text-xs font-bold text-rose-600 animate-in fade-in slide-in-from-top-1 duration-150">
-      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 text-[11px] font-black ring-1 ring-rose-300">
+    <div className="mt-1 flex items-center gap-1 text-sm font-bold text-rose-600 animate-in fade-in slide-in-from-top-1 duration-150">
+      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 text-xs font-black ring-1 ring-rose-300">
         !
       </span>
       <span>{error}</span>

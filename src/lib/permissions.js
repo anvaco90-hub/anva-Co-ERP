@@ -5,7 +5,7 @@ import { toast } from './toast.js'
 const ALL = ['management', 'accounting', 'purchasing', 'store']
 
 export const WRITE_ROLES = {
-  projects: ['management'],
+  projects: ['management', 'purchasing'],
   quotations: ALL,
   sales_docs: ['management', 'accounting'],
   purchasing: ALL,
@@ -33,6 +33,15 @@ export function requireWrite(role, module) {
   const ok = can(role, module)
   if (!ok) toast(DENIED_MESSAGE, 'error')
   return ok
+}
+
+export const PURCHASING_PO_ONLY_MESSAGE = 'ฝ่ายจัดซื้อบันทึกได้เฉพาะค่าใช้จ่ายที่สร้างจาก PO'
+
+/** An expense without a PO: purchasing is refused by the database too (expense_check_role, migration 058). */
+export function requireExpenseWithoutPo(role) {
+  if (role !== 'purchasing') return requireWrite(role, 'expenses')
+  toast(PURCHASING_PO_ONLY_MESSAGE, 'error')
+  return false
 }
 
 export const errorMessage = (err) =>

@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  monthlyPitWithholding,
+  ssoContribution,
+  ssoWageCeiling,
+  leaveDaysBetween,
   filterEmployees,
   calculateLeaveBalances,
   computeHrExecutiveKpis,
@@ -15,6 +19,7 @@ import {
   getTodayAttendanceStatus,
   findPendingCheckouts,
   computeAbsentDeduction,
+  sumPayrollOtHours,
 } from '../src/lib/hrUtils.js'
 import { computePayrollTotals } from '../src/lib/payroll.js'
 
@@ -222,7 +227,7 @@ test('getTodayAttendanceStatus & findPendingCheckouts detect duplicate check-in 
 })
 
 test('computeAbsentDeduction counts absent days in period and calculates daily deduction', () => {
-  const emp = { id: 'e1', salary: 26000 }
+  const emp = { id: 'e1', salary: 30000 } // one day = salary / 30
   const att = [
     { emp_id: 'e1', work_date: '2026-12-03', status: 'absent' },
     { emp_id: 'e1', work_date: '2026-12-10', status: 'absent' },
@@ -238,4 +243,111 @@ test('computeAbsentDeduction counts absent days in period and calculates daily d
   assert.equal(res.absentDays, 2)
   assert.equal(res.dailyRate, 1000)
   assert.equal(res.deductionAmount, 2000)
+})
+
+test('sumPayrollOtHours pays only approved OT in the period and reports the rest as unapproved', () => {
+  const attendance = [
+    { emp_id: 'e1', work_date: '2026-12-02', ot_hours: 3, ot_status: 'approved' },
+    { emp_id: 'e1', work_date: '2026-12-03', ot_hours: 10, ot_status: 'pending' },
+    { emp_id: 'e1', work_date: '2026-12-04', ot_hours: 2, ot_status: 'none' },
+    { emp_id: 'e1', work_date: '2026-12-05', ot_hours: 4, ot_status: 'rejected' },
+    { emp_id: 'e1', work_date: '2026-11-30', ot_hours: 5, ot_status: 'approved' },
+    { emp_id: 'e2', work_date: '2026-12-02', ot_hours: 7, ot_status: 'approved' },
+  ]
+  assert.deepEqual(
+    sumPayrollOtHours({ empId: 'e1', attendance, payPeriodStart: '2026-12-01', payPeriodEnd: '2026-12-31' }),
+    { approvedHours: 3, unapprovedHours: 12 }
+  )
+})
+
+test('monthlyPitWithholding: progressive annualized PIT', () => {
+  assert.equal(monthlyPitWithholding({ monthlyIncome: 15000, monthlySso: 750 }), 0)
+  // 360,000 - 100,000 - 60,000 - 9,000 = 191,000 -> 41,000 x 5% = 2,050 / 12
+  assert.equal(monthlyPitWithholding({ monthlyIncome: 30000, monthlySso: 750 }), 170.83)
+  // 1,031,000 taxable -> 7,500 + 20,000 + 37,500 + 50,000 + 7,750 = 122,750 / 12
+  assert.equal(monthlyPitWithholding({ monthlyIncome: 100000, monthlySso: 750 }), 10229.17)
+})
+
+test('ssoContribution: 5% of the own salary, no ceiling or floor, whole baht', () => {
+  assert.equal(ssoContribution({ wage: 25000 }), 1250)
+  assert.equal(ssoContribution({ wage: 12000 }), 600)
+  assert.equal(ssoContribution({ wage: 1000 }), 50)
+  assert.equal(ssoContribution({ wage: 0 }), 0)
+  // Social Security Act s.46: 50 satang and up counts as 1 baht, less is dropped
+  assert.equal(ssoContribution({ wage: 12345 }), 617) // 617.25
+  assert.equal(ssoContribution({ wage: 12330 }), 617) // 616.50
+  assert.equal(ssoContribution({ wage: 30000, rate: 0.03 }), 900)
+  assert.equal(ssoContribution({ wage: 30000, rate: 0 }), 0)
+})
+
+test('ssoWageCeiling: follows the pay date', () => {
+  assert.deepEqual(['2025-12-31', '2026-12-25', '2029-01-01', ''].map(ssoWageCeiling), [15000, 17500, 20000, 15000])
+})
+
+test('tax relief for social security stops at the legal ceiling even when more is deducted', () => {
+  const tax = (sso) => monthlyTopUpWithholding({ empId: 'e1', income: 60000, sso, payDate: '2026-12-31' })
+  assert.equal(tax(3000), tax(875))
+  assert.ok(tax(500) > tax(875))
+})
+
+test('leaveDaysBetween: inclusive calendar days from the date range, 0 when the range is unusable', () => {
+  assert.equal(leaveDaysBetween('2026-12-01', '2026-12-01'), 1)
+  assert.equal(leaveDaysBetween('2026-12-01', '2026-12-05'), 5)
+  assert.equal(leaveDaysBetween('2026-12-30', '2027-01-02'), 4)
+  assert.equal(leaveDaysBetween('2026-12-05', '2026-12-01'), 0)
+  assert.equal(leaveDaysBetween('2026-12-01', ''), 0)
+  assert.equal(leaveDaysBetween('', '2026-12-01'), 0)
+})
+
+test('paying OT after the salary of the same period is not a duplicate, paying OT twice is', () => {
+  const selectedEmployees = [{ id: 'e1', full_name: 'สมชาย' }]
+  const period = { payPeriodStart: '2026-12-01', payPeriodEnd: '2026-12-31' }
+  const salaryPaid = [{ emp_id: 'e1', pay_type: 'salary', pay_period_start: '2026-12-01', pay_period_end: '2026-12-31', status: 'paid' }]
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: salaryPaid, ...period, payTypes: ['ot'] }).hasDuplicates, false)
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: salaryPaid, ...period, payTypes: ['salary', 'ot'] }).hasDuplicates, true)
+  const otPaid = [{ ...salaryPaid[0], pay_type: 'ot' }]
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: otPaid, ...period, payTypes: ['ot'] }).hasDuplicates, true)
+  // a row saved before pay types existed counts as salary
+  const oldRow = [{ emp_id: 'e1', pay_period_start: '2026-12-01', pay_period_end: '2026-12-31', status: 'paid' }]
+  assert.equal(findDuplicatePayrollEmployees({ selectedEmployees, payrollHistory: oldRow, ...period, payTypes: ['ot'] }).hasDuplicates, false)
+})
+
+import { buildPayrollBankCsvRows as bankRows, monthlyTopUpWithholding, monthlyPitWithholding as pit, capWht } from '../src/lib/hrUtils.js'
+
+test('salary and OT paid on the same date and run are one bank transfer per person', () => {
+  const rows = bankRows([
+    { run_code: 'PAY-1', pay_date: '2026-12-31', emp_id: 'e1', emp_name: 'ก', pay_type: 'salary', net_pay: 29000, status: 'paid' },
+    { run_code: 'PAY-1', pay_date: '2026-12-31', emp_id: 'e1', emp_name: 'ก', pay_type: 'ot', net_pay: 500, status: 'paid' },
+    { run_code: 'PAY-1', pay_date: '2026-12-31', emp_id: 'e2', emp_name: 'ข', net_pay: 100, status: 'paid' },
+  ])
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].ยอดโอนสุทธิ, 29500)
+  assert.equal(rows[1].ยอดโอนสุทธิ, 100)
+})
+
+test('OT paid on its own is taxed on the month total minus tax already withheld', () => {
+  const paid = [{ emp_id: 'e1', pay_date: '2026-12-01', status: 'paid', gross_pay: 60000, ssf_employee: 875, wht_amount: 3000 }]
+  const full = pit({ monthlyIncome: 65000, monthlySso: 875 })
+  assert.equal(monthlyTopUpWithholding({ empId: 'e1', income: 5000, payDate: '2026-12-15', payrollHistory: paid }), Math.max(0, Math.round((full - 3000) * 100) / 100))
+  // cancelled rows and other months do not count
+  const noise = [{ ...paid[0], status: 'cancelled' }, { ...paid[0], pay_date: '2026-11-30' }]
+  assert.equal(monthlyTopUpWithholding({ empId: 'e1', income: 5000, payDate: '2026-12-15', payrollHistory: noise }), pit({ monthlyIncome: 5000, monthlySso: 0 }))
+})
+
+test('tax is never more than the amount paid', () => {
+  assert.equal(capWht(1500, 1000), 1000)
+  assert.equal(capWht(-5, 1000), 0)
+  assert.equal(capWht(50, 1000), 50)
+})
+
+test('salary paid after OT of the same month is taxed on both, minus the tax of the OT row', () => {
+  const ot = [{ emp_id: 'e1', pay_type: 'ot', pay_date: '2026-12-10', status: 'paid', gross_pay: 5000, wht_amount: 20 }]
+  const got = monthlyTopUpWithholding({ empId: 'e1', income: 60000, sso: 875, payDate: '2026-12-31', payrollHistory: ot, payTypes: ['ot'] })
+  assert.equal(got, Math.round((pit({ monthlyIncome: 65000, monthlySso: 875 }) - 20) * 100) / 100)
+  assert.ok(got > pit({ monthlyIncome: 60000, monthlySso: 875 }))
+})
+
+test('a bonus of the month is not annualised into the OT tax', () => {
+  const bonus = [{ emp_id: 'e1', pay_type: 'bonus', pay_date: '2026-12-10', status: 'paid', gross_pay: 200000, wht_amount: 0 }]
+  assert.equal(monthlyTopUpWithholding({ empId: 'e1', income: 5000, payDate: '2026-12-15', payrollHistory: bonus }), pit({ monthlyIncome: 5000, monthlySso: 0 }))
 })

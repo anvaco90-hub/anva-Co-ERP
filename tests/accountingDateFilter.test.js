@@ -6,9 +6,19 @@ import {
   matchesAccountingDateFilter,
   formatAccountingDateFilterLabel,
   getAvailableAccountingYears,
+  lastDaysFilter,
 } from '../src/lib/accountingDateFilter.js'
 
 describe('Accounting Day/Month/Year Filter Helpers (src/lib/accountingDateFilter.js)', () => {
+  it('last 7 / 30 days is a range that ends today', () => {
+    const now = new Date('2027-01-03T09:30:00')
+    const week = lastDaysFilter(7, now)
+    assert.deepEqual([week.mode, week.preset, week.fromDate, week.toDate], ['range', 'last7', '2026-12-27', '2027-01-03'])
+    assert.equal(lastDaysFilter(30, now).fromDate, '2026-12-04')
+    assert.equal(matchesAccountingDateFilter('2026-12-27', week), true)
+    assert.equal(matchesAccountingDateFilter('2026-12-26', week), false)
+  })
+
   it('creates default filter in "all" mode with current date metadata', () => {
     const filter = createDefaultAccountingDateFilter(new Date('2026-12-01T09:30:00'))
     assert.equal(filter.mode, 'all')

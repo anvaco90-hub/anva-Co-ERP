@@ -1,20 +1,9 @@
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
+import { rowClick } from '../../lib/rowClick'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
-  Settings,
-  Plus,
-  Search,
-  CheckCircle2,
-  AlertCircle,
-  Landmark,
-  Wallet,
-  ShoppingCart,
-  Receipt,
-  Percent,
-  TrendingUp,
-  Save,
-  BookOpen,
-  X,
+  Settings, Plus, Search, CheckCircle2, AlertCircle, Landmark, Wallet, ShoppingCart,
+  Receipt, Percent, TrendingUp, Save, BookOpen,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -30,6 +19,15 @@ import {
 } from '../../lib/accountRoles'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
+import CompanyProfileForm from './CompanyProfileForm'
+import Button from '../../components/common/Button'
+import StatusBadge from '../../components/common/StatusBadge'
+import StatusTabs from '../../components/common/StatusTabs'
+import { toast } from '../../lib/toast'
+import Select from '../../components/common/Select'
 
 const accOpt = (a) => ({
   value: a.id,
@@ -38,14 +36,13 @@ const accOpt = (a) => ({
   keywords: `${a.account_code} ${a.account_name_th || ''}`,
 })
 
-const inputCls =
-  'w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+const inputCls = 'erp-field'
 const emptyPay = { kind: 'bank', display_name: '', bank_name: '', account_no: '', account_id: '' }
 
 const ROLE_GROUPS = [
   {
     id: 'sales',
-    title: 'งานขาย & ลูกหนี้ (Sales & AR)',
+    title: 'งานขายและลูกหนี้ (AR)',
     desc: 'บัญชีที่ใช้ลงรายการอัตโนมัติเมื่อออกใบวางบิล (BL), ใบกำกับภาษี (INV) และใบลดหนี้ (CN)',
     Icon: TrendingUp,
     tone: 'sky',
@@ -53,7 +50,7 @@ const ROLE_GROUPS = [
   },
   {
     id: 'purchasing',
-    title: 'จัดซื้อ & เจ้าหนี้ (Purchasing & AP)',
+    title: 'จัดซื้อและเจ้าหนี้ (AP)',
     desc: 'บัญชีที่ใช้เมื่อตรวจรับของเข้าคลัง (GR), บันทึกเจ้าหนี้, มัดจำจ่ายล่วงหน้า และประกันผลงาน',
     Icon: ShoppingCart,
     tone: 'amber',
@@ -61,7 +58,7 @@ const ROLE_GROUPS = [
   },
   {
     id: 'tax',
-    title: 'ภาษีมูลค่าเพิ่ม & หัก ณ ที่จ่าย (VAT & WHT)',
+    title: 'ภาษี VAT และ WHT',
     desc: 'บัญชีพักภาษีซื้อ-ภาษีขาย และภาษีหัก ณ ที่จ่ายสำหรับยื่นแบบ ภ.พ.30 / ภ.ง.ด.3 / ภ.ง.ด.53',
     Icon: Percent,
     tone: 'purple',
@@ -69,11 +66,19 @@ const ROLE_GROUPS = [
   },
   {
     id: 'expense',
-    title: 'ค่าใช้จ่าย & เงินสำรองจ่ายพนักงาน',
-    desc: 'บัญชีค่าใช้จ่ายเริ่มต้นเมื่อสร้างบิล EXP และยอดค้างคืนเงินสำรองจ่ายให้พนักงาน',
+    title: 'ค่าใช้จ่ายและเงินสำรองจ่าย',
+    desc: 'บัญชีค่าใช้จ่ายเริ่มต้นเมื่อสร้างบิล EXP, วัสดุที่เบิกใช้สำนักงาน และยอดค้างคืนเงินสำรองจ่ายให้พนักงาน',
     Icon: Receipt,
     tone: 'emerald',
-    keys: ['default_expense', 'employee_advance_payable'],
+    keys: ['default_expense', 'office_supplies_expense', 'employee_advance_payable'],
+  },
+  {
+    id: 'opening',
+    title: 'ยอดยกมา',
+    desc: 'บัญชีคู่ของยอดยกมาลูกหนี้ เจ้าหนี้ และยอดตั้งต้นวัสดุ',
+    Icon: BookOpen,
+    tone: 'sky',
+    keys: ['opening_balance_equity'],
   },
 ]
 
@@ -86,6 +91,7 @@ const ROLE_HINTS = {
   employee_advance_payable: 'ยอดเงินที่พนักงานสำรองจ่ายไปก่อนและบริษัทรอโอนคืน',
   retention_payable: 'เงินประกันผลงานที่หักไว้ชั่วคราวตามสัญญา',
   default_expense: 'บัญชีค่าใช้จ่ายหลักกรณีรายการ EXP ไม่ได้ระบุผังบัญชีเฉพาะ',
+  office_supplies_expense: 'ใช้ลงบัญชีเมื่ออนุมัติใบเบิกของไปใช้สำนักงาน',
   ar_trade: 'ยอดลูกหนี้ค้างรับเมื่อออกใบวางบิล / ใบแจ้งหนี้ลูกค้า',
   wht_receivable: 'ภาษีที่ลูกค้าหัก ณ ที่จ่ายไว้เมื่อชำระเงินให้บริษัท',
   output_vat: 'VAT ขาย 7% ที่ถึงกำหนดนำส่งเมื่อออกใบกำกับภาษี',
@@ -93,14 +99,18 @@ const ROLE_HINTS = {
   revenue_legacy: 'รายได้จากใบวางบิลระบบเดิม (ก่อนแยกประเภทโครงการ/สินค้า)',
   revenue_project: 'รายได้จากงานโครงการรับเหมา / ติดตั้งระบบโซลาร์',
   revenue_product: 'รายได้จากการขายสินค้า / อุปกรณ์โดยตรง',
+  opening_balance_equity: 'บัญชีส่วนของเจ้าของที่รับอีกฝั่งของยอดยกมา (ไม่เข้ารายได้)',
 }
 
 const CATEGORY_BADGE = {
-  Asset: 'bg-sky-50 text-sky-700 border-sky-200',
-  Liability: 'bg-amber-50 text-amber-800 border-amber-200',
-  Revenue: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Expense: 'bg-rose-50 text-rose-700 border-rose-200',
+  Asset: 'text-sky-700',
+  Liability: 'text-amber-800',
+  Equity: 'text-purple-800',
+  Revenue: 'text-emerald-700',
+  Expense: 'text-rose-700',
 }
+
+const CATEGORY_TH = { Asset: 'สินทรัพย์', Liability: 'หนี้สิน', Revenue: 'รายได้', Expense: 'ค่าใช้จ่าย' }
 
 export default function AccountSettingsPage() {
   const { profile } = useAuth()
@@ -110,13 +120,13 @@ export default function AccountSettingsPage() {
   const [pays, setPays] = useState([])
   const [payForm, setPayForm] = useState(null)
   const [showCoa, setShowCoa] = useState(false)
-  const [msg, setMsg] = useState({ text: '', type: '' })
   const [busy, setBusy] = useState('')
 
-  const [mainTab, setMainTab] = useState('roles') // 'roles' | 'payments'
+  const [mainTab, setMainTab] = useState('roles') // 'roles' | 'payments' | 'company'
   const [groupFilter, setGroupFilter] = useState('ALL')
   const [onlyUnconfigured, setOnlyUnconfigured] = useState(false)
   const [roleSearch, setRoleSearch] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -134,8 +144,10 @@ export default function AccountSettingsPage() {
       setRoles(map)
       setDraft(map)
       setPays(p)
+      setLoadError('')
     } catch (e) {
-      setMsg({ text: e.message || 'โหลดข้อมูลไม่สำเร็จ', type: 'error' })
+      toast(e.message || 'โหลดข้อมูลไม่สำเร็จ', 'error')
+      setLoadError(loadErrorOf({ error: e }))
     }
   }, [])
 
@@ -148,10 +160,10 @@ export default function AccountSettingsPage() {
     setBusy(key)
     try {
       await fn()
-      setMsg({ text: okText, type: 'success' })
+      toast(okText, 'success')
       await load()
     } catch (e) {
-      setMsg({ text: e.message || 'บันทึกไม่สำเร็จ', type: 'error' })
+      toast(e.message || 'บันทึกไม่สำเร็จ', 'error')
     } finally {
       setBusy('')
     }
@@ -160,7 +172,7 @@ export default function AccountSettingsPage() {
   const saveRole = async (def) => {
     const acc = accounts.find((a) => a.id === draft[def.key])
     const err = validateRoleAssignment(def.key, acc)
-    if (err) return setMsg({ text: err, type: 'error' })
+    if (err) return toast(err, 'error')
     const billWarn = ['ar_trade', 'output_vat', 'output_vat_undue'].includes(def.key)
       ? '\nเปลี่ยนบัญชีนี้ขณะมีใบวางบิลค้างอยู่ จะทำให้ยอดค้างอยู่บัญชีเดิม ควรเปลี่ยนตอนไม่มีใบวางบิลค้าง'
       : ''
@@ -175,7 +187,7 @@ export default function AccountSettingsPage() {
 
   const submitPay = () => {
     if (!payForm.display_name.trim() || !payForm.account_id) {
-      return setMsg({ text: 'กรุณาระบุชื่อแสดงและเลือกบัญชี COA', type: 'error' })
+      return toast('กรุณาระบุชื่อแสดงและเลือกบัญชี COA', 'error')
     }
     const { bank_name, account_no, ...rest } = payForm
     const row = {
@@ -230,227 +242,124 @@ export default function AccountSettingsPage() {
   }, [groupFilter, onlyUnconfigured, roleSearch, defMap, roles])
 
   return (
-    <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-[#1E88E5] shrink-0">
-            <Settings className="h-5 w-5" />
+    <div className="space-y-3 pb-12 text-slate-900 dark:text-slate-100">
+      <PageHeader
+        icon={Settings}
+        title="ตั้งค่าบัญชี"
+        subtitle="กำหนดผังบัญชีที่เอกสารแต่ละประเภทลงอัตโนมัติ และบัญชีเงินสด/ธนาคารของบริษัท"
+        actions={
+          <Button
+            variant="secondary"
+            icon={<BookOpen className="h-4 w-4" />}
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowCoa(true)}
+          >
+            เพิ่มรหัสบัญชีใหม่
+          </Button>
+        }
+      />
+      <LoadError error={loadError} onRetry={load} />
+
+      {/* แท็บหลัก + สรุปสถานะการตั้งค่า */}
+      <StatusTabs
+        value={mainTab}
+        onChange={setMainTab}
+        items={[
+          { key: 'roles', label: 'ผูกบัญชีตามบทบาท', count: ROLE_DEFS.length },
+          { key: 'payments', label: 'บัญชีเงินสด/ธนาคาร', count: pays.length },
+          { key: 'company', label: 'ข้อมูลบริษัท' },
+        ]}
+        summary={
+          <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> ตั้งค่าแล้ว <b>{configuredCount}/{ROLE_DEFS.length}</b></span>
+            <span className="inline-flex items-center gap-1.5"><Landmark className="h-4 w-4 text-sky-600" /> เงินสด/ธนาคารที่ใช้งาน <b>{activePayCount}/{pays.length}</b></span>
           </span>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-              ตั้งค่าบัญชีอัตโนมัติ &amp; บัญชีการเงิน
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              กำหนดว่าเอกสารแต่ละประเภท (ขาย / ซื้อ / ภาษี / ค่าใช้จ่าย) จะลงผังบัญชี (COA) รหัสใดอัตโนมัติ และตั้งค่าบัญชีเงินสด/ธนาคารของบริษัท
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => requireWrite(profile?.role, 'accounting') && setShowCoa(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
-        >
-          <BookOpen className="h-4 w-4 text-[#1E88E5]" />
-          <span>เพิ่มรหัสใหม่ในผังบัญชี (COA)</span>
-        </button>
-      </div>
+        }
+      />
 
-      {/* Interactive KPI Cards (ตามมาตรฐาน /modern-erp-design) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            setMainTab('roles')
-            setOnlyUnconfigured(false)
-          }}
-          className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-            mainTab === 'roles' && !onlyUnconfigured
-              ? 'border-emerald-600 bg-emerald-50/80 ring-2 ring-emerald-500/25 shadow-sm'
-              : 'border-emerald-300 bg-white hover:border-emerald-400 shadow-2xs'
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-semibold text-emerald-700">
-            <span>บทบาทบัญชีที่ตั้งค่าแล้ว</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-emerald-800 tabular-nums">
-            {configuredCount} <span className="text-xs font-normal text-slate-500">/ {ROLE_DEFS.length} บทบาท</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMainTab('roles')
-            setOnlyUnconfigured((v) => !v)
-          }}
-          className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-            mainTab === 'roles' && onlyUnconfigured
-              ? 'border-amber-600 bg-amber-50/80 ring-2 ring-amber-500/25 shadow-sm'
-              : 'border-amber-300 bg-white hover:border-amber-400 shadow-2xs'
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
-            <span>ยังไม่ได้ตั้งค่า (ต้องตรวจสอบ)</span>
-            <AlertCircle className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-amber-800 tabular-nums">
-            {missingCount} <span className="text-xs font-normal text-slate-500">รายการ</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMainTab('payments')}
-          className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-            mainTab === 'payments'
-              ? 'border-sky-600 bg-sky-50/80 ring-2 ring-sky-500/25 shadow-sm'
-              : 'border-sky-300 bg-white hover:border-sky-400 shadow-2xs'
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-semibold text-sky-700">
-            <span>บัญชีเงินสด / ธนาคารที่ใช้งาน</span>
-            <Landmark className="h-4 w-4 text-sky-600" />
-          </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-sky-800 tabular-nums">
-            {activePayCount} <span className="text-xs font-normal text-slate-500">/ {pays.length} บัญชี</span>
-          </div>
-        </button>
-      </div>
-
-      {/* Feedback Banner */}
-      {msg.text && (
-        <div
-          className={`px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between border ${
-            msg.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border-rose-200'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg({ text: '', type: '' })} className="p-0.5 hover:opacity-70 cursor-pointer">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Main Sub-Tabs */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setMainTab('roles')}
-          className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-            mainTab === 'roles' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          1. ผูกบัญชีตามบทบาท ({ROLE_DEFS.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setMainTab('payments')}
-          className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-            mainTab === 'payments' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          2. บัญชีเงินสด / ธนาคาร ({pays.length})
-        </button>
-      </div>
+      {mainTab === 'company' && <CompanyProfileForm canWrite={() => requireWrite(profile?.role, 'accounting')} />}
 
       {/* TAB 1: Grouped Account Roles */}
       {mainTab === 'roles' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Filter & Search Toolbar */}
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setGroupFilter('ALL')}
-                className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
-                  groupFilter === 'ALL' ? 'bg-[var(--primary)] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                ทุกหมวด
-              </button>
-              {ROLE_GROUPS.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setGroupFilter(g.id)}
-                  className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
-                    groupFilter === g.id ? 'bg-[var(--primary)] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {g.title.split(' (')[0]}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative min-w-[220px] flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <StatusTabs
+              value={groupFilter}
+              onChange={setGroupFilter}
+              items={[
+                { key: 'ALL', label: 'ทุกหมวด', count: ROLE_DEFS.length },
+                ...ROLE_GROUPS.map((g) => ({ key: g.id, label: g.title.split(' (')[0], count: g.keys.length })),
+              ]}
+            />
+            <button
+              type="button"
+              aria-pressed={onlyUnconfigured}
+              onClick={() => setOnlyUnconfigured((v) => !v)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-semibold transition cursor-pointer ${
+                onlyUnconfigured
+                  ? 'border-amber-500 bg-amber-500 text-slate-950'
+                  : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+              }`}
+            >
+              <AlertCircle className="h-4 w-4" /> ยังไม่ได้ตั้งค่า ({missingCount})
+            </button>
+            <div className="relative ml-auto min-w-[220px] flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={roleSearch}
                 onChange={(e) => setRoleSearch(e.target.value)}
-                placeholder="ค้นหาบทบาท หรือรหัสบัญชี..."
-                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-xs"
+                placeholder="ค้นหาบทบาทหรือรหัสบัญชี..."
+                className="erp-field pl-9"
               />
             </div>
           </div>
 
           {visibleGroups.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+            <div className="erp-empty rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               ไม่พบบทบาทบัญชีตามเงื่อนไขที่เลือก
             </div>
           ) : (
             visibleGroups.map((group) => {
               const GroupIcon = group.Icon
               return (
-                <section key={group.id} className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2">
+                <section key={group.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="px-3 py-1.5 border-b border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-800/60">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-slate-200 text-[#1E88E5] shrink-0">
-                        <GroupIcon className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <h2 className="text-sm font-bold text-slate-900">{group.title}</h2>
-                        <p className="text-[11px] text-slate-500">{group.desc}</p>
-                      </div>
+                      <GroupIcon className="h-4 w-4 shrink-0 text-[#1E88E5]" />
+                      <h2 className="shrink-0 text-sm font-semibold text-slate-700 dark:text-slate-200">{group.title}</h2>
+                      <p className="hidden min-w-0 truncate text-xs text-slate-500 md:block dark:text-slate-400" title={group.desc}>{group.desc}</p>
                     </div>
                   </div>
 
-                  <div className="divide-y divide-slate-100">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
                     {group.items.map((def) => {
                       const isConfigured = Boolean(roles[def.key])
                       const isDirty = Boolean(draft[def.key]) && draft[def.key] !== roles[def.key]
-                      const catCls = CATEGORY_BADGE[def.category] || 'bg-slate-100 text-slate-700 border-slate-200'
+                      const catCls = CATEGORY_BADGE[def.category] || 'text-slate-700'
 
                       return (
                         <div
                           key={def.key}
-                          className="px-4 py-3 hover:bg-slate-50/70 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                          className="px-3 py-1.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-2"
                         >
-                          <div className="space-y-1 min-w-0 flex-1">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold text-slate-900">{def.label}</span>
-                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${catCls}`}>
-                                {def.category}
+                              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{def.label}</span>
+                              <span className={`inline-flex items-center text-xs font-medium ${catCls}`}>
+                                {CATEGORY_TH[def.category] || def.category}
                               </span>
-                              <span className="inline-flex items-center text-[10px] font-mono font-semibold text-slate-600">
+                              <span className="inline-flex items-center text-xs font-mono font-semibold text-slate-600">
                                 แนะนำ: {def.defaultCode}
                               </span>
                               {!isConfigured && (
-                                <span className="inline-flex items-center rounded-md bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
-                                  ยังไม่ได้ตั้งค่า
-                                </span>
+                                <StatusBadge group="warning" label="ยังไม่ได้ตั้งค่า" />
                               )}
                               {isDirty && (
-                                <span className="inline-flex items-center rounded-md bg-sky-100 text-sky-800 px-2 py-0.5 text-[10px] font-bold">
-                                  มีการแก้ไข (รอกดบันทึก)
-                                </span>
+                                <StatusBadge group="progress" label="ยังไม่บันทึก" />
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-500">{ROLE_HINTS[def.key]}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">{ROLE_HINTS[def.key]}</p>
                           </div>
 
                           <div className="flex items-center gap-2 w-full lg:w-[440px] shrink-0">
@@ -463,15 +372,15 @@ export default function AccountSettingsPage() {
                                   .map(accOpt)}
                               />
                             </div>
-                            <button
-                              type="button"
+                            <Button
+                              className="shrink-0"
                               onClick={() => saveRole(def)}
+                              loading={busy === def.key}
                               disabled={busy === def.key || !draft[def.key] || draft[def.key] === roles[def.key]}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer shrink-0 transition"
+                              icon={<Save className="h-4 w-4" />}
                             >
-                              <Save className="h-3.5 w-3.5" />
-                              <span>{busy === def.key ? 'กำลังบันทึก...' : 'บันทึก'}</span>
-                            </button>
+                              บันทึก
+                            </Button>
                           </div>
                         </div>
                       )
@@ -486,69 +395,67 @@ export default function AccountSettingsPage() {
 
       {/* TAB 2: Payment Accounts (Cash / Bank) */}
       {mainTab === 'payments' && (
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="px-3 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 dark:border-slate-700">
             <div>
-              <h2 className="font-bold text-sm text-slate-900">บัญชีเงินสด / ธนาคารของบริษัท</h2>
-              <p className="text-[11px] text-slate-500">ใช้เลือกช่องทางรับเงิน-จ่ายเงินในหน้าเอกสารขาย (INV/CN) และค่าใช้จ่าย (EXP/PAY)</p>
+              <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200"><Landmark className="h-4 w-4 text-slate-400" /> บัญชีเงินสด/ธนาคารของบริษัท</h2>
+              <p className="text-xs text-slate-500">ใช้เลือกช่องทางรับเงิน-จ่ายเงินในหน้าเอกสารขาย (INV/CN) และค่าใช้จ่าย (EXP/PAY)</p>
             </div>
-            <button
-              type="button"
+            <Button
+              icon={<Plus className="h-4 w-4" />}
               onClick={() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay })}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
-              <span>เพิ่มบัญชีเงินสด / ธนาคาร</span>
-            </button>
+              เพิ่มบัญชี
+            </Button>
           </div>
 
           {payForm && (
-            <div className="p-4 border-b border-slate-200 bg-slate-50/80 grid grid-cols-1 md:grid-cols-5 gap-3 text-xs items-end">
+            <div className="p-3 border-b border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-800/60 grid grid-cols-1 md:grid-cols-5 gap-3 text-sm items-end">
               <div>
-                <label className="font-bold block mb-1 text-slate-700">ประเภท</label>
-                <select value={payForm.kind} onChange={setPay('kind')} className={inputCls}>
+                <label className="erp-label">ประเภท</label>
+                <Select value={payForm.kind} onChange={setPay('kind')} className={inputCls}>
                   <option value="bank">ธนาคาร</option>
                   <option value="cash">เงินสด</option>
-                </select>
+                </Select>
               </div>
               <div>
-                <label className="font-bold block mb-1 text-slate-700">ชื่อแสดง *</label>
+                <label className="erp-label">ชื่อแสดง *</label>
                 <input value={payForm.display_name} onChange={setPay('display_name')} placeholder="เช่น กสิกรไทย กระแสรายวัน" className={inputCls} />
               </div>
               <div>
-                <label className="font-bold block mb-1 text-slate-700">ธนาคาร</label>
+                <label className="erp-label">ธนาคาร</label>
                 <input disabled={payForm.kind === 'cash'} value={payForm.bank_name || ''} onChange={setPay('bank_name')} className={inputCls} />
               </div>
               <div>
-                <label className="font-bold block mb-1 text-slate-700">เลขบัญชี</label>
+                <label className="erp-label">เลขบัญชี</label>
                 <input disabled={payForm.kind === 'cash'} value={payForm.account_no || ''} onChange={setPay('account_no')} className={inputCls} />
               </div>
               <div>
-                <label className="font-bold block mb-1 text-slate-700">บัญชี COA (หมวด Asset) *</label>
+                <label className="erp-label">รหัสบัญชี (หมวดสินทรัพย์) *</label>
                 <SearchableSelect value={payForm.account_id} onChange={(v) => setPayForm((f) => ({ ...f, account_id: v }))} options={assetOptions} />
               </div>
               <div className="md:col-span-5 flex justify-end gap-2 pt-1">
-                <button type="button" onClick={() => setPayForm(null)} className="px-3.5 py-1.5 border border-slate-200 bg-white rounded-lg font-semibold text-slate-600 cursor-pointer">
+                <Button variant="secondary" onClick={() => setPayForm(null)}>
                   ยกเลิก
-                </button>
-                <button type="button" onClick={submitPay} disabled={busy === 'pay'} className="px-4 py-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-lg font-semibold disabled:opacity-50 cursor-pointer">
-                  บันทึกบัญชี
-                </button>
+                </Button>
+                <Button onClick={submitPay} loading={busy === 'pay'} disabled={busy === 'pay'} icon={<Save className="h-4 w-4" />}>
+                  บันทึก
+                </Button>
               </div>
             </div>
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full table-auto text-xs text-left text-slate-600">
+            <table className="w-full table-auto text-sm text-left text-slate-600">
               <thead className="erp-thead whitespace-nowrap">
                 <tr>
-                  <th className="px-4 py-3">ชื่อแสดง</th>
-                  <th className="px-4 py-3">ประเภท</th>
-                  <th className="px-4 py-3">ธนาคาร</th>
-                  <th className="px-4 py-3">เลขบัญชี</th>
-                  <th className="px-4 py-3">รหัส COA</th>
-                  <th className="px-4 py-3 text-center">สถานะ</th>
-                  <th className="px-4 py-3 text-right">จัดการ</th>
+                  <th className="px-3 py-2">ชื่อแสดง</th>
+                  <th className="px-3 py-2">ประเภท</th>
+                  <th className="px-3 py-2">ธนาคาร</th>
+                  <th className="px-3 py-2">เลขบัญชี</th>
+                  <th className="px-3 py-2">รหัสบัญชี</th>
+                  <th className="px-3 py-2 text-center">สถานะ</th>
+                  <th className="px-3 py-2 text-right">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -558,8 +465,8 @@ export default function AccountSettingsPage() {
                   </tr>
                 )}
                 {pays.map((p) => (
-                  <tr key={p.id} className={`hover:bg-slate-50 ${p.is_active ? '' : 'opacity-50'}`}>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
+                  <tr key={p.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${p.is_active ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'}`} {...rowClick(() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay, ...p }))}>
+                    <td className="px-3 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
                       <span className="inline-flex items-center gap-2">
                         {p.kind === 'cash' ? (
                           <Wallet className="h-4 w-4 text-amber-600 shrink-0" />
@@ -569,20 +476,14 @@ export default function AccountSettingsPage() {
                         <span>{p.display_name}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{p.kind === 'cash' ? 'เงินสด' : 'ธนาคาร'}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{p.bank_name || '-'}</td>
-                    <td className="px-4 py-3 font-mono whitespace-nowrap">{p.account_no || '-'}</td>
-                    <td className="px-4 py-3 font-mono font-semibold text-[#1E88E5] whitespace-nowrap">{p.account_code}</td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
-                          p.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                        }`}
-                      >
-                        {p.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'}
-                      </span>
+                    <td className="px-3 py-1.5 whitespace-nowrap">{p.kind === 'cash' ? 'เงินสด' : 'ธนาคาร'}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">{p.bank_name || '-'}</td>
+                    <td className="px-3 py-1.5 font-mono whitespace-nowrap">{p.account_no || '-'}</td>
+                    <td className="px-3 py-1.5 font-mono font-semibold text-[#1E88E5] whitespace-nowrap">{p.account_code}</td>
+                    <td className="px-3 py-1.5 text-center whitespace-nowrap">
+                      <StatusBadge group={p.is_active ? 'success' : 'danger'} label={p.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                    <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap space-x-2">
                       <button
                         type="button"
                         onClick={() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay, ...p })}
@@ -626,7 +527,7 @@ export default function AccountSettingsPage() {
           onSuccess={() => {
             setShowCoa(false)
             load()
-            setMsg({ text: 'เพิ่มบัญชีใน COA แล้ว เลือกใช้ได้ทันที', type: 'success' })
+            toast('เพิ่มบัญชีใน COA แล้ว เลือกใช้ได้ทันที', 'success')
           }}
         />
       )}

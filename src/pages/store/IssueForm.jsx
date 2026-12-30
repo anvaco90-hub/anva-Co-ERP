@@ -5,58 +5,74 @@ import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
-import { buildIssuableStockLines, buildIssuedQtyByItemId } from '../../lib/quotationStockCheck'
+import { ISSUE_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
+import { buildIssuableStockLines } from '../../lib/quotationStockCheck'
+import { readIssuedQty } from '../../lib/autoIssue'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
+import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
+import { toast } from '../../lib/toast'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import {
-  Boxes,
   AlertCircle,
   CheckCircle2,
   Building2,
-  ArrowLeft,
-  FileSpreadsheet,
+  PackageMinus,
+  Plus,
+  RotateCcw,
   Trash2,
   Users,
   MapPin,
   FolderGit2,
+  ShoppingCart,
+  Wrench,
+  ClipboardCheck,
+  SearchX,
+  PackageX,
+  CloudLightning,
+  Ellipsis,
 } from 'lucide-react'
+import { BackToActions, ChoiceCard, FORM_FOOTER, FORM_LABEL, FormStep, ReasonStep, TASK_BUTTON, TASK_COLOR } from './StoreFormParts'
+import TaskHistory from './TaskHistory'
 
 const EMPTY_LINE = { item_id: '', quantity: '' }
 
 const TARGET_OPTIONS = [
   {
     id: 'customer',
-    label: 'งานขาย / ส่งให้ลูกค้า (Sales Delivery)',
-    desc: 'เบิกสินค้าส่งมอบให้ลูกค้าโดยตรงตามใบเสนอราคา (ไม่ต้องเลือกโครงการ)',
+    label: 'งานขาย / ส่งให้ลูกค้า',
+    icon: Users,
   },
   {
     id: 'project',
-    label: 'โครงการ (Project)',
-    desc: 'เบิกเข้าโครงการติดตั้ง (คิดเป็นต้นทุนโครงการ)',
+    label: 'โครงการ',
+    icon: FolderGit2,
   },
   {
     id: 'office',
-    label: 'ออฟฟิศ (Office)',
-    desc: 'เบิกใช้สำนักงานส่วนกลาง (คิดเป็นค่าใช้จ่ายออฟฟิศ)',
+    label: 'ออฟฟิศ',
+    icon: Building2,
   },
   {
     id: 'site',
-    label: 'หน้างาน (Site)',
-    desc: 'เบิกไปหน้างานบริการ / ซ่อมบำรุงฉุกเฉิน O&M',
+    label: 'หน้างาน',
+    icon: MapPin,
   },
 ]
 
 const ISSUE_REASONS = [
-  { id: 'ขายสินค้า / ส่งมอบให้ลูกค้า', label: 'ขายสินค้า / ส่งมอบให้ลูกค้า', icon: '' },
-  { id: 'ตัดวัสดุไปใช้', label: 'ตัดวัสดุไปใช้', icon: '' },
-  { id: 'ปรับจำนวนสินค้าจากการนับ', label: 'ปรับจำนวนสินค้าจากการนับ', icon: '' },
-  { id: 'สินค้าสูญหาย', label: 'สินค้าสูญหาย', icon: '' },
-  { id: 'ทำลายสินค้า', label: 'ทำลายสินค้า', icon: '' },
-  { id: 'สินค้าชำรุด/เสื่อมสภาพ', label: 'สินค้าชำรุด/เสื่อมสภาพ', icon: '' },
-  { id: 'ภัยพิบัติ/เสื่อมสภาพ', label: 'ภัยพิบัติ/เสื่อมสภาพ', icon: '' },
-  { id: 'อื่น ๆ', label: 'อื่น ๆ', icon: '' },
+  { id: 'ขายสินค้า / ส่งมอบให้ลูกค้า', label: 'ขายสินค้า / ส่งมอบให้ลูกค้า', icon: ShoppingCart },
+  { id: 'ตัดวัสดุไปใช้', label: 'ตัดวัสดุไปใช้', icon: Wrench },
+  { id: 'ปรับจำนวนสินค้าจากการนับ', label: 'ปรับจำนวนสินค้าจากการนับ', icon: ClipboardCheck },
+  { id: 'สินค้าสูญหาย', label: 'สินค้าสูญหาย', icon: SearchX },
+  { id: 'ทำลายสินค้า', label: 'ทำลายสินค้า', icon: Trash2 },
+  { id: 'สินค้าชำรุด/เสื่อมสภาพ', label: 'สินค้าชำรุด/เสื่อมสภาพ', icon: PackageX },
+  { id: 'ภัยพิบัติ/เสื่อมสภาพ', label: 'ภัยพิบัติ/เสื่อมสภาพ', icon: CloudLightning },
+  { id: 'อื่น ๆ', label: 'อื่น ๆ', icon: Ellipsis },
 ]
 
 export default function IssueForm() {
@@ -70,6 +86,9 @@ export default function IssueForm() {
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const [errors, setErrors] = useState({})
   const [showLineErrors, setShowLineErrors] = useState(false)
 
@@ -95,14 +114,16 @@ export default function IssueForm() {
       supabase
         .from('projects')
         .select('id, project_code, project_name')
-        .neq('status', 'completed')
+        .not('status', 'in', '(completed,cancelled)')
         .order('project_code'),
       fetchAll(() => supabase
         .from('inventory_items')
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, image_url')
+        .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
         .gt('qty_on_hand', 0)
         .order('item_name')),
     ]).then(async ([pRes, iRes]) => {
+      setLoadError(loadErrorOf(pRes, iRes))
+      setLoading(false)
       const fetchedProjects = pRes.data ?? []
       setProjects(fetchedProjects)
       const fetchedItems = iRes.data ?? []
@@ -141,15 +162,12 @@ export default function IssueForm() {
         setLinkedQuotation(qt)
 
         let alreadyIssuedQtyByItemId = new Map()
-        if (qt?.quotation_no) {
+        let issuedUnknown = Boolean(qtRes.error || qItemsRes.error)
+        if (!issuedUnknown && qt?.quotation_no) {
           try {
-            const { data: matchedIssues } = await supabase
-              .from('stock_issues')
-              .select('id, approval_status, stock_issue_items(item_id, quantity)')
-              .ilike('notes', `%${qt.quotation_no}%`)
-            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(matchedIssues || [])
+            alreadyIssuedQtyByItemId = await readIssuedQty(qt.quotation_no)
           } catch {
-            // keep safe empty map
+            issuedUnknown = true
           }
         }
 
@@ -159,7 +177,10 @@ export default function IssueForm() {
           alreadyIssuedQtyByItemId
         ).filter((line) => fetchedItems.some((inv) => inv.id === line.item_id))
 
-        if (issuableLines.length > 0) {
+        if (issuedUnknown) {
+          // prefilling the full quantity now could send the same goods twice
+          setError('อ่านใบเสนอราคาหรือรายการเบิกเดิมไม่สำเร็จ จึงไม่เติมรายการให้ กรุณารีเฟรชหน้าแล้วลองใหม่')
+        } else if (issuableLines.length > 0) {
           setLines(issuableLines)
         } else if (alreadyIssuedQtyByItemId.size > 0) {
           setError(`สินค้าตามใบเสนอราคา ${qt.quotation_no} ได้รับการเบิกจ่ายส่งมอบลูกค้าครบถ้วนแล้ว ไม่สามารถเบิกซ้ำได้`)
@@ -181,11 +202,13 @@ export default function IssueForm() {
         }
       }
     })
-  }, [location.search])
+  }, [location.search, reloadKey])
 
   const byId = Object.fromEntries(items.map((i) => [i.id, i]))
-  const upd = (i, k, v) =>
+  const upd = (i, k, v) => {
+    if (errors.lines) setErrors((prev) => ({ ...prev, lines: '' }))
     setLines(lines.map((l, idx) => (idx === i ? { ...l, [k]: v } : l)))
+  }
   const ids = lines.map((l) => l.item_id)
   const duplicate = new Set(ids).size !== ids.length
   const total = lines.reduce(
@@ -278,120 +301,69 @@ export default function IssueForm() {
     }
 
     setBusy(false)
+    toast('ส่งคำขอเบิกของแล้ว รอผู้มีอำนาจอนุมัติ', 'success')
     navigate('/store/issues')
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12 font-sans text-slate-800 dark:text-slate-100">
-      {/* 1. Header Banner */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xs">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5">
-                  <Boxes className="h-5 w-5" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-emerald-700 dark:text-emerald-300 font-mono font-semibold text-[10px] uppercase tracking-wider">
-                        STOCK ISSUE
-                      </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          เบิกพัสดุออกจากคลังเพื่อไปใช้งานจริง (จำนวนเต็ม int)
-                        </span>
-                      </div>
-                        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                          เบิกของ (Material Requisition)
-                        </h1>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            ส่งคำขอเบิกวัสดุไปใช้งานที่โครงการ ออฟฟิศ หรือหน้างาน (ตัดสต็อกและบันทึกต้นทุนเมื่อได้รับอนุมัติ)
-                          </p>
-                        </div>
-                      </div>
+    <div className={`w-full space-y-3 pb-10 font-sans text-slate-800 dark:text-slate-100 ${TASK_COLOR.issue}`}>
+      <PageHeader
+        icon={PackageMinus}
+        title="เบิกของ"
+        subtitle="นำของออกจากสโตร์ไปใช้งาน สต็อกลดเมื่อได้รับอนุมัติ"
+        actions={
+          <>
+            <BackToActions />
+            {canManage && (
+              <Button as={Link} to="/store/adjust" size="sm" variant="secondary" icon={<RotateCcw className="h-4 w-4" />}>คืนของเข้าสโตร์</Button>
+            )}
+          </>
+        }
+      />
 
-                      <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => navigate(-1)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
-                        >
-                          <ArrowLeft className="h-3.5 w-3.5" />
-                          <span>ย้อนกลับ</span>
-                        </button>
-
-                        {canManage && (
-                          <Link
-                            to="/store/adjust"
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
-                          >
-                            <span>คืนของเข้าสโตร์</span>
-                          </Link>
-                        )}
-                      </div>
-                  </div>
-                </div>
+      <LoadError error={loadError} loading={loading} onRetry={() => { setLoading(true); setReloadKey((k) => k + 1) }} />
 
                 {error && (
-                  <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-4 text-xs sm:text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2 shadow-xs">
+                  <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-4 text-sm sm:text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2 shadow-xs">
                     <AlertCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
 
-                {/* 2. Main Form Card */}
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-6">
-
-                  {/* Step 1: ปลายทางการเบิก */}
-                  <div className="space-y-3">
-                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                      <Building2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                      <span>1. เลือกปลายทางที่จะนำของไปใช้ *</span>
-                    </span>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="space-y-3">
+                  <FormStep no={1} title="เลือกปลายทางที่จะนำของไปใช้">
+                    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                       {TARGET_OPTIONS.map((opt) => {
-                        const isSelected = targetType === opt.id
                         return (
-                          <button
+                          <ChoiceCard
                             key={opt.id}
-                            type="button"
-                            onClick={() => {
+                            icon={opt.icon}
+                            label={opt.label}
+                            selected={targetType === opt.id}
+                            onSelect={() => {
                               setTargetType(opt.id)
+                              setIssueReason(reasonForTarget(ISSUE_REASON_BY_TARGET, targetType, opt.id, issueReason))
                               if (errors.projectId) setErrors((prev) => ({ ...prev, projectId: '' }))
                               if (errors.targetLocation) setErrors((prev) => ({ ...prev, targetLocation: '' }))
                               if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
                             }}
-                            className={`rounded-xl p-3.5 text-left transition border cursor-pointer ${isSelected
-                                ? 'border-[var(--primary)] dark:border-amber-400 bg-[var(--primary)] dark:bg-slate-800 text-white shadow-sm ring-2 ring-slate-900/15 dark:ring-amber-400/25'
-                                : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                              }`}
-                          >
-                            <div className="text-xs font-black flex items-center justify-between">
-                              <span className={isSelected ? 'text-white dark:text-amber-300' : ''}>{opt.label}</span>
-                              {isSelected && <CheckCircle2 className="h-4 w-4 text-emerald-400 dark:text-amber-400" />}
-                            </div>
-                            <div
-                              className={`text-[11px] mt-1 line-clamp-2 ${isSelected ? 'text-slate-300 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'
-                                }`}
-                            >
-                              {opt.desc}
-                            </div>
-                          </button>
+                          />
                         )
                       })}
                     </div>
 
                     {/* Dynamic Input Based on Target Type */}
                     {targetType === 'customer' ? (
-                      <div className="pt-2 space-y-3">
+                      <div className="space-y-2">
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          <label className={FORM_LABEL}>
                             ชื่อลูกค้า / ผู้รับสินค้า (งานขายตรง ไม่ต้องเลือกโครงการ) *
                           </label>
                           <div className="relative">
                             <input
                               type="text"
                               placeholder="เช่น บจก. พลังงานไทย, คุณสมชาย (ลูกค้าทั่วไป/หน้าร้าน)"
-                              className={fieldErrorClass(errors.customerName, 'input text-xs sm:text-sm pl-9')}
+                              className={fieldErrorClass(errors.customerName, 'input text-sm sm:text-sm pl-9')}
                               value={customerName}
                               onChange={(e) => {
                                 setCustomerName(e.target.value)
@@ -404,7 +376,7 @@ export default function IssueForm() {
                         </div>
 
                         {linkedQuotation && (
-                          <div className="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-xs text-emerald-900 dark:text-emerald-200">
+                          <div className="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-sm text-emerald-900 dark:text-emerald-200">
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                             <div>
                               <span>เชื่อมโยงใบเสนอราคา: <b>{linkedQuotation.quotation_no}</b></span>
@@ -417,7 +389,7 @@ export default function IssueForm() {
                           </div>
                         )}
 
-                        <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/80 p-2.5 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                        <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/80 p-2.5 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                           <span>
                             <b>งานขายตรงส่งให้ลูกค้า:</b> ระบบจะตัดสต็อกสโตร์ (Stock-Out) และบันทึกเป็นต้นทุนขายส่งมอบให้ลูกค้าทันที <b>ไม่ต้องระบุโครงการ</b>
@@ -425,8 +397,8 @@ export default function IssueForm() {
                         </div>
                       </div>
                     ) : targetType === 'project' ? (
-                      <div className="pt-2">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <div>
+                        <label className={FORM_LABEL}>
                           ค้นหาและเลือกโครงการปลายทาง *
                         </label>
                         <SearchableProjectSelect
@@ -439,30 +411,29 @@ export default function IssueForm() {
                           error={errors.projectId}
                           placeholder="พิมพ์ชื่อโครงการ หรือรหัสโครงการเพื่อค้นหา..."
                         />
-                        <FieldError error={errors.projectId} />
                       </div>
                     ) : targetType === 'office' ? (
-                      <div className="pt-2">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <div>
+                        <label className={FORM_LABEL}>
                           ระบุแผนก / ส่วนงานในออฟฟิศ (ถ้ามี)
                         </label>
                         <input
                           type="text"
                           placeholder="เช่น แผนกบัญชี, ธุรการ, สโตร์, ส่วนกลาง"
-                          className="input text-xs sm:text-sm"
+                          className="input text-sm sm:text-sm"
                           value={targetLocation}
                           onChange={(e) => setTargetLocation(e.target.value)}
                         />
                       </div>
                     ) : (
-                      <div className="pt-2">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <div>
+                        <label className={FORM_LABEL}>
                           ระบุชื่อหน้างาน / สถานที่ติดตั้ง *
                         </label>
                         <input
                           type="text"
                           placeholder="เช่น หน้างานบ้านคุณวินิจ หาดใหญ่, งานซ่อม O&M ด่วน"
-                          className={fieldErrorClass(errors.targetLocation, 'input text-xs sm:text-sm')}
+                          className={fieldErrorClass(errors.targetLocation, 'input text-sm sm:text-sm')}
                           value={targetLocation}
                           onChange={(e) => {
                             setTargetLocation(e.target.value)
@@ -473,55 +444,15 @@ export default function IssueForm() {
                         <FieldError error={errors.targetLocation} />
                       </div>
                     )}
-                  </div>
+                  </FormStep>
 
-                  {/* Step 2: วัตถุประสงค์ / เหตุผลในการเบิก */}
-                  <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <FileSpreadsheet className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                        <span>2. วัตถุประสงค์ / เหตุผลในการเบิก (Issue Reason) *</span>
-                      </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        ช่วยแยกประเภทค่าใช้จ่ายและบันทึกบัญชี
-                      </span>
-                    </div>
+                  <ReasonStep no={2} title="เหตุผลในการเบิก" foldable options={ISSUE_REASONS} value={issueReason} onChange={setIssueReason} />
+                </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {ISSUE_REASONS.map((r) => {
-                        const active = issueReason === r.id
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => setIssueReason(r.id)}
-                            className={`rounded-xl px-3 py-2 text-xs font-semibold transition flex items-center gap-2 border cursor-pointer ${active
-                                ? 'bg-slate-900 dark:bg-amber-500 text-amber-300 dark:text-slate-950 border-slate-900 dark:border-amber-500 shadow-sm'
-                                : 'bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                              }`}
-                          >
-                            <span className="truncate">{r.label}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Step 3: รายการพัสดุที่จะเบิก */}
-                  <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <Boxes className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                        <span>3. รายการพัสดุที่จะเบิก (จำนวนเต็ม int) *</span>
-                      </span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        ราคาต่อหน่วยคือต้นทุนเฉลี่ยของสโตร์ (ระบบคิดให้อัตโนมัติ)
-                      </span>
-                    </div>
-
+                  <FormStep no={3} title="รายการพัสดุที่จะเบิก" hint="มูลค่าเป็นค่าประมาณ ต้นทุนจริงคิดจากล็อตเก่าสุดตอนอนุมัติ">
                     {items.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs text-slate-400 dark:text-slate-400">
-                        ไม่มีวัสดุคงเหลือในสโตร์หลัก กรุณารับวัสดุเข้าคลังก่อน
+                      <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-400 dark:text-slate-400">
+                        {loading ? 'กำลังโหลดรายการวัสดุ...' : loadError ? 'โหลดรายการวัสดุไม่สำเร็จ กดลองใหม่ด้านบน' : 'ไม่มีวัสดุคงเหลือในสโตร์หลัก กรุณารับวัสดุเข้าคลังก่อน'}
                       </div>
                     ) : (
                       <div className="space-y-3">
@@ -538,7 +469,7 @@ export default function IssueForm() {
                           return (
                             <div
                               key={i}
-                              className={`rounded-2xl border p-4 transition ${itemEmpty || qtyEmpty || over
+                              className={`rounded-xl border p-3 transition ${itemEmpty || qtyEmpty || over
                                   ? 'border-rose-300 dark:border-rose-800 bg-rose-50/20 dark:bg-rose-950/20'
                                   : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800'
                                 }`}
@@ -546,7 +477,7 @@ export default function IssueForm() {
                               <div className="grid grid-cols-1 sm:grid-cols-[1fr_8rem_auto] gap-3 items-start">
                                 {/* Searchable Combobox วัสดุ */}
                                 <div>
-                                  <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">
                                     ค้นหาและเลือกวัสดุ ({i + 1})
                                   </label>
                                   <div className="mt-1">
@@ -564,13 +495,13 @@ export default function IssueForm() {
 
                                 {/* จำนวนที่เบิก (int) */}
                                 <div>
-                                  <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">
                                     จำนวนที่เบิก {it ? `(${it.unit})` : ''}
                                   </label>
                                   <input
                                     className={fieldErrorClass(
                                       qtyEmpty || over,
-                                      'input mt-1 text-xs font-mono font-bold text-right'
+                                      'input mt-1 text-sm font-mono font-bold text-right'
                                     )}
                                     type="number"
                                     min="1"
@@ -589,10 +520,10 @@ export default function IssueForm() {
                                 </div>
 
                                 {/* ปุ่มลบ */}
-                                <div className="pt-5 flex justify-end">
+                                <div className="pt-0 sm:pt-6 flex justify-end">
                                   <button
                                     type="button"
-                                    className="h-9 px-3 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-semibold text-xs disabled:opacity-25 disabled:cursor-not-allowed"
+                                    className="h-9 px-3 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-semibold text-sm disabled:opacity-25 disabled:cursor-not-allowed"
                                     disabled={lines.length === 1}
                                     onClick={() =>
                                       setLines(lines.filter((_, idx) => idx !== i))
@@ -607,21 +538,21 @@ export default function IssueForm() {
 
                               {/* แสดงสมการชัดเจน: คลังมี 11 เบิก 5 คงเหลือหลังเบิก 6 (เลขจำนวนเต็ม) */}
                               {it && (
-                                <div className="mt-3 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
-                                  <div className="flex flex-wrap items-center justify-between text-xs text-slate-600 dark:text-slate-300 gap-2">
-                                    <div className="flex items-center gap-1.5 font-mono text-xs flex-wrap">
-                                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-slate-700 dark:text-slate-200 font-semibold">
+                                <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between text-sm text-slate-600 dark:text-slate-300 gap-2">
+                                    <div className="flex items-center gap-1.5 font-mono text-sm flex-wrap">
+                                      <span className="text-slate-700 dark:text-slate-200 font-semibold">
                                         ในคลังมี: <b className="text-slate-900 dark:text-white">{formatIntQty(currentStock)}</b> {it.unit}
                                       </span>
                                       <span className="text-slate-400 dark:text-slate-500 font-bold">-</span>
-                                      <span className="rounded-md bg-amber-100 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-amber-900 dark:text-amber-300 font-bold">
+                                      <span className="text-amber-900 dark:text-amber-300 font-bold">
                                         เบิก: <b>{formatIntQty(reqQty)}</b> {it.unit}
                                       </span>
                                       <span className="text-slate-400 dark:text-slate-500 font-bold">=</span>
                                       <span
-                                        className={`rounded-md px-2.5 py-0.5 font-bold ${over
-                                            ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
-                                            : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                                        className={`font-bold ${over
+                                            ? 'text-rose-800 dark:text-rose-300'
+                                            : 'text-emerald-900 dark:text-emerald-300'
                                           }`}
                                       >
                                         {over
@@ -632,7 +563,7 @@ export default function IssueForm() {
 
                                     {/* ต้นทุนและมูลค่า */}
                                     <div className="text-right">
-                                      <span className="text-slate-500 dark:text-slate-400">มูลค่าเบิก: </span>
+                                      <span className="text-slate-500 dark:text-slate-400">มูลค่าเบิก (ประมาณ): </span>
                                       <b className="font-mono text-slate-900 dark:text-white">
                                         {baht(reqQty * Number(it.avg_unit_cost || 0))}
                                       </b>{' '}
@@ -649,27 +580,13 @@ export default function IssueForm() {
 
                     <FieldError error={errors.lines} />
 
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setLines([...lines, { ...EMPTY_LINE }])}
-                        className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-semibold px-4 py-2 text-xs transition self-start shadow-2xs flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <span>+ เพิ่มรายการวัสดุที่จะเบิก</span>
-                      </button>
+                    <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setLines([...lines, { ...EMPTY_LINE }])}>เพิ่มรายการ</Button>
+                  </FormStep>
 
-                      <div className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-2 text-right">
-                        <span className="text-xs text-slate-500 dark:text-slate-400">มูลค่าเบิกจ่ายรวมทั้งสิ้น:</span>
-                        <div className="font-mono font-black text-xl text-slate-900 dark:text-amber-400">
-                          {baht(total)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">บาท</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* หมายเหตุ (พับซ่อนได้เพื่อความมินิมอล) */}
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-3.5">
+                  {/* หมายเหตุ ยอดรวม และปุ่มส่ง */}
+                  <div className={FORM_FOOTER}>
                     <CollapsibleDetailField
+                      className="mr-auto min-w-0 flex-1 basis-64"
                       value={notes}
                       onChange={setNotes}
                       addLabel="เพิ่มหมายเหตุ / รายละเอียดการเบิก"
@@ -677,40 +594,16 @@ export default function IssueForm() {
                       placeholder="เช่น เบิกสำหรับงานติดตั้งงวดที่ 1 หรือ ช่างเบิกไปใช้งานด่วน..."
                       rows={2}
                     />
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                      มูลค่ารวม (ประมาณ) <b className="ml-1 text-xl tabular-nums text-slate-900 dark:text-slate-100">{baht(total)}</b> บาท
+                    </p>
+                    <Button variant="secondary" onClick={() => navigate('/store/actions')}>ยกเลิก</Button>
+                    <Button className={TASK_BUTTON.issue} icon={<CheckCircle2 className="h-4 w-4" />} disabled={busy || items.length === 0} onClick={save}>
+                      {busy ? 'กำลังส่งคำขอ...' : 'ส่งคำขอเบิกของ (รออนุมัติ)'}
+                    </Button>
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                    {canManage && (
-                      <Link
-                        to="/store/adjust"
-                        className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 font-semibold flex items-center gap-1"
-                      >
-                        <span>หากต้องการนำของเหลือมาคืนสโตร์  คลิกไปที่ "คืนของ"</span>
-                      </Link>
-                    )}
-
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => navigate('/store')}
-                        className="btn-ghost"
-                      >
-                        ยกเลิก
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busy || items.length === 0}
-                        onClick={save}
-                        className="btn-primary flex items-center gap-2"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>{busy ? 'กำลังส่งคำขอ...' : 'ส่งคำขอเบิกของ (รออนุมัติ)'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+      <TaskHistory task="issue" />
               </div>
               )
 }

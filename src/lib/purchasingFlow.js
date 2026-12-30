@@ -8,16 +8,10 @@ export function computeProcurementFlow({
   po = null,
   linkedPos = [],
   items = [],
-  grns = [],
 }) {
   if (mode === 'po' && po) {
     const isCancelled = po.status === 'cancelled'
-    const prNo = pr?.pr_no || po.pr?.pr_no || null
-    const prId = pr?.id || po.pr_id || null
-    const hasPr = Boolean(prNo || prId)
-
     const poItems = items.length > 0 ? items : po.purchase_order_items || []
-    const totalOrdered = poItems.reduce((s, i) => s + Number(i.quantity || 0), 0)
     const totalReceived = poItems.reduce((s, i) => s + Number(i.qty_received || 0), 0)
 
     const isFullyReceived =
@@ -27,37 +21,29 @@ export function computeProcurementFlow({
     const isComplete = !isCancelled && isFullyReceived
 
     let currentStep = 3
-    let currentStepLabel = 'ขั้นที่ 3/4 · รอตรวจรับสินค้า'
-    let statusBadgeText = 'รอรับของเข้าสโตร์'
+    let currentStepLabel = 'ขั้นที่ 3/4 · รอรับของ'
+    let statusBadgeText = 'รอรับของ'
 
     if (isCancelled) {
       currentStep = 2
       currentStepLabel = 'ยกเลิกคำสั่งซื้อ'
-      statusBadgeText = 'ยกเลิกคำสั่งซื้อ (Cancelled)'
+      statusBadgeText = 'ยกเลิกคำสั่งซื้อ'
     } else if (isComplete) {
       currentStep = 4
       currentStepLabel = 'ขั้นที่ 4/4 · ปิดงานจัดซื้อ (รับครบ)'
       statusBadgeText = 'รับของครบ 100% · ปิดงานจัดซื้อ'
     } else if (isPartialReceived) {
       currentStep = 3
-      currentStepLabel = 'ขั้นที่ 3/4 · รับของบางส่วน'
-      statusBadgeText = 'รับของบางส่วน (Partial)'
+      currentStepLabel = 'ขั้นที่ 3/4 · รับบางส่วน'
+      statusBadgeText = 'รับบางส่วน'
     }
 
     return {
       isCancelled,
-      hasPr,
-      prNo,
-      prId,
-      totalOrdered,
-      totalReceived,
-      isFullyReceived,
-      isPartialReceived,
       isComplete,
       currentStep,
       currentStepLabel,
       statusBadgeText,
-      grnCount: grns?.length || 0,
       stepStates: {
         s1: isCancelled ? 'cancelled' : 'done',
         s2: isCancelled ? 'cancelled' : 'done',
@@ -93,28 +79,26 @@ export function computeProcurementFlow({
 
   let currentStep = 2
   let currentStepLabel = 'ขั้นที่ 2/4 · รอออกใบสั่งซื้อ (PO)'
-  let statusBadgeText = 'รอสั่งซื้อ (Pending PO)'
+  let statusBadgeText = 'รอสั่งซื้อ'
 
   if (isCancelled) {
     currentStep = 1
     currentStepLabel = 'ยกเลิกใบขอซื้อ'
-    statusBadgeText = 'ยกเลิกใบขอซื้อ (Cancelled)'
+    statusBadgeText = 'ยกเลิกใบขอซื้อ'
   } else if (isComplete) {
     currentStep = 4
     currentStepLabel = 'ขั้นที่ 4/4 · ปิดงานจัดซื้อ (รับครบ)'
     statusBadgeText = 'รับของครบ 100% · ปิดงานจัดซื้อ'
   } else if (hasActivePo) {
     currentStep = 3
-    currentStepLabel = someReceived ? 'ขั้นที่ 3/4 · รับของบางส่วน' : 'ขั้นที่ 3/4 · รอรับของเข้าสโตร์'
+    currentStepLabel = someReceived ? 'ขั้นที่ 3/4 · รับบางส่วน' : 'ขั้นที่ 3/4 · รอรับของ'
     statusBadgeText = someReceived ? 'ออก PO แล้ว · รับบางส่วน' : 'ออก PO แล้ว · รอรับของ'
   }
 
   return {
     isCancelled,
     activePos,
-    hasActivePo,
     allReceived,
-    someReceived,
     isComplete,
     currentStep,
     currentStepLabel,
@@ -125,5 +109,25 @@ export function computeProcurementFlow({
       s3: isCancelled ? 'cancelled' : !hasActivePo ? 'pending' : allReceived ? 'done' : 'active',
       s4: isCancelled ? 'cancelled' : isComplete ? 'done' : 'pending',
     },
+  }
+}
+
+/**
+ * Delete/cancel buttons of a PO, from its `document_links('PO')` rows (null = not loaded yet: show neither).
+ * Mirrors the DB: delete needs no links and no payment (guard 159 + delete_purchase_order 160);
+ * cancel_purchase_order refuses a paid PO (PV/AP links, deposit) and reverses receipts itself.
+ */
+export function poActionsFromLinks(po, links) {
+  if (!po || !links) return { canDelete: false, canCancel: false }
+  const paid = Number(po.deposit_paid_amount || 0) > 0 || links.some((l) => l.doc_type === 'PV' || l.doc_type === 'AP')
+  return { canDelete: links.length === 0 && !paid, canCancel: po.status !== 'cancelled' && !paid }
+}
+
+/** Delete/cancel buttons of a PR. Any PO row (even cancelled) blocks delete via the FK; cancel needs every PO cancelled. */
+export function prActions(pr, linkedPos = []) {
+  if (!pr) return { canDelete: false, canCancel: false }
+  return {
+    canDelete: linkedPos.length === 0,
+    canCancel: pr.status !== 'cancelled' && linkedPos.every((p) => p.status === 'cancelled'),
   }
 }

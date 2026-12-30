@@ -1,4 +1,4 @@
-import { supabase as defaultSupabase } from './supabase.js'
+import { supabase as defaultSupabase, fetchAll } from './supabase.js'
 import {
   normalizeTaxId,
   normalizeName,
@@ -19,18 +19,23 @@ export {
   buildEntityLookupMap,
 }
 
+/** A register that cannot be read stops here: read as empty, a known customer or vendor would look new. */
+const throwReadError = (...results) => {
+  const error = results.find((r) => r.error)?.error
+  if (error) throw Object.assign(new Error(error.message), { code: error.code })
+}
+
 /**
  * Fetch merged, deduplicated customers from both `contacts` and `customers`.
  */
 export async function fetchUnifiedCustomers(options = {}, client = defaultSupabase) {
   const [contactsRes, customersRes] = await Promise.all([
-    client.from('contacts').select('*').order('company_name'),
-    client.from('customers').select('*').order('customer_name'),
+    fetchAll(() => client.from('contacts').select('*').order('company_name')),
+    fetchAll(() => client.from('customers').select('*').order('customer_name')),
   ])
 
-  const contactRows = contactsRes.error ? [] : contactsRes.data || []
-  const customerRows = customersRes.error ? [] : customersRes.data || []
-  return mergeUnifiedEntities(contactRows, customerRows, 'customer', options)
+  throwReadError(contactsRes, customersRes)
+  return mergeUnifiedEntities(contactsRes.data || [], customersRes.data || [], 'customer', options)
 }
 
 /**
@@ -38,13 +43,19 @@ export async function fetchUnifiedCustomers(options = {}, client = defaultSupaba
  */
 export async function fetchUnifiedVendors(options = {}, client = defaultSupabase) {
   const [contactsRes, vendorsRes] = await Promise.all([
-    client.from('contacts').select('*').order('company_name'),
-    client.from('vendors').select('*').order('vendor_code'),
+    fetchAll(() => client.from('contacts').select('*').order('company_name')),
+    fetchAll(() => client.from('vendors').select('*').order('vendor_code')),
   ])
 
-  const contactRows = contactsRes.error ? [] : contactsRes.data || []
-  const vendorRows = vendorsRes.error ? [] : vendorsRes.data || []
-  return mergeUnifiedEntities(contactRows, vendorRows, 'vendor', options)
+  throwReadError(contactsRes, vendorsRes)
+  return mergeUnifiedEntities(contactsRes.data || [], vendorsRes.data || [], 'vendor', options)
+}
+
+/** entity_type of the registered contact with this name; '' when unknown. For callers that hold only the vendors row. */
+export async function fetchEntityType(name, client = defaultSupabase) {
+  if (!String(name || '').trim()) return ''
+  const { data } = await client.from('contacts').select('entity_type').eq('business_name', String(name).trim()).limit(1)
+  return data?.[0]?.entity_type || ''
 }
 
 function generateAutoCode(prefix) {
@@ -52,17 +63,13 @@ function generateAutoCode(prefix) {
 }
 
 async function findExistingRowByTaxOrName(client, table, nameColumn, name, taxId, previousName = '') {
-  const { data: rows, error } = await client.from(table).select('*')
-  if (error || !Array.isArray(rows)) return null
+  const { data: rows, error } = await fetchAll(() => client.from(table).select('*'))
+  if (error) throw error // read as "not found" it would add the same company a second time
+  if (!Array.isArray(rows)) return null
 
   const normTax = normalizeTaxId(taxId)
   const normName = normalizeName(name)
   const normPrev = normalizeName(previousName)
-
-  if (normTax.length >= 10 && !/^0+$/.test(normTax)) {
-    const taxMatch = rows.find((r) => normalizeTaxId(r.tax_id) === normTax)
-    if (taxMatch) return taxMatch
-  }
 
   if (normName) {
     const nameMatch = rows.find(
@@ -78,6 +85,15 @@ async function findExistingRowByTaxOrName(client, table, nameColumn, name, taxId
     if (prevMatch) return prevMatch
   }
 
+  // Same tax ID under another name (another branch, or a duplicate entry) is a separate record:
+  // returning it would make the caller overwrite that record's name. Only a nameless row is reused.
+  if (normTax.length >= 10 && !/^0+$/.test(normTax)) {
+    const taxMatch = rows.find(
+      (r) => normalizeTaxId(r.tax_id) === normTax && !normalizeName(r[nameColumn] || getEntityDisplayName(r))
+    )
+    if (taxMatch) return taxMatch
+  }
+
   return null
 }
 
@@ -86,7 +102,8 @@ async function findExistingRowByTaxOrName(client, table, nameColumn, name, taxId
  * so every Purchasing, Project, Quotation, Expense, AR and AP screen stays up to date.
  */
 export async function syncContactToLegacyTables(contactRow, options = {}, client = defaultSupabase) {
-  const { previousName = '' } = options
+  // linkOnly: the caller just needs an id, so a row that already exists is returned untouched
+  const { previousName = '', linkOnly = false } = options
   const warnings = []
   let customerId = null
   let vendorId = null
@@ -134,7 +151,9 @@ export async function syncContactToLegacyTables(contactRow, options = {}, client
         email: contactRow.email || null,
       }
 
-      if (existing) {
+      if (existing && linkOnly) {
+        customerId = existing.id
+      } else if (existing) {
         const { error } = await client
           .from('customers')
           .update(custPayload)
@@ -182,7 +201,9 @@ export async function syncContactToLegacyTables(contactRow, options = {}, client
         address,
       }
 
-      if (existing) {
+      if (existing && linkOnly) {
+        vendorId = existing.id
+      } else if (existing) {
         const { error } = await client
           .from('vendors')
           .update(vendorPayload)
@@ -220,7 +241,7 @@ export async function syncContactToLegacyTables(contactRow, options = {}, client
  * back into the unified `contacts` table.
  */
 export async function upsertUnifiedContactFromLegacy(
-  { role = 'vendor', record = {}, previousName = '' },
+  { role = 'vendor', record = {}, previousName = '', linkOnly = false },
   client = defaultSupabase
 ) {
   const name = getEntityDisplayName(record)
@@ -245,20 +266,23 @@ export async function upsertUnifiedContactFromLegacy(
       const contactType =
         mergedIsCust && mergedIsVend ? 'both' : mergedIsCust ? 'customer' : 'vendor'
 
+      // linkOnly: only add the role and fill blanks; a blank in `record` never wipes a stored value
+      const pick = (next, stored) => (linkOnly ? stored || next : next || stored) || null
+      const savedName = (linkOnly && getEntityDisplayName(existing)) || name
       const updatePayload = {
-        business_name: name,
-        company_name: name,
+        business_name: savedName,
+        company_name: savedName,
         contact_type: contactType,
         is_customer: mergedIsCust,
         is_vendor: mergedIsVend,
-        tax_id: record.tax_id ?? existing.tax_id ?? null,
-        registered_address: record.address ?? existing.registered_address ?? null,
-        address: record.address ?? existing.address ?? null,
-        office_phone: record.phone ?? existing.office_phone ?? null,
-        phone: record.phone ?? existing.phone ?? null,
-        contact_person_name: record.contact_person ?? existing.contact_person_name ?? null,
-        contact_person: record.contact_person ?? existing.contact_person ?? null,
-        email: record.email ?? existing.email ?? null,
+        tax_id: pick(record.tax_id, existing.tax_id),
+        registered_address: pick(record.address, existing.registered_address),
+        address: pick(record.address, existing.address),
+        office_phone: pick(record.phone, existing.office_phone),
+        phone: pick(record.phone, existing.phone),
+        contact_person_name: pick(record.contact_person, existing.contact_person_name),
+        contact_person: pick(record.contact_person, existing.contact_person),
+        email: pick(record.email, existing.email),
       }
 
       const { data, error } = await client
@@ -336,30 +360,33 @@ export async function ensureLegacyVendorId(vendorEntry, client = defaultSupabase
   const candidateId = typeof vendorEntry === 'string' ? vendorEntry : vendorEntry?.id
 
   if (candidateId) {
-    const { data: existingLegacy } = await client
+    const { data: existingLegacy, error: legacyErr } = await client
       .from('vendors')
       .select('id')
       .eq('id', candidateId)
       .maybeSingle()
+    if (legacyErr) throw legacyErr
     if (existingLegacy?.id) return existingLegacy.id
 
     if (!candidate) {
-      const { data: cnt } = await client
+      const { data: cnt, error: cntErr } = await client
         .from('contacts')
         .select('*')
         .eq('id', candidateId)
         .maybeSingle()
+      if (cntErr) throw cntErr
       candidate = cnt || null
     }
   }
 
   if (!candidate) return null
 
-  const { vendorId } = await syncContactToLegacyTables(
+  const { vendorId, warnings } = await syncContactToLegacyTables(
     { ...candidate, is_vendor: true },
-    {},
+    { linkOnly: true },
     client
   )
+  if (!vendorId && warnings.length) throw new Error(`เชื่อมผู้ขายกับทะเบียนไม่สำเร็จ: ${warnings.join(', ')}`)
   return vendorId
 }
 
@@ -398,30 +425,33 @@ export async function ensureLegacyCustomerId(customerEntry, client = defaultSupa
   const candidateId = typeof customerEntry === 'string' ? customerEntry : customerEntry?.id
 
   if (candidateId) {
-    const { data: existingLegacy } = await client
+    const { data: existingLegacy, error: legacyErr } = await client
       .from('customers')
       .select('id')
       .eq('id', candidateId)
       .maybeSingle()
+    if (legacyErr) throw legacyErr
     if (existingLegacy?.id) return existingLegacy.id
 
     if (!candidate) {
-      const { data: cnt } = await client
+      const { data: cnt, error: cntErr } = await client
         .from('contacts')
         .select('*')
         .eq('id', candidateId)
         .maybeSingle()
+      if (cntErr) throw cntErr
       candidate = cnt || null
     }
   }
 
   if (!candidate) return null
 
-  const { customerId } = await syncContactToLegacyTables(
+  const { customerId, warnings } = await syncContactToLegacyTables(
     { ...candidate, is_customer: true },
-    {},
+    { linkOnly: true },
     client
   )
+  if (!customerId && warnings.length) throw new Error(`เชื่อมลูกค้ากับทะเบียนไม่สำเร็จ: ${warnings.join(', ')}`)
   return customerId
 }
 
@@ -443,7 +473,7 @@ export async function ensureContactIdForEntity(entry, role = 'customer', client 
   }
 
   if (typeof entry === 'object') {
-    return upsertUnifiedContactFromLegacy({ role, record: entry }, client)
+    return upsertUnifiedContactFromLegacy({ role, record: entry, linkOnly: true }, client)
   }
   return null
 }
@@ -453,15 +483,37 @@ export async function ensureContactIdForEntity(entry, role = 'customer', client 
  * same name, otherwise create it (contacts + legacy customers/vendors row). Call on form SAVE,
  * never on select, so a cancelled form leaves no junk records. Returns the entity or null.
  */
-async function ensureEntityByName(name, role, client) {
+async function ensureEntityByName(name, role, client, details = {}) {
   const clean = String(name || '').trim()
   if (!clean) return null
-  const list = await (role === 'vendor' ? fetchUnifiedVendors({}, client) : fetchUnifiedCustomers({}, client)).catch(() => [])
+  const list = await (role === 'vendor' ? fetchUnifiedVendors({ includeInactive: true }, client) : fetchUnifiedCustomers({ includeInactive: true }, client))
   const key = normalizeName(clean)
-  const found = list.find((e) => normalizeName(getEntityDisplayName(e)) === key)
-  const entity = found || (role === 'vendor' ? { vendor_name: clean } : { customer_name: clean })
+  const byName = list.find((e) => normalizeName(getEntityDisplayName(e)) === key)
+  // Same tax ID under another name is the same legal entity: link to it. Going on to "create" would
+  // make the legacy sync match that tax ID and rename the existing record.
+  const tax = normalizeTaxId(details.tax_id)
+  const byTax = !byName && tax.length >= 10 && !/^0+$/.test(tax)
+    ? list.find((e) => normalizeTaxId(e.tax_id) === tax)
+    : null
+  const found = byName || byTax
+  // Branch label as typed on the form, e.g. 'สำนักงานใหญ่' or 'สาขาที่ 00002'.
+  const branchNo = Number(String(details.branch || '').match(/\d+/)?.[0] || 0)
+  const branchCode = String(branchNo).padStart(5, '0')
+  const entity = found || {
+    [role === 'vendor' ? 'vendor_name' : 'customer_name']: clean,
+    address: String(details.address || '').trim() || null,
+    tax_id: String(details.tax_id || '').trim() || null,
+    postal_code: String(details.postal_code || '').trim() || null,
+    branch_type: branchNo > 0 ? 'branch' : 'head_office',
+    branch_code: branchCode,
+    branch_no: branchCode,
+  }
   const id = await (role === 'vendor' ? ensureLegacyVendorId(entity, client) : ensureLegacyCustomerId(entity, client))
-  return id ? { ...entity, id, [role === 'vendor' ? 'legacyVendorId' : 'legacyCustomerId']: id } : null
+  if (!id) return null
+  // Contacts book reads `contacts` only; a legacy-only row never shows there.
+  const contactId = entity.contactId || await upsertUnifiedContactFromLegacy({ role, record: entity, linkOnly: true }, client)
+  return { ...entity, matchedByTax: Boolean(byTax), id, contactId, [role === 'vendor' ? 'legacyVendorId' : 'legacyCustomerId']: id }
 }
-export const ensureCustomerByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'customer', client)
+/** `details` ({ address, tax_id, postal_code, branch }) is used only when the customer is new. */
+export const ensureCustomerByName = (name, details = {}, client = defaultSupabase) => ensureEntityByName(name, 'customer', client, details || {})
 export const ensureVendorByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'vendor', client)

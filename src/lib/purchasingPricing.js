@@ -1,5 +1,6 @@
 import { inferQuotationTaxType, round2 } from './tax.js'
 import { normalizeName } from './contactsUtils.js'
+import { lastPriceOf } from './lastPurchasePrice.js'
 
 /**
  * Derive initial Purchasing (PR / PO) line items from a Sales Quotation without
@@ -7,7 +8,7 @@ import { normalizeName } from './contactsUtils.js'
  *
  * Modes:
  *  - 'cost_baseline' (default): prefers linked BOQ material unit cost, then inventory
- *    moving-average unit cost, otherwise leaves price empty ('') so the buyer enters
+ *    last purchase price, otherwise leaves price empty ('') so the buyer enters
  *    the real vendor quote price while seeing `sellingPriceRef` as a margin guardrail.
  *  - 'selling_ref': uses net pre-VAT quotation selling price as editable starting reference.
  */
@@ -39,7 +40,8 @@ export function buildPurchaseItemsFromQuotation({
     const inv = invMap.get(key) || null
     const boqIt = boqMap.get(key) || null
 
-    const qty = Math.max(1, Number(qIt?.quantity) || 1)
+    // fractional quantities (0.5 m) stay as they are; only a missing or non-positive one falls back to 1
+    const qty = Number(qIt?.quantity) > 0 ? Number(qIt.quantity) : 1
     const rawUnit = Number(qIt?.unit_price) || 0
     const discPct = Number(qIt?.discount_percent) || 0
 
@@ -59,11 +61,11 @@ export function buildPurchaseItemsFromQuotation({
       ? round2(
           Number(boqIt.material_unit_cost || 0) ||
             (Number(boqIt.total_material_cost || 0) > 0
-              ? Number(boqIt.total_material_cost) / Math.max(1, Number(boqIt.quantity || 1))
+              ? Number(boqIt.total_material_cost) / (Number(boqIt.quantity) > 0 ? Number(boqIt.quantity) : 1)
               : 0)
         )
       : 0
-    const stockAvgCost = inv ? round2(Number(inv.avg_unit_cost || 0)) : 0
+    const stockCost = round2(lastPriceOf(inv))
     const qtBaseCost = round2(Number(qIt?.base_cost || 0))
 
     let initialPrice = ''
@@ -75,8 +77,8 @@ export function buildPurchaseItemsFromQuotation({
     } else if (boqMatCost > 0) {
       initialPrice = String(boqMatCost)
       costSource = 'boq'
-    } else if (stockAvgCost > 0) {
-      initialPrice = String(stockAvgCost)
+    } else if (stockCost > 0) {
+      initialPrice = String(stockCost)
       costSource = 'stock'
     } else if (qtBaseCost > 0) {
       initialPrice = String(qtBaseCost)
@@ -96,7 +98,7 @@ export function buildPurchaseItemsFromQuotation({
       received: 0,
       sellingPriceRef: preVatSelling,
       boqCostRef: boqMatCost,
-      stockCostRef: stockAvgCost || qtBaseCost,
+      stockCostRef: stockCost || qtBaseCost,
       costSource,
     }
   })
@@ -127,12 +129,12 @@ export function poTaxTypeFromPr(prVatIncluded, current) {
   return current === 'vat_exempt' ? current : 'vat_excluded'
 }
 
-// Picking a catalog item fills the average cost only into an empty or still auto-filled price, never over a typed one
-export function priceAfterPick({ price, autoCost }, avgCost) {
+// Picking a catalog item fills its last price only into an empty or still auto-filled price, never over a typed one
+export function priceAfterPick({ price, autoCost }, cost) {
   const auto = Boolean(autoCost) && [round2(autoCost), round2(autoCost * 1.07)].includes(Number(price))
   if (price && !auto) return { price, autoCost: undefined }
-  if (!Number(avgCost)) return { price: price || '', autoCost }
-  return { price: String(avgCost), autoCost: Number(avgCost) }
+  if (!Number(cost)) return { price: '', autoCost: undefined }
+  return { price: String(cost), autoCost: Number(cost) }
 }
 
 /**
