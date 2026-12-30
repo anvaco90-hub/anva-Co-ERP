@@ -1166,14 +1166,14 @@ export default function POForm() {
         {/* ========================================================================= */}
         {/* ขั้นที่ 2: รายการสั่งซื้อ & เชื่อมโยงต้นทุนใบเสนอราคาขาย (กรอกรายการก่อนคำนวณ) */}
         {/* ========================================================================= */}
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <section className="rounded-xl border-2 border-[var(--primary)] shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[10px] bg-[var(--primary-soft)] px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary)] text-white text-sm font-bold">
                 2
               </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Package className="h-4 w-4 text-sky-600" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Package className="h-5 w-5 text-[var(--primary)]" />
                 <span>รายการสินค้าและราคาสั่งซื้อ *</span>
               </h3>
             </div>
@@ -1188,93 +1188,95 @@ export default function POForm() {
             )}
           </div>
 
-          {(salesQuotationNo || quotationPricingMeta) && (
-            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 text-sm space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold text-emerald-950 dark:text-emerald-200">
-                  <FileText className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                  <span>
-                    อ้างอิงใบเสนอราคาขาย:{' '}
-                    <b className="font-mono text-emerald-800 dark:text-emerald-300">{salesQuotationNo}</b>
-                  </span>
-                  {salesQuotationId && (
-                    <Link
-                      to={`/quotations/${salesQuotationId}`}
-                      className="inline-flex items-center gap-1 rounded bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 text-xs text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100"
-                    >
-                      <span>เปิดดู QT</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </Link>
+          <div className="space-y-3 p-3 sm:p-4">
+            {(salesQuotationNo || quotationPricingMeta) && (
+              <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 text-sm space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-bold text-emerald-950 dark:text-emerald-200">
+                    <FileText className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                    <span>
+                      อ้างอิงใบเสนอราคาขาย:{' '}
+                      <b className="font-mono text-emerald-800 dark:text-emerald-300">{salesQuotationNo}</b>
+                    </span>
+                    {salesQuotationId && (
+                      <Link
+                        to={`/quotations/${salesQuotationId}`}
+                        className="inline-flex items-center gap-1 rounded bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 text-xs text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100"
+                      >
+                        <span>เปิดดู QT</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    )}
+                  </div>
+
+                  {quotationPricingMeta && (
+                    <div className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-white p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPoPriceMode('cost_baseline')
+                          const nextShortfall = buildShortfallPrItems({
+                            ...quotationPricingMeta,
+                            mode: 'cost_baseline',
+                          })
+                          const nextUncovered = summarizeQuotationPrCoverage(
+                            nextShortfall,
+                            quotationPricingMeta.existingOrderedItems || []
+                          ).uncoveredItems
+                          if (nextUncovered.length > 0) setItems(nextUncovered)
+                        }}
+                        className={`rounded px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${poPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] text-white' : 'text-emerald-800 hover:bg-emerald-50'
+                          }`}
+                      >
+                        ต้นทุนซื้อจริง (BOQ/สต็อก)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPoPriceMode('selling_ref')
+                          const nextShortfall = buildShortfallPrItems({
+                            ...quotationPricingMeta,
+                            mode: 'selling_ref',
+                          })
+                          const nextUncovered = summarizeQuotationPrCoverage(
+                            nextShortfall,
+                            quotationPricingMeta.existingOrderedItems || []
+                          ).uncoveredItems
+                          if (nextUncovered.length > 0) setItems(nextUncovered)
+                        }}
+                        className={`rounded px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${poPriceMode === 'selling_ref' ? 'bg-[var(--primary)] text-white' : 'text-sky-700 hover:bg-sky-50'
+                          }`}
+                      >
+                        ราคาขาย QT (ก่อน VAT)
+                      </button>
+                    </div>
                   )}
                 </div>
-
-                {quotationPricingMeta && (
-                  <div className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-white p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPoPriceMode('cost_baseline')
-                        const nextShortfall = buildShortfallPrItems({
-                          ...quotationPricingMeta,
-                          mode: 'cost_baseline',
-                        })
-                        const nextUncovered = summarizeQuotationPrCoverage(
-                          nextShortfall,
-                          quotationPricingMeta.existingOrderedItems || []
-                        ).uncoveredItems
-                        if (nextUncovered.length > 0) setItems(nextUncovered)
-                      }}
-                      className={`rounded px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${poPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] text-white' : 'text-emerald-800 hover:bg-emerald-50'
-                        }`}
-                    >
-                      ต้นทุนซื้อจริง (BOQ/สต็อก)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPoPriceMode('selling_ref')
-                        const nextShortfall = buildShortfallPrItems({
-                          ...quotationPricingMeta,
-                          mode: 'selling_ref',
-                        })
-                        const nextUncovered = summarizeQuotationPrCoverage(
-                          nextShortfall,
-                          quotationPricingMeta.existingOrderedItems || []
-                        ).uncoveredItems
-                        if (nextUncovered.length > 0) setItems(nextUncovered)
-                      }}
-                      className={`rounded px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${poPriceMode === 'selling_ref' ? 'bg-[var(--primary)] text-white' : 'text-sky-700 hover:bg-sky-50'
-                        }`}
-                    >
-                      ราคาขาย QT (ก่อน VAT)
-                    </button>
-                  </div>
-                )}
+                <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
+                  ระบุหรือปรับราคาซื้อจริงที่ตกลงกับร้านค้าในตารางด้านล่าง
+                </p>
               </div>
-              <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
-                ระบุหรือปรับราคาซื้อจริงที่ตกลงกับร้านค้าในตารางด้านล่าง
-              </p>
-            </div>
-          )}
+            )}
 
-          {quotationNotice && (
-            <div className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/40 p-3 text-sm text-sky-900 dark:text-sky-200 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" />
-              <span className="font-medium">{quotationNotice}</span>
-            </div>
-          )}
+            {quotationNotice && (
+              <div className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/40 p-3 text-sm text-sky-900 dark:text-sky-200 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" />
+                <span className="font-medium">{quotationNotice}</span>
+              </div>
+            )}
 
-          <div>
-            <ItemsEditor
-              items={items}
-              onChange={(newItems) => {
-                setItems(newItems)
-                if (errors.items) setErrors((prev) => ({ ...prev, items: '' }))
-              }}
-              priceLabel="ราคา/หน่วย"
-              showErrors={showItemErrors}
-            />
-            <FieldError error={errors.items} />
+            <div>
+              <ItemsEditor
+                items={items}
+                onChange={(newItems) => {
+                  setItems(newItems)
+                  if (errors.items) setErrors((prev) => ({ ...prev, items: '' }))
+                }}
+                priceLabel="ราคา/หน่วย"
+                showErrors={showItemErrors}
+              />
+              <FieldError error={errors.items} />
+            </div>
           </div>
         </section>
 

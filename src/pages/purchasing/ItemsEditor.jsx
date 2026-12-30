@@ -81,9 +81,9 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                 : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
             }`}
           >
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_6rem_6rem_9rem_auto] items-start">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1fr)_6rem_6rem_9rem_auto] items-start">
               {/* ช่องชื่อวัสดุ */}
-              <div className="col-span-2 md:col-span-1 relative">
+              <div className="col-span-2 lg:col-span-1 relative">
                 {locked ? (
                   <div className="input text-sm w-full bg-slate-50 dark:bg-slate-800">{it.item_name}</div>
                 ) : (

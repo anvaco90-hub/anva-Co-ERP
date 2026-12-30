@@ -689,13 +689,13 @@ export default function PRForm() {
         )}
 
         {/* 2. รายการวัสดุ */}
-        <section className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
+        <section className="rounded-xl border-2 border-[var(--primary)] shadow-sm">
+          <div className="flex flex-wrap items-center gap-2 rounded-t-[10px] bg-[var(--primary-soft)] px-4 py-2.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary)] text-white text-sm font-bold">
               2
             </span>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Package className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <Package className="h-5 w-5 text-[var(--primary)]" />
               <span>รายการวัสดุขอซื้อ *</span>
             </h3>
             <label className="ml-auto flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
@@ -708,7 +708,7 @@ export default function PRForm() {
               <span>ราคาต่อหน่วยรวม VAT 7% แล้ว</span>
             </label>
           </div>
-          <div>
+          <div className="p-3 sm:p-4">
             <ItemsEditor
               items={items}
               onChange={(newItems) => {
