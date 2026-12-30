@@ -10,6 +10,7 @@ import { formatIntQty, toIntQty } from '../../lib/store'
 import { baht } from '../../lib/projects'
 import { getPoDueStatus } from '../../lib/poDueStatus'
 import StatusBadge from '../../components/common/StatusBadge'
+import StatusProgress, { CountBar } from '../../components/common/StatusProgress'
 import { formatThaiDate } from '../../lib/accounting'
 import { filterAndSortPendingPos, PENDING_PO_SORT_OPTIONS } from '../../lib/pendingPoFilter'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
@@ -38,7 +39,6 @@ import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReport
 import Modal from '../../components/common/Modal'
 import { DetailHeader, DetailSplit } from '../../components/common/DetailSplit'
 import PageHeader from '../../components/common/PageHeader'
-import StoreGuide from './StoreGuide'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
@@ -534,8 +534,6 @@ export default function ReceiptsList() {
         )}
       />
 
-      <StoreGuide page="receipts" />
-
       <LoadError error={loadError} onRetry={loadData} loading={!rows || posLoading} />
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-sm font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
@@ -768,13 +766,12 @@ export default function ReceiptsList() {
                   <th className="py-2 px-3 min-w-[140px]">โครงการ</th>
                   <th className="py-2 px-3 text-center whitespace-nowrap">กำหนดส่ง</th>
                   <th className="py-2 px-3 text-center whitespace-nowrap">สถานะ</th>
-                  <th className="py-2 px-3 text-center whitespace-nowrap">รับแล้ว</th>
                   <th className="py-2 px-3 w-40"><span className="sr-only">จัดการ</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
                 <TableState
-                  cols={8}
+                  cols={7}
                   loading={posLoading}
                   isEmpty={filteredPendingPos.length === 0}
                   emptyText={loadError ? 'โหลดใบสั่งซื้อไม่สำเร็จ' : search || pendingStatusFilter !== 'all' || pendingDueFilter !== 'all' ? 'ไม่พบใบสั่งซื้อที่ตรงกับคำค้นหาหรือตัวกรอง' : 'ไม่มีใบสั่งซื้อที่รอรับของ'}
@@ -791,7 +788,6 @@ export default function ReceiptsList() {
                     const isPartial = receivedQty > 0 && receivedQty < totalQty
                     // ความคืบหน้านับเป็นรายการ (หน่วยของแต่ละรายการต่างกัน จึงไม่รวมจำนวน)
                     const doneItems = itemsList.filter((it) => Number(it.qty_received) >= Number(it.quantity)).length
-                    const progressPct = itemsList.length ? Math.round((doneItems / itemsList.length) * 100) : 0
 
                     return (
                       <Fragment key={po.id}>
@@ -840,22 +836,14 @@ export default function ReceiptsList() {
                             )}
                           </td>
 
-                          {/* 6. สถานะ PO (รอรับของ / รับบางส่วน) */}
+                          {/* 6. สถานะ PO (รอรับของ / รับบางส่วน) + แถบนับรายการที่รับครบ */}
                           <td className="py-1.5 px-3 text-center whitespace-nowrap">
-                            <StatusBadge status={po.status} />
+                            <StatusProgress status={po.status}>
+                              <CountBar done={doneItems} total={itemsList.length} verb="รับครบแล้ว" unit="รายการ" />
+                            </StatusProgress>
                           </td>
 
-                          {/* 7. ความคืบหน้ารับ (นับรายการ): แถบ + ตัวเลขในบรรทัดเดียว */}
-                          <td className="py-1.5 px-3 text-center whitespace-nowrap">
-                            <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-                              <div className="h-1.5 w-16 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
-                                <div className="h-full bg-emerald-500" style={{ width: `${progressPct}%` }} />
-                              </div>
-                              <span className="font-bold tabular-nums text-slate-800 dark:text-slate-200">{doneItems}/{itemsList.length} <span className="text-xs font-normal text-slate-500">รายการ</span></span>
-                            </div>
-                          </td>
-
-                          {/* 8. ปุ่มตรวจรับเข้าสโตร์ + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
+                          {/* 7. ปุ่มตรวจรับเข้าสโตร์ + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
                           <td className="py-1.5 px-3 whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
@@ -889,7 +877,7 @@ export default function ReceiptsList() {
                         {/* แถวขยายข้อมูล (Accordion Detail Panel - เลื่อนลงมาให้เห็นชัดเจน) */}
                         {isExpanded && (
                           <tr className="bg-amber-50/50 dark:bg-amber-950/25 border-b-2 border-amber-200 dark:border-amber-800 animate-in fade-in duration-150">
-                            <td colSpan={8} className="py-3.5 px-3 sm:px-6">
+                            <td colSpan={7} className="py-3.5 px-3 sm:px-6">
                               <div className="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-200 dark:border-amber-800 shadow-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                                   <div className="flex items-center gap-2">
@@ -962,7 +950,7 @@ export default function ReceiptsList() {
                                               • {it.item_name}
                                             </span>
                                             <span className="font-mono shrink-0 font-bold text-slate-600 dark:text-slate-300">
-                                              {Number(it.qty_received) || 0}/{Number(it.quantity) || 0} {it.unit}
+                                              <CountBar done={it.qty_received} total={it.quantity} verb="รับแล้ว" unit={it.unit} /> {it.unit}
                                               {itRemain > 0 && (
                                                 <span className="ml-1 text-xs text-amber-600 dark:text-amber-400">
                                                   (ค้าง {itRemain})

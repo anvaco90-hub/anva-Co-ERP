@@ -5,6 +5,7 @@ import { getItemProjectUsageHistory } from '../lib/purchasingHistory'
 import { baht } from '../lib/projects'
 import { Calendar, Filter, Building2, ShoppingCart, ArrowDownLeft, X } from 'lucide-react'
 import Modal from './common/Modal'
+import { CountBar } from './common/StatusProgress'
 import { localYmd } from '../lib/dates'
 
 export default function ItemProjectUsageModal({ item, onClose }) {
@@ -379,15 +380,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                                 {baht(p.totalAmount)}
                               </td>
                               <td className="py-1.5 px-3 text-right tabular-nums font-mono">
-                                <span className={`text-xs font-bold ${
-                                  p.qtyReceived >= p.quantity
-                                    ? 'text-emerald-800'
-                                    : p.qtyReceived > 0
-                                    ? 'text-amber-800'
-                                    : 'text-slate-600 dark:text-slate-400'
-                                }`}>
-                                  {p.qtyReceived} / {p.quantity}
-                                </span>
+                                <CountBar done={p.qtyReceived} total={p.quantity} verb="รับแล้ว" />
                               </td>
                             </tr>
                           ))}

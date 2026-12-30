@@ -131,6 +131,13 @@ export function loanEvents(views) {
   return rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at).localeCompare(String(b.at)))
 }
 
+/** The two people who sign the paper of one loan: lender, then borrower. Nobody signs a cancelled loan. */
+export function loanSigners(v) {
+  if (v.status === 'cancelled') return []
+  const [lender, borrower] = v.direction === 'in' ? [v.party_name, 'บริษัท'] : ['บริษัท', v.party_name]
+  return [`ผู้ให้ยืม (${lender})`, `ผู้ยืม (${borrower})`]
+}
+
 export const loansOfTab = (views, tab) =>
   tab === 'all' ? views : views.filter((v) => (tab === 'owed' ? v.status === 'open' || v.status === 'overdue' : v.status === tab))
 

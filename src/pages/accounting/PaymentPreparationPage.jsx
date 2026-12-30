@@ -18,7 +18,7 @@ import PaymentPreparationDetailModal from './PaymentPreparationDetailModal'
 import PayPreparationModal from './PayPreparationModal'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
-import StatusBadge from '../../components/common/StatusBadge'
+import StatusProgress, { CountBar } from '../../components/common/StatusProgress'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
 import VoidPreparationModal from './VoidPreparationModal'
@@ -284,12 +284,14 @@ export default function PaymentPreparationPage() {
                       </span>
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-                      {doc.request_reason} · อนุมัติ {(doc.approved_by_list || []).length}/{(doc.approvers || []).length || 1} คน
+                      {doc.request_reason}
                     </div>
                   </td>
                   <td className="py-1.5 px-3 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(doc.net_amount)}</td>
                   <td className="py-1.5 px-3 text-center whitespace-nowrap">
-                    <StatusBadge status={STATUS_TONE[doc.status] || 'warning'} label={doc.status} />
+                    <StatusProgress status={STATUS_TONE[doc.status] || 'warning'} label={doc.status}>
+                      {doc.status !== 'ยกเลิก' && <CountBar done={(doc.approved_by_list || []).length} total={(doc.approvers || []).length || 1} verb="อนุมัติแล้ว" unit="คน" />}
+                    </StatusProgress>
                   </td>
                   <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
                     <RowActionMenu

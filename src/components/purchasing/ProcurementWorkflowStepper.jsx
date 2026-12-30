@@ -1,4 +1,5 @@
 import StatusBadge from '../common/StatusBadge'
+import StatusProgress, { SegmentBar } from '../common/StatusProgress'
 import { Check, ArrowRight } from 'lucide-react'
 import { computeProcurementFlow } from '../../lib/purchasingFlow'
 
@@ -57,11 +58,6 @@ export function CompactProcurementSteps({ flow }) {
 }
 
 const STAGE_GROUP = { cancelled: 'danger', done: 'success', po: 'warning', receive: 'progress' }
-const SEGMENT = {
-  done: 'bg-anva-primary',
-  active: 'bg-anva-warning',
-  pending: 'bg-slate-200 dark:bg-slate-700',
-}
 
 /**
  * ช่องสถานะในตาราง PR/PO: ป้ายบอกขั้นตอนปัจจุบัน (สีตามขั้น) + แถบ 4 ช่องบอกความคืบหน้า
@@ -72,18 +68,10 @@ export function FlowStatusCell({ flow }) {
   const tone = flow.isCancelled ? 'cancelled' : flow.isComplete ? 'done' : flow.currentStep >= 3 ? 'receive' : 'po'
   const label = String(flow.currentStepLabel || '').replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, '')
   return (
-    <div className="inline-flex flex-col items-center gap-1" title={flow.currentStepLabel}>
-      <StatusBadge group={STAGE_GROUP[tone]} label={label} />
+    <StatusProgress group={STAGE_GROUP[tone]} label={label}>
       {!flow.isCancelled && (
-        <span className="flex items-center gap-1.5" aria-label={`ขั้นที่ ${flow.currentStep} จาก 4`}>
-          <span className="flex gap-0.5" aria-hidden="true">
-            {['s1', 's2', 's3', 's4'].map((k) => (
-              <span key={k} className={`h-1.5 w-4 rounded-full ${SEGMENT[flow.stepStates?.[k]] || SEGMENT.pending}`} />
-            ))}
-          </span>
-          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{flow.currentStep}/4</span>
-        </span>
+        <SegmentBar states={['s1', 's2', 's3', 's4'].map((k) => flow.stepStates?.[k])} text={`${flow.currentStep}/4`} label={`ขั้นที่ ${flow.currentStep} จาก 4`} />
       )}
-    </div>
+    </StatusProgress>
   )
 }

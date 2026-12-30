@@ -48,6 +48,7 @@ import {
   CompactProcurementSteps,
   FlowStatusCell,
 } from '../../components/purchasing/ProcurementWorkflowStepper'
+import StatusProgress, { CountBar } from '../../components/common/StatusProgress'
 import {
   Printer,
   Mail,
@@ -2067,7 +2068,9 @@ export default function PurchasingHub() {
 
                                   {/* 3. สถานะ */}
                                   <td className="py-1.5 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
-                                    <StatusBadge status={r.status} />
+                                    <StatusProgress status={r.status}>
+                                      <CountBar done={(r.purchase_order_items || []).filter((it) => Number(it.qty_received) >= Number(it.quantity)).length} total={(r.purchase_order_items || []).length} verb="รับครบแล้ว" unit="รายการ" />
+                                    </StatusProgress>
                                   </td>
 
                                   {/* 4. ยอดรวม */}

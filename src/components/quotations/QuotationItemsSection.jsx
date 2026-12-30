@@ -8,6 +8,7 @@ import { qtyText } from '../../lib/deliveryNotice'
 import Button from '../common/Button'
 import CategoryCard from './CategoryCard'
 import StatusBadge from '../common/StatusBadge'
+import { CountBar } from '../common/StatusProgress'
 import { toneFromClass } from '../../lib/statusTone'
 
 const TONES = {
@@ -53,7 +54,7 @@ function StockCell({ item, stock, lots = [], coverage, orderedDocUrl, issueUrl, 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
       <Pill tone={pill[0]}>{pill[1]}</Pill>
-      {issued > 0 && !done && <span className="font-semibold text-amber-700 dark:text-amber-400">ส่งแล้ว {qtyText(issued)}/{qtyText(ordered)}</span>}
+      {issued > 0 && !done && <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-400">ส่งแล้ว <CountBar done={issued} total={ordered} verb="ส่งแล้ว" /></span>}
       <span className={muted}>{stock.status === 'not_in_inventory' ? 'ไม่มีในทะเบียนคลัง' : `ในคลัง ${qtyText(stock.inStock)}`}</span>
       {issueUrl && <Link to={issueUrl} className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">เบิก {qtyText(issueQty)}</Link>}
       {showOrder && (
@@ -161,7 +162,7 @@ export default function QuotationItemsSection({
             {stockSummary.enoughCount > 0 && <Pill tone="good">สต็อกพอ {stockSummary.enoughCount}</Pill>}
             {shortCount > 0 && <Pill tone="bad">ของขาด {shortCount}</Pill>}
             {stockSummary.serviceCount > 0 && <Pill tone="muted">งานบริการ {stockSummary.serviceCount}</Pill>}
-            {deliveryProgress.isPartialDelivered && <Pill tone="warn">ส่งแล้ว {qtyText(deliveryProgress.totalIssued)}/{qtyText(deliveryProgress.totalOrdered)} ค้างส่ง {qtyText(deliveryProgress.totalRemaining)}</Pill>}
+            {deliveryProgress.isPartialDelivered && <><Pill tone="warn">ค้างส่ง {qtyText(deliveryProgress.totalRemaining)}</Pill><CountBar done={deliveryProgress.totalIssued} total={deliveryProgress.totalOrdered} verb="ส่งแล้ว" /></>}
             {!isCustomerApproved && <Pill tone="warn">รอลูกค้าอนุมัติก่อนเบิก</Pill>}
           </div>
           <div className="no-print flex flex-wrap items-center gap-2">

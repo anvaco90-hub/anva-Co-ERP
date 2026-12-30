@@ -56,6 +56,7 @@ import DocumentChain from '../../components/common/DocumentChain'
 import { buildDocumentChain } from '../../lib/documentChain'
 import Modal from '../../components/common/Modal'
 import StatusBadge from '../../components/common/StatusBadge'
+import { CountBar } from '../../components/common/StatusProgress'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import { QUOTATION_STATUS_LABELS } from '../../lib/quotationListUtils'
@@ -615,8 +616,9 @@ export default function QuotationDetail() {
           <StatusBadge group="warning" label={<>ยังค้างส่งอีก {formatIntQty(deliveryProgress.totalRemaining)} (ต้องส่ง!)</>} />
         )}
         {deliveryProgress.isSplitDeliveryDone && (
-          <span title={`แบ่งจ่าย ${flow.activeIssues.length} รอบ (${formatIntQty(deliveryProgress.totalIssued)}/${formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว`}><StatusBadge group="success" label={<>แบ่งจ่าย {flow.activeIssues.length} รอบ · {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)}</>} /></span>
+          <span title={`แบ่งจ่าย ${flow.activeIssues.length} รอบ (${formatIntQty(deliveryProgress.totalIssued)}/${formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว`}><StatusBadge group="success" label={<>แบ่งจ่าย {flow.activeIssues.length} รอบ</>} /></span>
         )}
+        {(deliveryProgress.isPartialDelivered || deliveryProgress.isSplitDeliveryDone) && <CountBar done={deliveryProgress.totalIssued} total={deliveryProgress.totalOrdered} verb="ส่งแล้ว" />}
         {/* ใบเบิกแสดงสูงสุด 2 ใบ ที่เหลือรวมเป็น +N (ชี้ดูเลขที่ได้) */}
         {flow.activeIssues.slice(0, 2).map((iss) => {
           const issQty = (iss.stock_issue_items || []).reduce((s, x) => s + Number(x.quantity || 0), 0)
