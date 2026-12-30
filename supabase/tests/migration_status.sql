@@ -73,6 +73,8 @@ union all select '1 migration', '244 borrow and return', (to_regprocedure('publi
 union all select '1 migration', '245 receive borrowed goods', (to_regprocedure('public.receive_stock_loan(uuid, date)') is not null)::text
 union all select '1 migration', '246 borrow new items', (select prosrc like '%v_code%' from pg_proc where oid = to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)'))::text
 union all select '1 migration', '247 loan daily rent', (select prosrc like '%v_code%' and prosrc like '%v_rate%' from pg_proc where oid = to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)'))::text
+union all select '1 migration', '248 uncategorised item code', (select count(*) = 2 from pg_proc where oid in (to_regprocedure('public.confirm_goods_receipt(uuid, jsonb)'), to_regprocedure('public.save_stock_loan(uuid, jsonb, jsonb)')) and prosrc like '%item-code-248%')::text
+union all select '1 migration', '249 no random MAT- codes left (also true when there were none)', (not exists (select 1 from public.inventory_items i left join public.item_categories c on c.id = i.category_id where i.item_code ~ '^MAT-[0-9]{7}$' and (c.id is null or nullif(btrim(c.code_prefix), '') is not null)))::text
 union all select '2 view', c.relname, coalesce(array_to_string(c.reloptions, ','), 'no security_invoker')
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
 union all select '3 anon', 'tables or views anon can read', count(*)::text from pg_class c
